@@ -117,6 +117,15 @@ def lineage_row_sql(r: dict, anchor: datetime) -> str:
             f"{ts(t)} AS event_time")
 
 
+def inbound_row_sql(r: dict, anchor: datetime) -> str:
+    t = anchor + timedelta(minutes=float(r.get("t", -10)))
+    return (f"SELECT {lit(r.get('account_id', 'acct'))} AS account_id, {lit(r.get('workspace_id', '1000'))} AS workspace_id, "
+            f"uuid() AS event_id, {lit(r.get('request_path', '/api/2.0/clusters/list'))} AS request_path, "
+            f"named_struct('ip', {lit(r.get('ip'))}) AS source, {lit(r.get('authenticated_as'))} AS authenticated_as, "
+            f"{ts(t)} AS event_time, {lit(r.get('policy_outcome', 'DENIED'))} AS policy_outcome, "
+            f"{lit(r.get('rule_label'))} AS rule_label")
+
+
 RUNNER = "lakewatch-rule-runner"  # stands in for {{runner_principal}} unless a fixture sets runner_principal
 
 
@@ -139,7 +148,8 @@ def statement(rule: dict, fixture: dict, anchor: datetime) -> str:
              .replace("{{runner_principal}}", fixture.get("runner_principal", RUNNER)))
     ctes = [f"fixture_audit AS ({rows})", "fixture_allowlist AS (" + allowlist_sql(fixture.get("allowlist") or []) + ")"]
     for key, fn, table, name in (("serving_rows", serving_row_sql, r"system\.serving\.endpoint_usage", "fixture_endpoint_usage"),
-                                 ("lineage_rows", lineage_row_sql, r"system\.access\.table_lineage", "fixture_table_lineage")):
+                                 ("lineage_rows", lineage_row_sql, r"system\.access\.table_lineage", "fixture_table_lineage"),
+                                 ("inbound_rows", inbound_row_sql, r"system\.access\.inbound_network", "fixture_inbound_network")):
         if fixture.get(key):
             ctes.append(f"{name} AS (" + " UNION ALL ".join(fn(r, anchor) for r in fixture[key]) + ")")
             query = re.sub(r"\b" + table + r"\b", name, query)

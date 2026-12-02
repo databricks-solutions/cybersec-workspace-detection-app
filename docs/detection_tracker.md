@@ -54,14 +54,14 @@ Pattern analysis over 30-day default time windows for threat hunting and investi
 
 ---
 
-## Lakewatch Rules (48 + 1 template)
+## Lakewatch Rules (49 + 1 template)
 
 The detections also run as scheduled [Lakewatch](../lakewatch/README.md) detection rules on `system.access.audit`.
 Setup: [lakewatch/SETUP.md](../lakewatch/SETUP.md).
 
 - **21 `cwda_*` rules** are generated from the Genie Agent functions (`genie-agent/functions/`) and the notebooks'
   metadata by `lakewatch/tools/build_rules.py`; a test fails when a rule drifts from its detection.
-- **27 `cwdf_*` attack-family rules**, each with a synthetic fixture of a planted attack and near misses
+- **28 `cwdf_*` attack-family rules**, each with a synthetic fixture of a planted attack and near misses
   (`lakewatch/tests/fixtures/`):
 
 | Rule | Severity | Runs every | What it reports |
@@ -78,6 +78,7 @@ Setup: [lakewatch/SETUP.md](../lakewatch/SETUP.md).
 | `cwdf_dormant_credential_reactivation` | Medium | 24h | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
 | `cwdf_foreign_catalog_federation_abuse` | High | 1h | Lakehouse Federation abuse -- a foreign catalog created and deleted within minutes, a first-time foreign catalog creator, or federated queries against the provider's credential and user metadata. |
 | `cwdf_identity_provisioning_anomaly` | High | 1h | An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. |
+| `cwdf_ingress_control_weakened` | High | 1h | Front-end ingress protection weakened -- a context-based ingress (network) policy deleted, a workspace rebound to the default policy, an account or workspace IP access list deleted or switched off, an ingress control changed by a principal or from an IP with no such history, or a source the policy was denying that gets in right after a change. |
 | `cwdf_offensive_code_in_commands` | High | 1h | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
 | `cwdf_one_new_ip_many_principals` | High | 1h | One public IP with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within one run. |
 | `cwdf_refused_auth_spray` | High | 1h | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |

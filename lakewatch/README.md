@@ -7,7 +7,7 @@ table directly.
 | Path | What it is |
 |------|------------|
 | [`SETUP.md`](SETUP.md) | From a workspace with no Lakewatch to running rules: enablement, a locked-down environment, the run-as service principal, the Content library rules, this folder's rules, and investigation with Genie. Start here. |
-| `rules/` | 48 rule files: 21 generated from this repository's detections (`cwda_*`) and 27 attack-family rules (`cwdf_*`) |
+| `rules/` | 49 rule files: 21 generated from this repository's detections (`cwda_*`) and 28 attack-family rules (`cwdf_*`) |
 | `templates/` | A rule that needs data outside system tables (cloud storage access logs); copy it into `rules/` once that data is ingested |
 | `deploy.py` | Validates and deploys the rules (idempotent; leaves rules edited in the UI alone unless `--force`; creates the allow-list table; `--dry-run`, `--prune` disables orphans, `--prune-delete`, `--run-as`) |
 | `tools/build_rules.py` | Regenerates `rules/` from `genie-agent/functions/` and the notebooks' metadata |
@@ -67,7 +67,7 @@ to turn off); two add thresholds.
 
 ## Attack-family rules (`cwdf_*`)
 
-These 27 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
+These 28 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
 behaviour that separates an attacker from normal activity (a credential used from a new network and client, one new
 IP signing in as many principals, secret harvesting, export sweeps, remote command execution, staged code, token
 rotation across networks, and so on). They are written directly as Lakewatch rules, mostly against each
@@ -89,6 +89,7 @@ and `uv run lakewatch/tools/backtest.py` to see what they would return on your d
 | `cwdf_dormant_credential_reactivation` | Medium | 24h | T1078 | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
 | `cwdf_foreign_catalog_federation_abuse` | High | 1h | T1021, T1087 | Lakehouse Federation abuse. |
 | `cwdf_identity_provisioning_anomaly` | High | 1h | T1098, T1136 | An identity is provisioned or elevated outside the normal path. |
+| `cwdf_ingress_control_weakened` | High | 1h | T1562, T1098 | Front-end ingress protection weakened: a network policy or IP access list removed or switched off, changed by an unusual principal or IP, or a denied source getting in right after a change. |
 | `cwdf_offensive_code_in_commands` | High | 1h | T1059, T1552 | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
 | `cwdf_one_new_ip_many_principals` | High | 1h | T1078, T1110 | One public IP with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within one run. |
 | `cwdf_refused_auth_spray` | High | 1h | T1078, T1110 | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |

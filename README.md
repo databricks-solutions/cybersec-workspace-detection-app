@@ -12,7 +12,7 @@ This tool provides **35 security detections** organized by urgency and investiga
 
 ### Five Ways to Use This Tool
 
-1. **🛡️ Lakewatch Rules** - Run the detections, plus 27 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
+1. **🛡️ Lakewatch Rules** - Run the detections, plus 28 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
 2. **💬 Genie Agent** - Ask questions in plain English instead of running notebooks (Recommended for investigations)
 3. **🎯 Threat Model Investigations** - Generate investigation notebooks for 7 specific threat scenarios (Recommended for newcomers)
 4. **📊 User Behavior Analysis** - Generate user-specific activity reports
@@ -32,7 +32,7 @@ On a workspace with [Lakewatch](https://docs.databricks.com/aws/en/lakewatch/int
 detections run as scheduled detection rules on `system.access.audit`. There is nothing to ingest. Alerts are
 investigated with Lakewatch's built-in Genie (*Triage this alert*).
 
-- **48 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 27
+- **49 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 28
   attack-family rules (credential replay and pivoting, secret enumeration, bulk exports, privilege and exposure changes,
   and more). Every family rule ships with a synthetic test of a planted attack and near misses.
 - **[`lakewatch/SETUP.md`](lakewatch/SETUP.md)**: from a workspace without Lakewatch to running rules, step by step,
