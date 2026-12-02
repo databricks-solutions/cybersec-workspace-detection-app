@@ -1512,6 +1512,42 @@
         "usage_guidance": [
           "Investigation triage and starting point: ranks actors and their source IPs by how many distinct security-sensitive control actions they touched in the window (breadth across families first, then failed attempts, then volume), so the investigation lead surfaces without a raw sweep. Excludes routine logins by design. Run this FIRST for any open-ended investigation, then pivot on the top actor/IP with the per-family detection queries. Use for: where do I start, triage, who looks suspicious, rank actors by risk, investigation starting point, who touched the most security controls, find the lead, who should I investigate first, suspicious activity overview, prioritize actors for review."
         ]
+      },
+      {
+        "id": "a4787106c44f4598be9fc7c8dbb7033c",
+        "question": [
+          "detect_ingress_control_weakened"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_ingress_control_weakened(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-30d/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Front-end ingress protection weakened: a context-based ingress (network) policy deleted, a workspace rebound to the default policy, an account or workspace IP access list deleted or switched off, an ingress control changed by a principal or from a public IP with no such history, or a source the policy was denying that gets in (or moves to dry-run denials) right after a change. The audit log does not record policy rules or CIDRs, so check the current policy for an allow rule covering all IP ranges. Needs system.access.inbound_network for the denied-source arm. MITRE T1562.007, T1098. Use for: who disabled context-based ingress, was CBI turned off, network policy deleted, network policy opened to all IPs, 0.0.0.0/0 added, IP access list disabled, ingress policy weakened, front-end network protection removed, who changed the network policy, did a blocked IP get in after a policy change, enforcement switched to dry run."
+        ]
       }
     ]
   }

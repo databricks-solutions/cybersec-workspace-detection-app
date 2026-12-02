@@ -45,18 +45,18 @@ inbound_rows:
 - {t: -12, ip: 198.51.100.88, authenticated_as: intruder@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
 - {t: -1000, ip: 198.51.100.99, authenticated_as: bob@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
 allowlist:
-- {rule: cwdf_ingress_control_weakened, principal: bbbbbbbb-0000-4000-8000-000000000002}
+- {rule: cwda_ingress_control_weakened, principal: bbbbbbbb-0000-4000-8000-000000000002}
 expect:
   hits:
   - {actor: aaaaaaaa-0000-4000-8000-000000000001, reason: control_removed_or_disabled, change_kind: network_policy_deleted}
   - {actor: mallory@corp.example, reason: control_removed_or_disabled, change_kind: account_ip_access_list_disabled}
   - {actor: eve@corp.example, reason: first_ingress_change_by_principal}
-  - {actor: netadmin@corp.example, reason: denied_source_now_allowed, source_ip: 198.51.100.66}
-  - {actor: netadmin@corp.example, reason: enforcement_moved_to_dry_run, source_ip: 198.51.100.77}
+  - {actor: netadmin@corp.example, reason: denied_source_now_allowed, denied_source_ip: 198.51.100.66}
+  - {actor: netadmin@corp.example, reason: enforcement_moved_to_dry_run, denied_source_ip: 198.51.100.77}
   misses:
   - {actor: netadmin@corp.example, reason: first_ingress_change_by_principal}
   - {actor: netadmin@corp.example, reason: ingress_change_from_new_ip}
   - {actor: ops@corp.example}
-  - {source_ip: 198.51.100.88}
-  - {source_ip: 198.51.100.99}
+  - {denied_source_ip: 198.51.100.88}
+  - {denied_source_ip: 198.51.100.99}
   - {actor: bbbbbbbb-0000-4000-8000-000000000002}

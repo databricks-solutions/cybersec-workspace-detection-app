@@ -193,7 +193,7 @@ GRANT USE CATALOG ON CATALOG system TO `<sp-application-id>`;
 GRANT USE SCHEMA  ON SCHEMA  system.access TO `<sp-application-id>`;
 GRANT SELECT      ON TABLE   system.access.audit TO `<sp-application-id>`;
 GRANT SELECT      ON TABLE   system.access.table_lineage TO `<sp-application-id>`;  -- cwdf_audit_log_self_read
-GRANT SELECT      ON TABLE   system.access.inbound_network TO `<sp-application-id>`;  -- cwdf_ingress_control_weakened
+GRANT SELECT      ON TABLE   system.access.inbound_network TO `<sp-application-id>`;  -- cwda_ingress_control_weakened
 GRANT USE SCHEMA  ON SCHEMA  system.query TO `<sp-application-id>`;
 GRANT SELECT      ON TABLE   system.query.history TO `<sp-application-id>`;  -- 5 rules (SQL text and clients)
 GRANT USE SCHEMA  ON SCHEMA  system.serving TO `<sp-application-id>`;
@@ -255,7 +255,7 @@ classification + state and assigns the alert to you — approve only if you agre
 
 ## Step 9 — Deploy this repository's rules
 
-`lakewatch/rules/` holds 49 rules: 21 generated from this repository's detections (`cwda_*`) and 28 attack-family
+`lakewatch/rules/` holds 49 rules: 22 generated from this repository's detections (`cwda_*`) and 27 attack-family
 rules (`cwdf_*`, see [README](README.md#attack-family-rules-cwdf_)). Of the `cwda_*` rules, 15 cover detections the
 Content library does not have (session hijacking, token scanning, encoded commands, non-SSO logins, admin role
 grants, data movement, and more). Four replace Content library rules whose logic has a bug that this repository

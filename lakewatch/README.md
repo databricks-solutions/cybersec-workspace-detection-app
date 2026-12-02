@@ -7,7 +7,7 @@ table directly.
 | Path | What it is |
 |------|------------|
 | [`SETUP.md`](SETUP.md) | From a workspace with no Lakewatch to running rules: enablement, a locked-down environment, the run-as service principal, the Content library rules, this folder's rules, and investigation with Genie. Start here. |
-| `rules/` | 49 rule files: 21 generated from this repository's detections (`cwda_*`) and 28 attack-family rules (`cwdf_*`) |
+| `rules/` | 49 rule files: 22 generated from this repository's detections (`cwda_*`) and 27 attack-family rules (`cwdf_*`) |
 | `templates/` | A rule that needs data outside system tables (cloud storage access logs); copy it into `rules/` once that data is ingested |
 | `deploy.py` | Validates and deploys the rules (idempotent; leaves rules edited in the UI alone unless `--force`; creates the allow-list table; `--dry-run`, `--prune` disables orphans, `--prune-delete`, `--run-as`) |
 | `tools/build_rules.py` | Regenerates `rules/` from `genie-agent/functions/` and the notebooks' metadata |
@@ -37,7 +37,7 @@ notebook (`base/detections/`). The three versions (notebook, Genie Agent, Lakewa
 change the function or the notebook, run `uv run lakewatch/tools/build_rules.py`, and the test fails until the
 rule file matches.
 
-The rules complement the Lakewatch Content library's *Databricks Audit Intelligence* pack. Fifteen cover detections
+The rules complement the Lakewatch Content library's *Databricks Audit Intelligence* pack. Sixteen cover detections
 the pack does not have; four replace pack rules that share a bug fixed here (SETUP.md step 9 lists which pack rules
 to turn off); two add thresholds.
 
@@ -50,6 +50,7 @@ to turn off); two add thresholds.
 | `cwda_configuration_changes_high_priority` | Medium | 1h | T1484 | `base/detections/event-based/configuration_changes_high_priority.py` |
 | `cwda_encoded_command_execution` | High | 1h | T1027, T1059 | `base/detections/behavioral/encoded_command_execution.py` |
 | `cwda_group_created_or_member_added` | Low | 1h | — | `base/detections/behavioral/principal_added_to_group.py` |
+| `cwda_ingress_control_weakened` | High | 1h | T1562, T1098 | `base/detections/event-based/ingress_control_weakened.py` |
 | `cwda_non_sso_login_detected` | Low | 1h | — | `base/detections/behavioral/non_sso_login_detected.py` |
 | `cwda_potential_data_movement_explicit_creds` | High | 1h | T1537 | `base/detections/behavioral/potential_data_movement_explicit_creds.py` |
 | `cwda_potential_data_movement_sql_queries` | High | 1h | T1537 | `base/detections/behavioral/potential_data_movement_sql_queries.py` |
@@ -67,7 +68,7 @@ to turn off); two add thresholds.
 
 ## Attack-family rules (`cwdf_*`)
 
-These 28 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
+These 27 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
 behaviour that separates an attacker from normal activity (a credential used from a new network and client, one new
 IP signing in as many principals, secret harvesting, export sweeps, remote command execution, staged code, token
 rotation across networks, and so on). They are written directly as Lakewatch rules, mostly against each
@@ -89,7 +90,6 @@ and `uv run lakewatch/tools/backtest.py` to see what they would return on your d
 | `cwdf_dormant_credential_reactivation` | Medium | 24h | T1078 | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
 | `cwdf_foreign_catalog_federation_abuse` | High | 1h | T1021, T1087 | Lakehouse Federation abuse. |
 | `cwdf_identity_provisioning_anomaly` | High | 1h | T1098, T1136 | An identity is provisioned or elevated outside the normal path. |
-| `cwdf_ingress_control_weakened` | High | 1h | T1562, T1098 | Front-end ingress protection weakened: a network policy or IP access list removed or switched off, changed by an unusual principal or IP, or a denied source getting in right after a change. |
 | `cwdf_offensive_code_in_commands` | High | 1h | T1059, T1552 | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
 | `cwdf_one_new_ip_many_principals` | High | 1h | T1078, T1110 | One public IP with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within one run. |
 | `cwdf_refused_auth_spray` | High | 1h | T1078, T1110 | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |

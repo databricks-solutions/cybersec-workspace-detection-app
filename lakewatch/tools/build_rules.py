@@ -56,6 +56,8 @@ SPECS: dict[str, dict] = {
     "encoded_command_execution": dict(nb="behavioral/encoded_command_execution",
                                       fn="detect_encoded_command_execution", kind="event",
                                       summary="Encoded command run by {actor} on {surface} ({encoding_technique})"),
+    "ingress_control_weakened": dict(nb="event-based/ingress_control_weakened", fn="detect_ingress_control_weakened",
+                                     kind="event", summary="{reason}: {change_kind} on {target} by {actor}"),
     "group_created_or_member_added": dict(nb="behavioral/principal_added_to_group", fn="detect_group_changes",
                                           kind="event",
                                           where="action IN ('createGroup', 'addPrincipalToGroup', 'addPrincipalsToGroup')",

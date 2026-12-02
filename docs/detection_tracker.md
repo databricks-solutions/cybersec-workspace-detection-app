@@ -2,9 +2,9 @@
 
 Complete inventory of all security detections including existing implementations and planned additions.
 
-## Existing Detections (34 Total)
+## Existing Detections (37 Total)
 
-### Event-based Detections (16)
+### Event-based Detections (17)
 
 High-confidence security events requiring immediate attention with 24-hour default time windows.
 
@@ -18,6 +18,7 @@ High-confidence security events requiring immediate attention with 24-hour defau
 | Verbose Audit Logging Disabled | `/base/detections/event-based/verbose_audit_logging_disabled.py` | insider_threat, ransomware | High | Detects when audit logging is disabled (audit evasion) |
 | User Admin Account Change | `/base/detections/event-based/user_admin_account_change.py` | account_takeover, insider_threat, databricks_compromise | High | Monitors changes to admin user accounts |
 | Attempted Logon from Denied IP | `/base/detections/event-based/attempted_logon_from_denied_ip.py` | account_takeover | Medium | Detects login attempts from IP addresses on deny lists |
+| Ingress Control Weakened | `/base/detections/event-based/ingress_control_weakened.py` | - | High | Detects a context-based ingress policy or IP access list removed, switched off or changed unusually, or a denied source getting in right after a change |
 | Databricks Employee Logon | `/base/detections/event-based/databricks_employee_logon.py` | databricks_compromise | Medium | Monitors Databricks employee access to customer workspaces |
 | User Account Deleted | `/base/detections/event-based/user_account_deleted.py` | insider_threat, ransomware | Medium | Detects user account deletions |
 | Group Deleted | `/base/detections/event-based/group_deleted.py` | insider_threat, ransomware | Medium | Detects group deletions |
@@ -27,7 +28,7 @@ High-confidence security events requiring immediate attention with 24-hour defau
 | Metastore Admin Privilege Granted | `/base/detections/event-based/metastore_admin_privilege_granted.py` | account_takeover, insider_threat | High | Detects metastore ownership changes or additions to metastore admin groups |
 | Workspace Admin Privileged Role Assignment | `/base/detections/event-based/workspace_admin_privileged_role_assignment.py` | account_takeover, insider_threat, databricks_compromise | High | Detects workspace admin privilege grants or additions to the system admins group |
 
-### Behavioral Detections (18)
+### Behavioral Detections (20)
 
 Pattern analysis over 30-day default time windows for threat hunting and investigation.
 
@@ -51,6 +52,8 @@ Pattern analysis over 30-day default time windows for threat hunting and investi
 | MFA Key Deleted | `/base/detections/behavioral/mfa_key_deleted.py` | account_takeover | 30 days | Medium | Detects MFA removal (potential bypass) |
 | Group Created | `/base/detections/behavioral/group_created.py` | - | 30 days | Low | Monitors group creation patterns |
 | Principal Added to Group | `/base/detections/behavioral/principal_added_to_group.py` | account_takeover | 30 days | Low | Monitors group membership additions |
+| Bulk Notebook Export | `/base/detections/behavioral/bulk_notebook_export.py` | data_exfiltration, insider_threat | 30 days | High | Detects a principal exporting an anomalously high number of notebooks |
+| Encoded Command Execution | `/base/detections/behavioral/encoded_command_execution.py` | data_exfiltration, insider_threat | 30 days | High | Detects SQL statements or notebook commands that use encoding or decoding to hide what they run |
 
 ---
 
@@ -59,9 +62,9 @@ Pattern analysis over 30-day default time windows for threat hunting and investi
 The detections also run as scheduled [Lakewatch](../lakewatch/README.md) detection rules on `system.access.audit`.
 Setup: [lakewatch/SETUP.md](../lakewatch/SETUP.md).
 
-- **21 `cwda_*` rules** are generated from the Genie Agent functions (`genie-agent/functions/`) and the notebooks'
+- **22 `cwda_*` rules** are generated from the Genie Agent functions (`genie-agent/functions/`) and the notebooks'
   metadata by `lakewatch/tools/build_rules.py`; a test fails when a rule drifts from its detection.
-- **28 `cwdf_*` attack-family rules**, each with a synthetic fixture of a planted attack and near misses
+- **27 `cwdf_*` attack-family rules**, each with a synthetic fixture of a planted attack and near misses
   (`lakewatch/tests/fixtures/`):
 
 | Rule | Severity | Runs every | What it reports |
@@ -78,7 +81,6 @@ Setup: [lakewatch/SETUP.md](../lakewatch/SETUP.md).
 | `cwdf_dormant_credential_reactivation` | Medium | 24h | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
 | `cwdf_foreign_catalog_federation_abuse` | High | 1h | Lakehouse Federation abuse -- a foreign catalog created and deleted within minutes, a first-time foreign catalog creator, or federated queries against the provider's credential and user metadata. |
 | `cwdf_identity_provisioning_anomaly` | High | 1h | An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. |
-| `cwdf_ingress_control_weakened` | High | 1h | Front-end ingress protection weakened -- a context-based ingress (network) policy deleted, a workspace rebound to the default policy, an account or workspace IP access list deleted or switched off, an ingress control changed by a principal or from an IP with no such history, or a source the policy was denying that gets in right after a change. |
 | `cwdf_offensive_code_in_commands` | High | 1h | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
 | `cwdf_one_new_ip_many_principals` | High | 1h | One public IP with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within one run. |
 | `cwdf_refused_auth_spray` | High | 1h | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
@@ -168,16 +170,16 @@ These detections are planned for future implementation based on security require
 
 ## Detection Statistics
 
-- **Total Existing Detections**: 34
-  - Event-based: 16 (47%)
-  - Behavioral: 18 (53%)
+- **Total Existing Detections**: 37
+  - Event-based: 17 (46%)
+  - Behavioral: 20 (54%)
 
 - **Total Planned Detections**: 20
   - Event-based: 6
   - Behavioral: 14
 
 - **Severity Distribution (Existing)**:
-  - High: 17 detections
+  - High: 20 detections
   - Medium: 13 detections
   - Low: 4 detections
 
