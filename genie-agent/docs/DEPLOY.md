@@ -25,7 +25,9 @@ Both are re-runnable; pass an existing space id to update in place.
 | Unity Catalog enabled | Genie Agents work on data registered to Unity Catalog | `SELECT current_metastore()` |
 | A SQL warehouse | The agent runs its queries through it (a default is auto-selected) | Serverless is fine |
 | `SELECT` on `system.access.audit` | Every detection reads it | query below |
-| `SELECT` on `system.query.history` | One detection reads it | query below |
+| `SELECT` on `system.query.history` | Five detections read it | query below |
+| `SELECT` on `system.serving.endpoint_usage` | One detection reads it (`detect_compute_serving_resource_abuse`) | `SELECT 1 FROM system.serving.endpoint_usage LIMIT 1` |
+| `SELECT` on `system.access.table_lineage` | One detection reads it (`detect_audit_log_self_read`) | `SELECT 1 FROM system.access.table_lineage LIMIT 1` |
 | `SELECT` on `system.access.inbound_network` | One detection reads it (`detect_ingress_control_weakened`, for denied sources that get in after a policy change) | `SELECT 1 FROM system.access.inbound_network LIMIT 1` |
 | Genie enabled + `CAN USE` on a warehouse | To create and run the agent | — |
 

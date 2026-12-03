@@ -1,6 +1,27 @@
 {
   "detections": [
     {
+      "name": "API Cluster Privileged Or Ephemeral",
+      "function_name": "api_cluster_privileged_or_ephemeral",
+      "sql_function_name": "detect_api_cluster_privileged_or_ephemeral",
+      "source_notebook": "base/detections/behavioral/api_cluster_privileged_or_ephemeral.py",
+      "category": "behavioral",
+      "description": "A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation, literal storage keys -- or created and permanently deleted within the hour.",
+      "objective": "Actors create their own compute to reach the cloud role behind an instance profile (then the metadata service), to escape Unity Catalog isolation, or to run a tool briefly and erase it. Per principal and source IP in the run window, over clusters create/edit by any client (Databricks' own services creating clusters from a private source excluded), the rule reports at least 3 distinct instance profiles, any cluster with data_security_mode NONE, a literal storage account key in spark_conf, or a cluster permanently deleted within 60 minutes of its creation. Job clusters are not created this way and drop out by design. Instance profiles are AWS; Azure and GCP equivalents are not covered. False positives: Terraform or platform automation creating clusters (add them to the allow-list table); workspaces that still use no-isolation clusters routinely.",
+      "severity": "high",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1078.Valid_Accounts",
+        "MITRE.T1578.Modify_Cloud_Compute_Infrastructure"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "7bef1352-d388-5443-96c0-8148527d9708",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Access Token Created",
       "function_name": "access_token_created",
       "sql_function_name": "detect_access_token_created",
@@ -41,6 +62,47 @@
       "author": "derek.king"
     },
     {
+      "name": "Anomalous Credential Minting",
+      "function_name": "anomalous_credential_minting",
+      "sql_function_name": "detect_anomalous_credential_minting",
+      "source_notebook": "base/detections/behavioral/anomalous_credential_minting.py",
+      "category": "behavioral",
+      "description": "A credential is minted anomalously -- a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own PAT from a script, a token with no or very long expiry, or a PAT first used from a different IP new to the account within 72 hours of being minted.",
+      "objective": "Persistence and session-to-token pivots. In the run window the rule reports: generateDbToken or servicePrincipalCredentials create from an IP the creator did not use in the 32 days before (any accounts event from that IP counts as use); a service principal minting its own PAT; a PAT with no expiry or a lifetime above 90 days; and an external PAT whose use in the window comes from an IP with no sign-in in the account in the 32 days before, when that PAT was minted from a different IP in the 72 hours before the use (tokenHash of generateDbToken equals tokenId of tokenLogin). False positives: a user who mints in the browser and pastes the token into CI or a SaaS connector; a creator travelling; Terraform or CI identities that mint tokens (add them to the allow-list table).",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1098.Account_Manipulation",
+        "MITRE.T1550.Use_Alternate_Authentication_Material"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "19b61528-9eb8-55af-829c-cfd4e55aa78d",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Audit Log Self Read",
+      "function_name": "audit_log_self_read",
+      "sql_function_name": "detect_audit_log_self_read",
+      "source_notebook": "base/detections/behavioral/audit_log_self_read.py",
+      "category": "behavioral",
+      "description": "A principal with no read of the audit log in the 90 days before starts reading system.access.audit.",
+      "objective": "An actor holding a credential checks what the customer can see. Daily, from system.access.table_lineage, the rule reports a principal that read system.access.audit in the run window and had no such read in the 90 days before. Reading system tables is common, so add security and platform staff and the Lakewatch run-as principal to the allow-list table; pair a hit with other alerts on the same principal (escalate when another alert fires within 24 hours). Reads of an exported audit table or volume through read_files() are not in lineage. False positives: new security staff, SIEM onboarding, new dashboards.",
+      "severity": "low",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1518.Software_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.table_lineage"
+      ],
+      "uuid": "98ce2219-df30-576b-bfa5-98af73c622da",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Bulk Notebook Export",
       "function_name": "bulk_notebook_export",
       "sql_function_name": "detect_bulk_notebook_export",
@@ -60,6 +122,152 @@
       ],
       "uuid": "b4b7d1fe-8bfe-4979-85bf-14243ffb96b6",
       "author": "David Veuve - Databricks"
+    },
+    {
+      "name": "Command Execution API Public IP",
+      "function_name": "command_execution_api_public_ip",
+      "sql_function_name": "detect_command_execution_api_public_ip",
+      "source_notebook": "base/detections/behavioral/command_execution_api_public_ip.py",
+      "category": "behavioral",
+      "description": "Remote command execution through the Command Execution API (1.2) from a public IP by a principal and IP with no such history.",
+      "objective": "The Command Execution API (1.2) runs arbitrary code on an existing cluster without creating a notebook or job; actors use it to dump secrets in the cluster, steal instance credentials, mine on production clusters and pivot. Legitimate use is rare and comes from IDE plugins or legacy orchestration on stable IPs. The rule reports commandExecute calls in the run window from a public IP that is not Databricks platform egress, where the (principal, IP) pair has no commandExecute in the 32 days before. Needs verbose audit logging for the command text, but the call itself is logged either way. False positives: a developer's IDE plugin from a new network; a new orchestration host.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1059.Command_and_Scripting_Interpreter",
+        "MITRE.T1651.Cloud_Administration_Command"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "ec65efcd-e37d-568f-ba5f-eb83705247ad",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Compute Serving Resource Abuse",
+      "function_name": "compute_serving_resource_abuse",
+      "sql_function_name": "detect_compute_serving_resource_abuse",
+      "source_notebook": "base/detections/behavioral/compute_serving_resource_abuse.py",
+      "category": "behavioral",
+      "description": "Compute or model-serving resource abuse -- a principal's first GPU cluster or GPU serving endpoint, or a model-serving requester far above its own daily median or fanning out over many endpoints.",
+      "objective": "Stolen credentials are monetised by cryptomining and by reselling model access. Daily, the rule reports a principal with no GPU compute in the 32 days before that creates a GPU cluster (gpu runtimes, Standard_N*, g4-6, p3-5, a2/g2 node types) or a GPU serving endpoint; and, from system.serving.endpoint_usage, a requester with at least 1000 requests in the day and 10 times its daily median of the 32 days before, or a requester with no history that calls at least 5 distinct served entities. False positives: an ML team starting GPU work; a new GenAI app or batch job.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1496.Resource_Hijacking"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit",
+        "system.serving.endpoint_usage"
+      ],
+      "uuid": "c392e5a3-dcfb-513f-a975-a971b7a351c7",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Credential New Network And Client",
+      "function_name": "credential_new_network_and_client",
+      "sql_function_name": "detect_credential_new_network_and_client",
+      "source_notebook": "base/detections/behavioral/credential_new_network_and_client.py",
+      "category": "behavioral",
+      "description": "An external credential (personal access token or service principal OAuth secret) is used from a network and a client family that this credential has never used.",
+      "objective": "Leaked-credential replay. A successful external PAT login (tokenLogin, API_EXT_PAT_TOKEN) or a service principal OAuth authentication (mintOAuthToken, oidcTokenAuthorization, workspace/accountInHouseOAuthClientAuthentication) arrives from a public /24 AND with a user-agent family (the product token before '/') that are both absent from that credential's own history in the 32 days before. A replayed token moves to a new host and a new tool (curl, python-requests, Python-urllib, Go-http-client) at the same time; an owner who changes network usually keeps the client, and an SDK upgrade changes the version, not the family. Requires both conditions and at least 3 days of history for the credential. Brand-new credentials are out of scope (see the dormant and minting rules). False positives: an owner who moves to a new network and a new tool on the same day; a CI system migrated to new runners with a different client.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1078.Valid_Accounts",
+        "MITRE.T1550.Use_Alternate_Authentication_Material"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "562b956b-6965-597a-b141-47a0589b5d62",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Credential Pivot Same Source",
+      "function_name": "credential_pivot_same_source",
+      "sql_function_name": "detect_credential_pivot_same_source",
+      "source_notebook": "base/detections/behavioral/credential_pivot_same_source.py",
+      "category": "behavioral",
+      "description": "A credential is first used from the IP that just harvested secrets or credential files, or the IP that used a revoked token switches to another credential (or the revoked token still works).",
+      "objective": "Links stolen-credential use to the harvest and checks containment. In the run window the rule reports: the first authentication (in 32 days) of a principal's credential from a public IP where, in the 15 minutes before, a different principal read a secret or exported a credential-shaped file; and, after a revokeDbToken, any authentication from an IP that had used the revoked token -- with another credential, or the revoked token itself. Platform egress IPs are excluded (every job of a workspace shares them). False positives: a CI host that reads a secret and then authenticates as the service principal whose secret it holds; pipelines rotating between two tokens.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1550.Use_Alternate_Authentication_Material",
+        "MITRE.T1552.Unsecured_Credentials"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "57b345c5-7abb-5c3c-937d-137a32690a86",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Denied Privileged Action Burst",
+      "function_name": "denied_privileged_action_burst",
+      "sql_function_name": "detect_denied_privileged_action_burst",
+      "source_notebook": "base/detections/behavioral/denied_privileged_action_burst.py",
+      "category": "behavioral",
+      "description": "A burst of refused privileged or data actions by one principal -- many distinct refused action types, a self-grant attempt, or failed creates across several workspaces.",
+      "objective": "Permission probing with a stolen credential. An actor testing what a credential can do fails across many action types; a real user fails on one thing and stops. Per principal and source IP in the run window, over refused (status not 200/204/206) Unity Catalog creates and grants, Delta Sharing creates, cluster, job, warehouse and DBFS creates, and refused secrets and UC reads, the rule reports at least 4 distinct refused action types, any refused updatePermissions that names the principal itself, or at least 3 refused creates in at least 3 workspaces. False positives: a user exploring a new workspace without the right grants; a misconfigured automation.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1069.Permission_Groups_Discovery",
+        "MITRE.T1098.Account_Manipulation"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "98c22a56-1cf5-56b8-9122-06eca0309175",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Discovery Breadth Or Novel Actions",
+      "function_name": "discovery_breadth_or_novel_actions",
+      "sql_function_name": "detect_discovery_breadth_or_novel_actions",
+      "source_notebook": "base/detections/behavioral/discovery_breadth_or_novel_actions.py",
+      "category": "behavioral",
+      "description": "One principal suddenly surveys many surfaces -- several discovery families from a new source IP, or several discovery actions it has never performed.",
+      "objective": "Reconnaissance after a credential is taken. An attacker with a new credential surveys every surface in minutes (secrets, storage credentials and external locations, connections, Unity Catalog metadata, Delta Sharing, query history and run output, repos and git credentials, workspace export); a person or pipeline uses a narrow, repeating set. Per principal and source IP in the run window the rule reports either at least 3 discovery families from a public IP the principal did not sign in from in the 32 days before, or -- for service principals and non-browser clients -- at least 3 discovery actions the principal never performed in the 32 days before. Principals with no history older than 7 days are skipped (everything is new to them); a sign-in older than 7 days counts as history. Most read-only listing (users, clusters, jobs) leaves no audit row, so the breadth here understates what an actor did. False positives: a new admin or platform engineer, a newly granted service principal on its first real run, security tooling.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1526.Cloud_Service_Discovery",
+        "MITRE.T1619.Cloud_Storage_Object_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "0c228bc1-631d-520a-81c1-ca54837ea92e",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Dormant Credential Reactivation",
+      "function_name": "dormant_credential_reactivation",
+      "sql_function_name": "detect_dormant_credential_reactivation",
+      "source_notebook": "base/detections/behavioral/dormant_credential_reactivation.py",
+      "category": "behavioral",
+      "description": "A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP.",
+      "objective": "Leaked credentials are often old ones -- forgotten CI tokens, departed users, idle integration service principals -- that the owner stopped using long before an actor found them. Daily, for each external PAT (tokenId) and each service principal (OAuth tokens count as their principal) that authenticated successfully from a public IP in the run window, the rule finds its previous successful authentication in the year before and reports an idle gap of at least 30 days for a PAT or 90 days for a service principal, and whether the IP was seen for that credential before. A credential never used before is out of scope (see cwdf_anomalous_credential_minting). False positives: seasonal or quarterly jobs, re-enabled integrations.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1078.Valid_Accounts"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "08805ee2-9b62-58e7-99db-242b019daf37",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "Encoded Command Execution in SQL or Notebook Commands",
@@ -86,6 +294,28 @@
       "author": "David Veuve - Databricks"
     },
     {
+      "name": "Foreign Catalog Federation Abuse",
+      "function_name": "foreign_catalog_federation_abuse",
+      "sql_function_name": "detect_foreign_catalog_federation_abuse",
+      "source_notebook": "base/detections/behavioral/foreign_catalog_federation_abuse.py",
+      "category": "behavioral",
+      "description": "Lakehouse Federation abuse -- a foreign catalog created and deleted within minutes, a first-time foreign catalog creator, or federated queries against the provider's credential and user metadata.",
+      "objective": "Federation connections hold credentials to external systems; an actor uses them to reach data and identity outside Databricks. In the run window the rule reports: a foreign catalog (createCatalog with a connection_name) deleted within 15 minutes of creation by the same principal (vend the connection's credentials, clean up); a foreign catalog created by a principal with no createCatalog in the 32 days before; and query-history statements that read provider metadata views (ACCOUNT_USAGE SECRETS, CREDENTIALS, USERS, QUERY_HISTORY, GRANTS_TO_USERS). False positives: Terraform test runs; data platform teams auditing the provider through federation.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1021.Remote_Services",
+        "MITRE.T1087.Account_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit",
+        "system.query.history"
+      ],
+      "uuid": "5794cf80-fa7a-580a-82cc-e942deba0264",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Group Created",
       "function_name": "group_created",
       "sql_function_name": "detect_group_created",
@@ -104,6 +334,27 @@
       ],
       "uuid": "0586fc83-f4c5-492e-83e4-867cd71d1a8e",
       "author": "derek.king"
+    },
+    {
+      "name": "Identity Provisioning Anomaly",
+      "function_name": "identity_provisioning_anomaly",
+      "sql_function_name": "detect_identity_provisioning_anomaly",
+      "source_notebook": "base/detections/behavioral/identity_provisioning_anomaly.py",
+      "category": "behavioral",
+      "description": "An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client.",
+      "objective": "Persistence through identities. Actors with tenant-level IdP access auto-create their applications in workspaces; actors with an admin token add or re-enable identities. The rule reports, in the run window: just-in-time provisioning (accounts add, endpoint autoUserCreation) tied to a refused sign-in of the same request, whose target is an application (UUID) rather than a person, or from a source IP with no sign-in in the account in the 30 days before; and SCIM adds and updates, user reactivation, workspace or SQL entitlement changes, or admins-group adds made by a non-browser client. False positives: the IdP SCIM connector and Terraform (exclude their principals), a bulk onboarding through the API.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1136.Create_Account",
+        "MITRE.T1098.Account_Manipulation"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "b4598b69-5120-5e35-9f82-bba6eac2cd1a",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "Mfa Key Added",
@@ -164,6 +415,27 @@
       ],
       "uuid": "9c9a83ff-472a-408b-ae7c-148637267699",
       "author": "derek.king"
+    },
+    {
+      "name": "One New IP Many Principals",
+      "function_name": "one_new_ip_many_principals",
+      "sql_function_name": "detect_one_new_ip_many_principals",
+      "source_notebook": "base/detections/behavioral/one_new_ip_many_principals.py",
+      "category": "behavioral",
+      "description": "One public IP with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within one run.",
+      "objective": "Credential-dump replay and token-pool validation. Owners do not share a hosting IP with each other's tokens; an actor holding a batch of leaked credentials does. The rule takes successful token and OAuth sign-ins (tokenLogin except cluster-internal PATs, oidcTokenAuthorization, mintOAuthToken, aadTokenLogin, in-house OAuth client authentication) from public IPs in the run window, keeps the /24 networks with no sign-in in the 32 days before, and reports an IP that signed in as at least 3 distinct principals or reached at least 5 workspaces. Many such waves are validation only (a sign-in and nothing else): the alert is still the start of the incident. False positives: a new corporate NAT or VPN exit, a newly connected SaaS integration (ETL, BI or monitoring vendor) or new CI runners; each fires once and then becomes history.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1078.Valid_Accounts",
+        "MITRE.T1110.Brute_Force"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "4343190a-de40-5f14-bd5d-c128017ccaa8",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "Potential Data Movement Commands with Explicit Credentials",
@@ -247,6 +519,132 @@
       ],
       "uuid": "ae8eeedf-aa3d-4611-ad8d-0deed1bbd255",
       "author": "derek.king"
+    },
+    {
+      "name": "Refused Auth Spray",
+      "function_name": "refused_auth_spray",
+      "sql_function_name": "detect_refused_auth_spray",
+      "source_notebook": "base/detections/behavioral/refused_auth_spray.py",
+      "category": "behavioral",
+      "description": "Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source.",
+      "objective": "Testing a stolen credential everywhere it might work. Per source IP in the run window, over refused token logins (tokenLogin, aadTokenLogin, oidcTokenLogin, oidcTokenAuthorization, jwtLogin with 401/403) and IpAccessDenied, the rule reports refusals in at least 3 workspaces or at least 5 refusals, and how many principals then signed in successfully from the same IP (succeeded_after, in the alert context: triage those first). Refused Entra logins carry the object ID in request_params.user with no email; both count. False positives: an expired CI credential replayed by a job at a steady rate (baseline it by IP).",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1110.Brute_Force",
+        "MITRE.T1078.Valid_Accounts"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "5871e8fb-7483-5366-8c0e-ce40b2e8b721",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Run Output And Query History Harvest",
+      "function_name": "run_output_and_query_history_harvest",
+      "sql_function_name": "detect_run_output_and_query_history_harvest",
+      "source_notebook": "base/detections/behavioral/run_output_and_query_history_harvest.py",
+      "category": "behavioral",
+      "description": "Bulk harvest of other principals' SQL query history or job run output by one principal from a public IP.",
+      "objective": "Query history returns other users' SQL text (which can carry credentials and table names) and run output returns whatever jobs printed, including secrets; orchestrators poll output only for runs they started, and successfully. Per principal and public source IP in the run window, the rule reports at least 200 listHistoryQueries or getHistoryQuery calls, or getRunOutput over at least 100 distinct run IDs (fail_ratio shows how many were refused: enumerating runs it did not start fails often). False positives: monitoring tools that poll run output; query history exporters.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1213.Data_from_Information_Repositories",
+        "MITRE.T1552.Unsecured_Credentials"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "fae5199c-bfd3-5803-b346-95184381c1ae",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "SQL Burst New Client Or Volume",
+      "function_name": "sql_burst_new_client_or_volume",
+      "sql_function_name": "detect_sql_burst_new_client_or_volume",
+      "source_notebook": "base/detections/behavioral/sql_burst_new_client_or_volume.py",
+      "category": "behavioral",
+      "description": "SQL statements from a client application new to the principal, statement or row volume far above its own baseline, or a bulk-dump shape (hash-sharded reads).",
+      "objective": "SQL over a warehouse is a main exfiltration path, and system.query.history is the only system table that sees it: the audit log has no row for most Statement Execution API reads. Per principal (executed_by), client application and hour in the run window, the rule reports: at least 20 statements through a client the principal never used in the 32 days before (for example the Statement Execution API from curl or urllib where its history is a JDBC/ODBC driver or a BI tool); more statements than both 500 and 10 times its 99th-percentile hour; at least 20 statements returning more rows than 10 times its 99th-percentile hour; or at least 10 hash-sharded statements (pmod(xxhash64(...))), a bulk-dump pattern. All arms but the last need at least 7 days of history for the principal: a new principal's first runs have no baseline. Statement text is only counted, never returned. query.history has no source IP; correlate with the principal's token logins in the same minutes. False positives: a new BI tool or driver; a backfill job.",
+      "severity": "high",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1567.Exfiltration_Over_Web_Service",
+        "MITRE.T1213.Data_from_Information_Repositories"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.query.history"
+      ],
+      "uuid": "298e32de-8c9c-564a-8729-32a0c843382c",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "SQL Credential Hunting",
+      "function_name": "sql_credential_hunting",
+      "sql_function_name": "detect_sql_credential_hunting",
+      "source_notebook": "base/detections/behavioral/sql_credential_hunting.py",
+      "category": "behavioral",
+      "description": "SQL that hunts for credentials -- information_schema searches for credential-named tables or columns, SELECTs of credential columns, read_files() content greps for key formats, or repeated secret() calls.",
+      "objective": "Credential hunting through SQL. Reads system.query.history. Per principal, client application and hour in the run window, the rule counts statements that search information_schema with LIKE/RLIKE/ILIKE for secret, password, token, api_key, private_key, access_key or credential; select a password, api_key, access_key or client_secret column; grep file contents through read_files() for key formats (dapi, AKIA, ghp_, sk-, private key, jdbc:); and call secret(). It reports one hunting statement, or at least 3 statements that call secret(). Statement text is used to classify and never returned: it can hold the values found. False positives: data-governance and classification scanners on a schedule (add their principals to the allow-list table).",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1552.Unsecured_Credentials",
+        "MITRE.T1083.File_and_Directory_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.query.history"
+      ],
+      "uuid": "f6e17f1b-1300-5558-b974-28b7b0de4489",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Secret Bulk Read Burst",
+      "function_name": "secret_bulk_read_burst",
+      "sql_function_name": "detect_secret_bulk_read_burst",
+      "source_notebook": "base/detections/behavioral/secret_bulk_read_burst.py",
+      "category": "behavioral",
+      "description": "A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute.",
+      "objective": "Secret harvesting, the most common collection step after a credential is stolen. Per principal, the rule counts distinct secrets read (workspace:scope:key of getSecret with status 200) in the run window and reports at least 15 when one of these holds: the count is at least 3 times the principal's busiest hour in the 32 days before; the principal listed scopes or keys in the same window (enumerate then read); or a read came from a public IP that is not Databricks platform egress (REST from the actor's host rather than a job on a cluster). In-cluster reads come from cluster egress, so look for the actor's IP on the principal's command or job activity. False positives: a new job that reads many secrets on its first run; a secret-rotation or migration script.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1552.Unsecured_Credentials",
+        "MITRE.T1555.Credentials_from_Password_Stores"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "2ae602d9-ceb4-5ef7-83d2-0900058941db",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Secret Scope Enumeration",
+      "function_name": "secret_scope_enumeration",
+      "sql_function_name": "detect_secret_scope_enumeration",
+      "source_notebook": "base/detections/behavioral/secret_scope_enumeration.py",
+      "category": "behavioral",
+      "description": "Secret scope enumeration -- keys listed across many scopes, refusals across scopes, scopes listed in several workspaces, or a principal enumerating secrets for the first time from a public IP.",
+      "objective": "Discovery before secret theft. An attacker with a fresh credential does not know which scopes it can read, so it walks every scope and collects ACL refusals; an owner's job reads the few keys it needs and rarely lists. Per principal and source IP in the run window the rule reports any of: keys listed (listSecrets) in at least 10 distinct scopes; refusals (status other than 200 on listSecrets, getSecret or listAcls) in at least 5 distinct scopes; listScopes calls in at least 3 workspaces; or a principal with no listScopes/listSecrets in the 32 days before that enumerates from a public IP. Fires without any successful read. False positives: secret-inventory and security tooling (add them to the allow-list table), a new admin exploring scopes.",
+      "severity": "medium",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1526.Cloud_Service_Discovery",
+        "MITRE.T1555.Credentials_from_Password_Stores"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "51e22a40-34f9-560f-b018-1852d4f47077",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "Secrets Discovery",
@@ -350,6 +748,69 @@
       "author": "derek.king"
     },
     {
+      "name": "Staged Code One Time Run",
+      "function_name": "staged_code_one_time_run",
+      "sql_function_name": "detect_staged_code_one_time_run",
+      "source_notebook": "base/detections/behavioral/staged_code_one_time_run.py",
+      "category": "behavioral",
+      "description": "Code staged and run once from a new source -- import or upload, a one-time run or a create-and-run job, then the run output fetched or the code deleted, by one principal and IP with no run history from that IP.",
+      "objective": "How actors run code on customer compute without the Command Execution API: import a notebook or upload a script, submit a one-time run (or create and run a job), read the result through getRunOutput, and delete the evidence. Per principal and public source IP in the run window, the rule reports at least one run (submitRun, runNow) with staging (importNotebook, workspace import, dbfs put) or a job creation, and an output read or a delete, when the principal never submitted a run from that IP in the 32 days before. CI/CD also imports and runs, but from fixed runner egress with a long history. False positives: a developer's first deployment from a new network; new CI runners.",
+      "severity": "high",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1651.Cloud_Administration_Command",
+        "MITRE.T1070.Indicator_Removal"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "d288f53b-8b72-52de-a4b2-e6af74eb9151",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Temp Credential Vending New Source",
+      "function_name": "temp_credential_vending_new_source",
+      "sql_function_name": "detect_temp_credential_vending_new_source",
+      "source_notebook": "base/detections/behavioral/temp_credential_vending_new_source.py",
+      "category": "behavioral",
+      "description": "Temporary data-access credentials or download URLs issued in bulk, refused, or to a public IP and client new for the principal's credential vending.",
+      "objective": "Data access outside SQL. generateTemporaryTableCredential, generateTemporaryPathCredential, generateTemporaryVolumeCredential, getSessionCredentials and createDownloadUrl hand the caller a short-lived cloud credential or presigned URL; the reads that follow go straight to cloud storage and leave no Databricks record. Per principal, public source IP and client family in the run window, when that combination drew no such credential in the 32 days before, the rule reports at least 10 credentials or URLs issued, or any refused request. Private and CGNAT sources are out of scope; vending to public compute egress is in scope. False positives: a new external tool (a Delta reader, a notebook on a laptop) or a new network for a known one.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1530.Data_from_Cloud_Storage",
+        "MITRE.T1567.Exfiltration_Over_Web_Service"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "0b59c274-5643-5160-ab72-9a46ff983a21",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Token Multi Network Rotation",
+      "function_name": "token_multi_network_rotation",
+      "sql_function_name": "detect_token_multi_network_rotation",
+      "source_notebook": "base/detections/behavioral/token_multi_network_rotation.py",
+      "category": "behavioral",
+      "description": "One PAT or service principal credential authenticates from many networks in one run -- at least 10 public /24s, or at least 3 /24s new for that credential.",
+      "objective": "A token lives in one place; a leaked one is replayed through proxy pools, Tor, rotating hosting exits or several actors at once. Per credential (an external PAT's tokenId, or a service principal -- its short-lived OAuth tokens count as the principal) over successful authentications from public IPs in the run window, the rule reports at least 10 distinct /24 networks, or at least 3 /24s the credential did not use in the 32 days before. Databricks platform egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart of the session rules, which see browser sessions. False positives: a credential shared across CI runners in several clouds; a corporate egress pool spanning several /24s on its first use.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1550.Use_Alternate_Authentication_Material",
+        "MITRE.T1090.Proxy"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "963f408c-03e3-5eae-a2b2-c8fb1941b629",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Token Scanning Activity",
       "function_name": "token_scanning_activity",
       "sql_function_name": "detect_token_scanning_activity",
@@ -368,6 +829,27 @@
       ],
       "uuid": "565ad252-a499-4c20-88b4-2c23b6a2bca2",
       "author": "derek.king"
+    },
+    {
+      "name": "UC Metadata Enumeration Burst",
+      "function_name": "uc_metadata_enumeration_burst",
+      "sql_function_name": "detect_uc_metadata_enumeration_burst",
+      "source_notebook": "base/detections/behavioral/uc_metadata_enumeration_burst.py",
+      "category": "behavioral",
+      "description": "Unity Catalog metadata enumeration far above the principal's own baseline -- list and get calls, schema breadth, or credential listings across workspaces.",
+      "objective": "Mapping what exists before bulk reads. Per principal and 15-minute bucket in the run window, over Unity Catalog listCatalogs, listSchemas, listTables, listTableSummaries, getTable, getInformationSchema, listStorageCredentials and listExternalLocations, the rule reports: more calls than both 200 and 10 times the principal's 99th-percentile bucket of the 32 days before; at least 100 distinct catalog.schema when the principal never touched more than 20 in a bucket before; or storage credential / external location listings in at least 3 workspaces. The volume and breadth arms need at least 7 days of history for the principal (a new principal's first run maps everything; new identities are covered by cwdf_identity_provisioning_anomaly). Keyed on the principal only: UC rows from warehouses and clusters carry compute IPs. False positives: a new crawler, catalog-sync or BI tool on its first runs.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1526.Cloud_Service_Discovery",
+        "MITRE.T1619.Cloud_Storage_Object_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "54d2cc44-b79c-5216-80d7-f8280c4bbcc8",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "User Account Created",
@@ -411,6 +893,28 @@
       ],
       "uuid": "4a08a09a-31b0-4bd5-b500-5080e16d006a",
       "author": "derek.king"
+    },
+    {
+      "name": "Workspace Export Burst",
+      "function_name": "workspace_export_burst",
+      "sql_function_name": "detect_workspace_export_burst",
+      "source_notebook": "base/detections/behavioral/workspace_export_burst.py",
+      "category": "behavioral",
+      "description": "Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported.",
+      "objective": "Source-code and embedded-credential theft. Attackers with a stolen token pull code and configuration wholesale to look for embedded credentials; owners export their own work. Per principal and source IP in the run window, over successful workspaceExport in any format (SOURCE included), the rule reports any of: exports from at least 3 other users' home folders (/Users/<x>/ or /Repos/<x>/); a credential-shaped file (.env, .tfstate, .pem, .key, id_rsa, .npmrc, .git/config, .mcp_servers.json, credentials, secrets.json/yaml/toml) exported from another user's home by any client; or at least 20 distinct paths from a public IP (not Databricks platform egress) the principal never exported from in the 32 days before. The home and credential-file tests count every source. False positives: an admin exporting a leaver's folder, a deploy identity reading another user's .env, a new backup job.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1213.Data_from_Information_Repositories",
+        "MITRE.T1567.Exfiltration_Over_Web_Service",
+        "MITRE.T1552.Unsecured_Credentials"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "ba34f0dd-8dbb-59cb-92b4-0edd880cb5c1",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "Account Admin Privileged Role Assignment",
@@ -600,6 +1104,27 @@
       "author": "Kotaiba Alachkar"
     },
     {
+      "name": "Offensive Code In Commands",
+      "function_name": "offensive_code_in_commands",
+      "sql_function_name": "detect_offensive_code_in_commands",
+      "source_notebook": "base/detections/event-based/offensive_code_in_commands.py",
+      "category": "event-based",
+      "description": "A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction.",
+      "objective": "Offensive code on customer compute. The rule reads the text of Command Execution API calls (commandExecute, request_params.command), notebook and job commands (runCommand/submitCommand commandText, verbose audit logging only) and Unity Catalog Python UDF definitions (createFunction/updateFunction routine_definition), and reports code that reaches the instance metadata service for role credentials (169.254.169.254 .../security-credentials, metadata.google.internal, /metadata/identity/oauth2/token), opens a reverse-shell style socket or shell, or encodes a secret value (an encoder applied to dbutils.secrets.get, or a list-read-encode dump of scopes) to get past output redaction. Only a hash of the code is returned. False positives: platform engineering notebooks that test instance roles; a connectivity check with socket.connect (any socket.connect counts). subprocess on its own is not flagged.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1552.Unsecured_Credentials",
+        "MITRE.T1059.Command_and_Scripting_Interpreter"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "1302e26b-8d68-56d2-b44b-48dd90be4927",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Principal Removed From Group",
       "function_name": "principal_removed_from_group",
       "sql_function_name": "detect_principal_removed_from_group",
@@ -640,6 +1165,27 @@
       "author": "derek.king"
     },
     {
+      "name": "Suspicious Client User Agent",
+      "function_name": "suspicious_client_user_agent",
+      "sql_function_name": "detect_suspicious_client_user_agent",
+      "source_notebook": "base/detections/event-based/suspicious_client_user_agent.py",
+      "category": "event-based",
+      "description": "A client user agent that does not belong on the credential -- a browser on a PAT or service principal token login, a browser or curl on an OAuth client-credentials mint, or a known offensive tool.",
+      "objective": "Machine credentials used by the wrong client. Browsers do not perform client_credentials grants or carry PATs, so a browser string there is a spoof or a human holding a machine secret; real M2M workloads use an SDK or a script. In the run window the rule reports: a known offensive or scanning tool user agent (trufflehog, gitleaks, nuclei, sqlmap, kali, nmap, masscan, zgrab, a self-labelled recon/probe string); mintOAuthToken with grant_type client_credentials from a browser or curl (scripts on python-requests or urllib are common for M2M and are covered by cwdf_credential_new_network_and_client when the client is new for the principal); and a browser user agent on at least 5 external PAT logins, or on a service principal token login. False positives: a BI/ETL connector or script that copies a browser user agent; the customer's own red team or sanctioned scans.",
+      "severity": "medium",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1550.Use_Alternate_Authentication_Material",
+        "MITRE.T1595.Active_Scanning"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "12ef5493-b94a-584d-9b5f-765332ae6c81",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "TruffleHog Scan Detected",
       "function_name": "trufflehog_scan_detected",
       "sql_function_name": "detect_trufflehog_scan_detected",
@@ -659,6 +1205,27 @@
       ],
       "uuid": "8f4e5c9d-3b3b-5f7f-9c6d-2b0f8e4c5d9g",
       "author": "david.veuve"
+    },
+    {
+      "name": "UC Privilege Or Exposure Change",
+      "function_name": "uc_privilege_or_exposure_change",
+      "sql_function_name": "detect_uc_privilege_or_exposure_change",
+      "source_notebook": "base/detections/event-based/uc_privilege_or_exposure_change.py",
+      "category": "event-based",
+      "description": "A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role.",
+      "objective": "Each of these is rare and change-managed in normal operation. In the run window the rule reports updateMetastore changing external_access_enabled; updatePermissions whose changes include EXTERNAL_USE (which lets outside engines vend credentials), ALL_PRIVILEGES or MANAGE, or 'account users'; createShare and createRecipient (refused attempts included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or refused. Databricks-internal control-plane services (by user agent, from a private or absent source IP) and grants on the Databricks-managed system catalog are excluded. An event feed: escalate when temporary credential vending or new-client reads of the securable follow. False positives: planned platform changes (match them to change tickets).",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1098.Account_Manipulation",
+        "MITRE.T1537.Transfer_Data_to_Cloud_Account"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "31d4b98d-cd28-5dca-827d-0a27bd27a521",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "User Account Deleted",
@@ -764,21 +1331,23 @@
     }
   ],
   "summary": {
-    "total": 37,
+    "total": 64,
     "skipped": 0,
     "by_category": {
-      "behavioral": 20,
-      "event-based": 17
+      "behavioral": 44,
+      "event-based": 20
     },
     "by_severity": {
-      "high": 13,
-      "low": 21,
-      "medium": 3
+      "high": 28,
+      "low": 22,
+      "medium": 14
     },
     "source_tables": [
       "system.access.audit",
       "system.access.inbound_network",
-      "system.query.history"
+      "system.access.table_lineage",
+      "system.query.history",
+      "system.serving.endpoint_usage"
     ]
   }
 }
