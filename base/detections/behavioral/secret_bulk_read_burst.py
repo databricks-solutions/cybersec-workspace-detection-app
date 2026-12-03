@@ -1,0 +1,161 @@
+# Databricks notebook source
+# MAGIC %run ../../../lib/common
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Generated from `lakewatch/rules/cwdf_secret_bulk_read_burst.yaml` by `lakewatch/tools/build_family_assets.py`.
+# MAGIC Do not edit: change the rule, then run the script. The Genie Agent function `detect_secret_bulk_read_burst`
+# MAGIC (`genie-agent/functions/05_attack_families.sql`) runs the same SQL.
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ```yaml
+# MAGIC dscc:
+# MAGIC   author: Arun Pamulapati - Databricks
+# MAGIC   created: '2026-12-02T12:00:00'
+# MAGIC   modified: '2026-12-02T12:00:00'
+# MAGIC   uuid: 2ae602d9-ceb4-5ef7-83d2-0900058941db
+# MAGIC   content_type: detection
+# MAGIC   detection:
+# MAGIC     name: Secret Bulk Read Burst
+# MAGIC     description: A principal reads far more distinct secrets in one run than its own busiest
+# MAGIC       hour of the last 30 days, after enumerating scopes, or from outside Databricks compute.
+# MAGIC     objective: 'Secret harvesting, the most common collection step after a credential is stolen.
+# MAGIC       Per principal, the rule counts distinct secrets read (workspace:scope:key of getSecret
+# MAGIC       with status 200) in the run window and reports at least 15 when one of these holds:
+# MAGIC       the count is at least 3 times the principal''s busiest hour in the 32 days before; the
+# MAGIC       principal listed scopes or keys in the same window (enumerate then read); or a read
+# MAGIC       came from a public IP that is not Databricks platform egress (REST from the actor''s
+# MAGIC       host rather than a job on a cluster). In-cluster reads come from cluster egress, so
+# MAGIC       look for the actor''s IP on the principal''s command or job activity. False positives:
+# MAGIC       a new job that reads many secrets on its first run; a secret-rotation or migration script.'
+# MAGIC     taxonomy:
+# MAGIC     - MITRE.T1552.Unsecured_Credentials
+# MAGIC     - MITRE.T1555.Credentials_from_Password_Stores
+# MAGIC     fidelity: high
+# MAGIC     category: DETECTION
+# MAGIC     false_positives: see objective
+# MAGIC     severity: high
+# MAGIC     platform:
+# MAGIC     - databricks
+# MAGIC dscc-tests:
+# MAGIC   tests:
+# MAGIC   - function: secret_bulk_read_burst
+# MAGIC     input:
+# MAGIC       earliest: '2026-11-01'
+# MAGIC       latest: '2026-11-02'
+# MAGIC     expect:
+# MAGIC       count: '>=0'
+# MAGIC       schema: []
+# MAGIC       data: null
+# MAGIC     mocked_inputs:
+# MAGIC     - table: system.access.audit
+# MAGIC       path: None
+# MAGIC ```
+
+# COMMAND ----------
+
+@detect(output=Output.asDataFrame)
+def secret_bulk_read_burst(earliest: str = None, latest: str = None):
+    """cwdf_secret_bulk_read_burst over [earliest, latest). History windows end before earliest, as in a Lakewatch run."""
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    earliest = earliest or (now - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    latest = latest or now.strftime("%Y-%m-%d %H:%M:%S")
+
+    audit = spark.table("system.access.audit")
+
+    query = r"""
+        WITH platform_ips AS (
+          -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it carries a
+          -- cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action (Apps,
+          -- serverless) from a private address, or that action from a public address at service volume:
+          -- one principal at least 200 times in a day. A laptop calling a Databricks App logs the same
+          -- action from its own IP, far less often, so it stays in scope. Two days back, so a full day
+          -- of service traffic is always in view.
+          SELECT ip FROM (
+            SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
+                   count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+                   count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+            FROM {audit} AS p
+            WHERE p.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 2790 MINUTES) AND p.event_time < CAST(:window_end AS TIMESTAMP)
+              AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+                   OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+            GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+          ) AS platform_days
+          GROUP BY ip
+          HAVING sum(internal_auth) > 0
+              OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+              OR max(inhouse_auth) >= 200
+        ),
+        s AS (
+          SELECT a.user_identity.email AS actor, a.event_time, a.action_name, a.workspace_id,
+                 a.request_params['scope'] AS scope, a.request_params['key'] AS secret_key,
+                 a.response.status_code AS status, a.source_ip_address AS src_ip,
+                 (a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+                  AND pi.ip IS NULL) AS public_source
+          FROM {audit} AS a
+          LEFT JOIN platform_ips AS pi ON a.source_ip_address = pi.ip
+          WHERE a.service_name = 'secrets'
+            AND a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
+            AND a.user_identity.email IS NOT NULL
+        ),
+        win AS (
+          SELECT actor,
+                 count(DISTINCT CASE WHEN action_name = 'getSecret' AND status = 200
+                                     THEN concat_ws(':', workspace_id, scope, secret_key) END) AS keys_read,
+                 count(DISTINCT CASE WHEN action_name = 'getSecret' AND status = 200
+                                     THEN concat_ws(':', workspace_id, scope) END) AS scopes_read,
+                 count(DISTINCT workspace_id) AS workspaces,
+                 count_if(action_name IN ('listScopes', 'listSecrets')) AS enum_calls,
+                 max(action_name = 'getSecret' AND public_source) AS off_runtime,
+                 min(event_time) AS first_time, max(event_time) AS event_time,
+                 max_by(src_ip, CASE WHEN public_source THEN 1 ELSE 0 END) AS src_ip,
+                 concat_ws(', ', slice(array_sort(collect_set(src_ip)), 1, 5)) AS source_ips
+          FROM s WHERE (event_time >= CAST(:window_start AS TIMESTAMP) AND event_time < CAST(:window_end AS TIMESTAMP))
+          GROUP BY actor
+        ),
+        base AS (
+          SELECT actor, max(keys) AS max_hourly FROM (
+            SELECT actor, date_trunc('HOUR', event_time) AS hr,
+                   count(DISTINCT concat_ws(':', workspace_id, scope, secret_key)) AS keys
+            FROM s
+            WHERE action_name = 'getSecret' AND status = 200
+              AND event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
+            GROUP BY actor, date_trunc('HOUR', event_time))
+          GROUP BY actor
+        ),
+        findings AS (
+          SELECT w.event_time AS event_time,
+                 w.actor AS actor,
+                 CASE WHEN w.actor RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'
+                      THEN 'sp' ELSE 'user' END AS actor_kind,
+                 w.src_ip AS src_ip,
+                 w.keys_read AS keys_read,
+                 w.scopes_read AS scopes_read,
+                 w.workspaces AS workspaces,
+                 w.enum_calls AS enum_calls,
+                 w.off_runtime AS off_runtime,
+                 coalesce(b.max_hourly, 0) AS baseline_max_hourly,
+                 w.source_ips AS source_ips,
+                 w.first_time AS first_time
+          FROM win AS w LEFT JOIN base AS b ON b.actor = w.actor
+          WHERE w.keys_read >= 15
+            AND (w.keys_read >= 3 * coalesce(b.max_hourly, 0) OR w.enum_calls > 0 OR w.off_runtime)
+        )
+        SELECT * FROM findings
+    """
+    return spark.sql(query, args={"window_start": earliest, "window_end": latest}, audit=audit)
+
+# COMMAND ----------
+
+if __name__ == "__main__" or dbutils.widgets.get("earliest"):
+    earliest, latest = get_time_range_from_widgets()
+    display(secret_bulk_read_burst(
+        earliest=dbutils.widgets.get("earliest"),
+        latest=dbutils.widgets.get("latest")
+    ))
+# COMMAND ----------

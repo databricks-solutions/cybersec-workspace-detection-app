@@ -1,0 +1,110 @@
+# Databricks notebook source
+# MAGIC %run ../../../lib/common
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Generated from `lakewatch/rules/cwdf_denied_privileged_action_burst.yaml` by `lakewatch/tools/build_family_assets.py`.
+# MAGIC Do not edit: change the rule, then run the script. The Genie Agent function `detect_denied_privileged_action_burst`
+# MAGIC (`genie-agent/functions/05_attack_families.sql`) runs the same SQL.
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ```yaml
+# MAGIC dscc:
+# MAGIC   author: Arun Pamulapati - Databricks
+# MAGIC   created: '2026-12-02T12:00:00'
+# MAGIC   modified: '2026-12-02T12:00:00'
+# MAGIC   uuid: 98c22a56-1cf5-56b8-9122-06eca0309175
+# MAGIC   content_type: detection
+# MAGIC   detection:
+# MAGIC     name: Denied Privileged Action Burst
+# MAGIC     description: A burst of refused privileged or data actions by one principal -- many distinct
+# MAGIC       refused action types, a self-grant attempt, or failed creates across several workspaces.
+# MAGIC     objective: 'Permission probing with a stolen credential. An actor testing what a credential
+# MAGIC       can do fails across many action types; a real user fails on one thing and stops. Per
+# MAGIC       principal and source IP in the run window, over refused (status not 200/204/206) Unity
+# MAGIC       Catalog creates and grants, Delta Sharing creates, cluster, job, warehouse and DBFS
+# MAGIC       creates, and refused secrets and UC reads, the rule reports at least 4 distinct refused
+# MAGIC       action types, any refused updatePermissions that names the principal itself, or at least
+# MAGIC       3 refused creates in at least 3 workspaces. False positives: a user exploring a new
+# MAGIC       workspace without the right grants; a misconfigured automation.'
+# MAGIC     taxonomy:
+# MAGIC     - MITRE.T1069.Permission_Groups_Discovery
+# MAGIC     - MITRE.T1098.Account_Manipulation
+# MAGIC     fidelity: medium
+# MAGIC     category: DETECTION
+# MAGIC     false_positives: see objective
+# MAGIC     severity: medium
+# MAGIC     platform:
+# MAGIC     - databricks
+# MAGIC dscc-tests:
+# MAGIC   tests:
+# MAGIC   - function: denied_privileged_action_burst
+# MAGIC     input:
+# MAGIC       earliest: '2026-11-01'
+# MAGIC       latest: '2026-11-02'
+# MAGIC     expect:
+# MAGIC       count: '>=0'
+# MAGIC       schema: []
+# MAGIC       data: null
+# MAGIC     mocked_inputs:
+# MAGIC     - table: system.access.audit
+# MAGIC       path: None
+# MAGIC ```
+
+# COMMAND ----------
+
+@detect(output=Output.asDataFrame)
+def denied_privileged_action_burst(earliest: str = None, latest: str = None):
+    """cwdf_denied_privileged_action_burst over [earliest, latest). History windows end before earliest, as in a Lakewatch run."""
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    earliest = earliest or (now - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    latest = latest or now.strftime("%Y-%m-%d %H:%M:%S")
+
+    audit = spark.table("system.access.audit")
+
+    query = r"""
+        WITH findings AS (
+          SELECT max(a.event_time) AS event_time, a.user_identity.email AS actor,
+                 CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+                 a.source_ip_address AS src_ip,
+                 count(*) AS refused,
+                 count(DISTINCT a.service_name || '/' || a.action_name) AS refused_actions,
+                 count(DISTINCT a.workspace_id) AS workspaces,
+                 count_if(a.action_name = 'updatePermissions'
+                          AND coalesce(a.request_params['changes'], '') LIKE concat('%', a.user_identity.email, '%')) AS self_grant_attempts,
+                 concat_ws(', ', slice(array_sort(collect_set(a.service_name || '/' || a.action_name)), 1, 15)) AS actions,
+                 min(a.event_time) AS first_time
+          FROM {audit} AS a
+          WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
+            AND a.response.status_code NOT IN (200, 204, 206)
+            AND a.user_identity.email IS NOT NULL AND a.user_identity.email <> 'System-User'
+            AND a.action_name IN ('createCatalog', 'createSchema', 'createExternalLocation', 'createStorageCredential',
+                                  'createVolume', 'createConnection', 'updatePermissions', 'requestPermissions',
+                                  'createShare', 'createRecipient', 'create', 'createWarehouse', 'put',
+                                  'listSecrets', 'getSecret', 'listAcls', 'getTable', 'getSchema', 'listTables',
+                                  'generateTemporaryTableCredential', 'generateTemporaryVolumeCredential')
+          GROUP BY a.user_identity.email, a.source_ip_address
+          HAVING count(DISTINCT a.service_name || '/' || a.action_name) >= 4
+              OR count_if(a.action_name = 'updatePermissions'
+                          AND coalesce(a.request_params['changes'], '') LIKE concat('%', a.user_identity.email, '%')) > 0
+              OR (count(DISTINCT a.workspace_id) >= 3
+                  AND count_if(a.action_name IN ('create', 'createWarehouse', 'createCatalog', 'put')) >= 3)
+        )
+        SELECT * FROM findings
+    """
+    return spark.sql(query, args={"window_start": earliest, "window_end": latest}, audit=audit)
+
+# COMMAND ----------
+
+if __name__ == "__main__" or dbutils.widgets.get("earliest"):
+    earliest, latest = get_time_range_from_widgets()
+    display(denied_privileged_action_burst(
+        earliest=dbutils.widgets.get("earliest"),
+        latest=dbutils.widgets.get("latest")
+    ))
+# COMMAND ----------

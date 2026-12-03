@@ -6,9 +6,9 @@ A collection of security detection notebooks for Databricks workspaces that anal
 
 ### What's Inside
 
-This tool provides **37 security detections** organized by urgency and investigation approach:
-- **17 Event-based Detections** - High-confidence alerts for immediate response (24-hour default window)
-- **20 Behavioral Detections** - Pattern analysis for threat hunting (30-day default window)
+This tool provides **64 security detections** organized by urgency and investigation approach:
+- **20 Event-based Detections** - High-confidence alerts for immediate response (24-hour default window)
+- **44 Behavioral Detections** - Pattern analysis for threat hunting (30-day default window)
 
 ### Five Ways to Use This Tool
 
@@ -186,7 +186,7 @@ The notebook will run all detections filtered to the specified user and display 
 
 ## Detection Categories
 
-### Event-based Detections (17 Total)
+### Event-based Detections (20 Total)
 
 **Purpose**: Immediate alerts for high-confidence security events
 **Time Window**: 24 hours (configurable)
@@ -204,6 +204,12 @@ The notebook will run all detections filtered to the specified user and display 
 - Ingress Control Weakened - `/base/detections/event-based/ingress_control_weakened.py`
 - Databricks Employee Logon Detection - `/base/detections/event-based/databricks_employee_logon.py`
 
+#### Attack Families (3)
+Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`) by `lakewatch/tools/build_family_assets.py`; do not edit by hand.
+- Offensive Code In Commands - `/base/detections/event-based/offensive_code_in_commands.py`
+- Suspicious Client User Agent - `/base/detections/event-based/suspicious_client_user_agent.py`
+- UC Privilege Or Exposure Change - `/base/detections/event-based/uc_privilege_or_exposure_change.py`
+
 #### Identity & Access Management (9)
 - User Admin Account Changes - `/base/detections/event-based/user_admin_account_change.py`
 - User Role Modifications - `/base/detections/event-based/user_role_modified.py`
@@ -215,7 +221,7 @@ The notebook will run all detections filtered to the specified user and display 
 - Metastore Admin Privilege Granted - `/base/detections/event-based/metastore_admin_privilege_granted.py`
 - Workspace Admin Privileged Role Assignment - `/base/detections/event-based/workspace_admin_privileged_role_assignment.py`
 
-### Behavioral Detections (20 Total)
+### Behavioral Detections (44 Total)
 
 **Purpose**: Pattern analysis and threat hunting
 **Time Window**: 30 days (configurable)
@@ -245,6 +251,33 @@ The notebook will run all detections filtered to the specified user and display 
 
 #### Execution & Evasion (1)
 - Encoded Command Execution - `/base/detections/behavioral/encoded_command_execution.py`
+
+#### Attack Families (24)
+Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`) by `lakewatch/tools/build_family_assets.py`; do not edit by hand.
+- Anomalous Credential Minting - `/base/detections/behavioral/anomalous_credential_minting.py`
+- API Cluster Privileged Or Ephemeral - `/base/detections/behavioral/api_cluster_privileged_or_ephemeral.py`
+- Audit Log Self Read - `/base/detections/behavioral/audit_log_self_read.py`
+- Command Execution API Public IP - `/base/detections/behavioral/command_execution_api_public_ip.py`
+- Compute Serving Resource Abuse - `/base/detections/behavioral/compute_serving_resource_abuse.py`
+- Credential New Network And Client - `/base/detections/behavioral/credential_new_network_and_client.py`
+- Credential Pivot Same Source - `/base/detections/behavioral/credential_pivot_same_source.py`
+- Denied Privileged Action Burst - `/base/detections/behavioral/denied_privileged_action_burst.py`
+- Discovery Breadth Or Novel Actions - `/base/detections/behavioral/discovery_breadth_or_novel_actions.py`
+- Dormant Credential Reactivation - `/base/detections/behavioral/dormant_credential_reactivation.py`
+- Foreign Catalog Federation Abuse - `/base/detections/behavioral/foreign_catalog_federation_abuse.py`
+- Identity Provisioning Anomaly - `/base/detections/behavioral/identity_provisioning_anomaly.py`
+- One New IP Many Principals - `/base/detections/behavioral/one_new_ip_many_principals.py`
+- Refused Auth Spray - `/base/detections/behavioral/refused_auth_spray.py`
+- Run Output And Query History Harvest - `/base/detections/behavioral/run_output_and_query_history_harvest.py`
+- Secret Bulk Read Burst - `/base/detections/behavioral/secret_bulk_read_burst.py`
+- Secret Scope Enumeration - `/base/detections/behavioral/secret_scope_enumeration.py`
+- SQL Burst New Client Or Volume - `/base/detections/behavioral/sql_burst_new_client_or_volume.py`
+- SQL Credential Hunting - `/base/detections/behavioral/sql_credential_hunting.py`
+- Staged Code One Time Run - `/base/detections/behavioral/staged_code_one_time_run.py`
+- Temp Credential Vending New Source - `/base/detections/behavioral/temp_credential_vending_new_source.py`
+- Token Multi Network Rotation - `/base/detections/behavioral/token_multi_network_rotation.py`
+- UC Metadata Enumeration Burst - `/base/detections/behavioral/uc_metadata_enumeration_burst.py`
+- Workspace Export Burst - `/base/detections/behavioral/workspace_export_burst.py`
 
 #### User & Group Management (5)
 - User Account Created - `/base/detections/behavioral/user_account_created.py`

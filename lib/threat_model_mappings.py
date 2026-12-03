@@ -33,6 +33,22 @@ THREAT_MODEL_RISK_DESCRIPTIONS = {
 # Detection paths use the format "event-based/filename" or "behavioral/filename" (without .py extension)
 THREAT_MODEL_MAPPINGS = {
     "account_takeover": [
+        # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
+        "behavioral/anomalous_credential_minting",
+        "behavioral/credential_new_network_and_client",
+        "behavioral/credential_pivot_same_source",
+        "behavioral/dormant_credential_reactivation",
+        "behavioral/one_new_ip_many_principals",
+        "behavioral/refused_auth_spray",
+        "event-based/suspicious_client_user_agent",
+        "behavioral/token_multi_network_rotation",
+        "behavioral/identity_provisioning_anomaly",
+        "behavioral/denied_privileged_action_burst",
+        "behavioral/command_execution_api_public_ip",
+        "behavioral/staged_code_one_time_run",
+        "event-based/offensive_code_in_commands",
+        "event-based/ingress_control_weakened",
+
         # Authentication & credential compromise
         "behavioral/non_sso_login_detected",
         "event-based/attempted_logon_from_denied_ip",
@@ -63,6 +79,17 @@ THREAT_MODEL_MAPPINGS = {
     ],
 
     "data_exfiltration": [
+        # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
+        "behavioral/workspace_export_burst",
+        "behavioral/sql_burst_new_client_or_volume",
+        "behavioral/temp_credential_vending_new_source",
+        "behavioral/run_output_and_query_history_harvest",
+        "behavioral/secret_bulk_read_burst",
+        "behavioral/sql_credential_hunting",
+        "event-based/uc_privilege_or_exposure_change",
+        "behavioral/foreign_catalog_federation_abuse",
+        "event-based/offensive_code_in_commands",
+
         # Data movement patterns
         "behavioral/potential_data_movement_explicit_creds",
         "behavioral/potential_data_movement_sql_queries",
@@ -83,6 +110,17 @@ THREAT_MODEL_MAPPINGS = {
     ],
 
     "insider_threat": [
+        # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
+        "event-based/uc_privilege_or_exposure_change",
+        "behavioral/workspace_export_burst",
+        "behavioral/audit_log_self_read",
+        "event-based/ingress_control_weakened",
+        "behavioral/discovery_breadth_or_novel_actions",
+        "behavioral/uc_metadata_enumeration_burst",
+        "behavioral/secret_scope_enumeration",
+        "behavioral/sql_credential_hunting",
+        "behavioral/denied_privileged_action_burst",
+
         # Data movement/exfiltration
         "behavioral/potential_data_movement_explicit_creds",
         "behavioral/potential_data_movement_sql_queries",
@@ -152,6 +190,10 @@ THREAT_MODEL_MAPPINGS = {
     ],
 
     "resource_abuse": [
+        # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
+        "behavioral/compute_serving_resource_abuse",
+        "behavioral/api_cluster_privileged_or_ephemeral",
+
         # Unusual compute/resource usage patterns
         "behavioral/spike_in_table_admin_activity",
 

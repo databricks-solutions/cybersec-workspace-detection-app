@@ -10,7 +10,9 @@ table directly.
 | `rules/` | 49 rule files: 22 generated from this repository's detections (`cwda_*`) and 27 attack-family rules (`cwdf_*`) |
 | `templates/` | A rule that needs data outside system tables (cloud storage access logs); copy it into `rules/` once that data is ingested |
 | `deploy.py` | Validates and deploys the rules (idempotent; leaves rules edited in the UI alone unless `--force`; creates the allow-list table; `--dry-run`, `--prune` disables orphans, `--prune-delete`, `--run-as`) |
-| `tools/build_rules.py` | Regenerates `rules/` from `genie-agent/functions/` and the notebooks' metadata |
+| `tools/build_rules.py` | Regenerates the `cwda_*` rules from `genie-agent/functions/` and the notebooks' metadata |
+| `tools/build_family_assets.py` | The reverse for the `cwdf_*` rules: regenerates their notebooks (`base/detections/`), Genie Agent functions (`genie-agent/functions/05_attack_families.sql`) and agent examples from the rules |
+| `tools/check_family_equivalence.py` | Runs each `cwdf_*` rule and its generated Genie function side by side, on the fixture and on real windows, and fails on any row only one returns (read-only) |
 | `tests/` | Rule checks (up to date with the detections, `IN_TIMERANGE` window, placeholders, MITRE, context keys) and `fixtures/`: synthetic audit rows with planted attacks and near misses for every family rule |
 | `tools/try_fixtures.py`, `tools/backtest.py` | Run a rule on its fixture (true positives), or over its last N runs on your real audit table (noise), read-only |
 | [`demo/`](demo/README.md) | A self-contained demo on a synthetic audit table with a planted credential attack: stage and correlation rules, hunts, a dashboard and a Genie Agent (by Alex Ott) |
@@ -36,6 +38,12 @@ function's time window turned into the Lakewatch run window (`IN_TIMERANGE`) and
 notebook (`base/detections/`). The three versions (notebook, Genie Agent, Lakewatch rule) stay one detection:
 change the function or the notebook, run `uv run lakewatch/tools/build_rules.py`, and the test fails until the
 rule file matches.
+
+The attack-family rules (`cwdf_*`) go the other way: the rule is the source, and
+`uv run lakewatch/tools/build_family_assets.py` writes its notebook and Genie Agent function. The function runs
+the rule's query without the allow-list step, over `window_start` / `window_end`; its history windows end before
+`window_start`, so a window as long as one run returns the rule's own rows (`tools/check_family_equivalence.py`
+checks this). The test fails until the generated files match the rules.
 
 The rules complement the Lakewatch Content library's *Databricks Audit Intelligence* pack. Sixteen cover detections
 the pack does not have; four replace pack rules that share a bug fixed here (SETUP.md step 9 lists which pack rules

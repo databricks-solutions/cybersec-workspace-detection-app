@@ -1,0 +1,137 @@
+# Databricks notebook source
+# MAGIC %run ../../../lib/common
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Generated from `lakewatch/rules/cwdf_token_multi_network_rotation.yaml` by `lakewatch/tools/build_family_assets.py`.
+# MAGIC Do not edit: change the rule, then run the script. The Genie Agent function `detect_token_multi_network_rotation`
+# MAGIC (`genie-agent/functions/05_attack_families.sql`) runs the same SQL.
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ```yaml
+# MAGIC dscc:
+# MAGIC   author: Arun Pamulapati - Databricks
+# MAGIC   created: '2026-12-02T12:00:00'
+# MAGIC   modified: '2026-12-02T12:00:00'
+# MAGIC   uuid: 963f408c-03e3-5eae-a2b2-c8fb1941b629
+# MAGIC   content_type: detection
+# MAGIC   detection:
+# MAGIC     name: Token Multi Network Rotation
+# MAGIC     description: One PAT or service principal credential authenticates from many networks
+# MAGIC       in one run -- at least 10 public /24s, or at least 3 /24s new for that credential.
+# MAGIC     objective: 'A token lives in one place; a leaked one is replayed through proxy pools,
+# MAGIC       Tor, rotating hosting exits or several actors at once. Per credential (an external PAT''s
+# MAGIC       tokenId, or a service principal -- its short-lived OAuth tokens count as the principal)
+# MAGIC       over successful authentications from public IPs in the run window, the rule reports
+# MAGIC       at least 10 distinct /24 networks, or at least 3 /24s the credential did not use in
+# MAGIC       the 32 days before. Databricks platform egress IPs (cluster and Apps / serverless egress)
+# MAGIC       are excluded. Token-keyed counterpart of the session rules, which see browser sessions.
+# MAGIC       False positives: a credential shared across CI runners in several clouds; a corporate
+# MAGIC       egress pool spanning several /24s on its first use.'
+# MAGIC     taxonomy:
+# MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
+# MAGIC     - MITRE.T1090.Proxy
+# MAGIC     fidelity: medium
+# MAGIC     category: DETECTION
+# MAGIC     false_positives: see objective
+# MAGIC     severity: medium
+# MAGIC     platform:
+# MAGIC     - databricks
+# MAGIC dscc-tests:
+# MAGIC   tests:
+# MAGIC   - function: token_multi_network_rotation
+# MAGIC     input:
+# MAGIC       earliest: '2026-11-01'
+# MAGIC       latest: '2026-11-02'
+# MAGIC     expect:
+# MAGIC       count: '>=0'
+# MAGIC       schema: []
+# MAGIC       data: null
+# MAGIC     mocked_inputs:
+# MAGIC     - table: system.access.audit
+# MAGIC       path: None
+# MAGIC ```
+
+# COMMAND ----------
+
+@detect(output=Output.asDataFrame)
+def token_multi_network_rotation(earliest: str = None, latest: str = None):
+    """cwdf_token_multi_network_rotation over [earliest, latest). History windows end before earliest, as in a Lakewatch run."""
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    earliest = earliest or (now - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    latest = latest or now.strftime("%Y-%m-%d %H:%M:%S")
+
+    audit = spark.table("system.access.audit")
+
+    query = r"""
+        WITH platform_ips AS (
+          -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it carries a
+          -- cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action (Apps,
+          -- serverless) from a private address, or that action from a public address at service volume:
+          -- one principal at least 200 times in a day. A laptop calling a Databricks App logs the same
+          -- action from its own IP, far less often, so it stays in scope. Two days back, so a full day
+          -- of service traffic is always in view.
+          SELECT ip FROM (
+            SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
+                   count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+                   count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+            FROM {audit} AS p
+            WHERE p.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 2790 MINUTES) AND p.event_time < CAST(:window_end AS TIMESTAMP)
+              AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+                   OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+            GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+          ) AS platform_days
+          GROUP BY ip
+          HAVING sum(internal_auth) > 0
+              OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+              OR max(inhouse_auth) >= 200
+        ),
+        l AS (
+          SELECT CASE WHEN a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN' THEN a.request_params['tokenId']
+                      ELSE a.user_identity.email END AS credential,
+                 a.user_identity.email AS actor, a.event_time, a.user_agent, a.source_ip_address AS src_ip,
+                 coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                          a.source_ip_address) AS net24,
+                 substring_index(a.source_ip_address, '.', 2) AS net16
+          FROM {audit} AS a
+          WHERE a.response.status_code = 200
+            AND a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
+            AND ((a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN')
+                 OR (a.action_name IN ('oidcTokenAuthorization', 'mintOAuthToken') AND a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'))
+            AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+        ),
+        hist AS (SELECT DISTINCT credential, net24 FROM l WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)),
+        findings AS (
+          SELECT max(w.event_time) AS event_time, max(w.actor) AS actor,
+                 CASE WHEN max(w.actor) RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+                 concat_ws(', ', slice(array_sort(collect_set(w.src_ip)), 1, 10)) AS src_ip,
+                 w.credential AS credential,
+                 count(DISTINCT w.net24) AS nets24, count(DISTINCT w.net16) AS nets16,
+                 count(DISTINCT CASE WHEN h.net24 IS NULL THEN w.net24 END) AS new_nets24,
+                 concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
+                 min(w.event_time) AS first_time
+          FROM l AS w
+          LEFT ANTI JOIN platform_ips AS pi ON pi.ip = w.src_ip
+          LEFT JOIN hist AS h ON h.credential = w.credential AND h.net24 = w.net24
+          WHERE (w.event_time >= CAST(:window_start AS TIMESTAMP) AND w.event_time < CAST(:window_end AS TIMESTAMP))
+          GROUP BY w.credential
+          HAVING count(DISTINCT w.net24) >= 10 OR count(DISTINCT CASE WHEN h.net24 IS NULL THEN w.net24 END) >= 3
+        )
+        SELECT * FROM findings
+    """
+    return spark.sql(query, args={"window_start": earliest, "window_end": latest}, audit=audit)
+
+# COMMAND ----------
+
+if __name__ == "__main__" or dbutils.widgets.get("earliest"):
+    earliest, latest = get_time_range_from_widgets()
+    display(token_multi_network_rotation(
+        earliest=dbutils.widgets.get("earliest"),
+        latest=dbutils.widgets.get("latest")
+    ))
+# COMMAND ----------
