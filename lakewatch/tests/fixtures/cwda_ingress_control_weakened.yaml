@@ -1,0 +1,62 @@
+# Planted: a service principal deletes the network policy; the account IP access list is switched off; a principal
+# with no ingress history updates a policy; a source the policy was denying gets in after a policy update; a denied
+# source turns into dry-run denials (enforcement moved to dry run).
+# Near misses: the usual network admin updating a policy from a known IP; the account IP access list switched on;
+# a source still denied after the change; a denied identity whose IP is later used by a different identity; an
+# allow-listed infrastructure-as-code principal deleting a policy.
+rows:
+# history for the usual network admin: an earlier policy change and use of their IP
+- {t: -20000, service_name: accountsManager, action_name: updateNetworkPolicy, email: netadmin@corp.example,
+   ip: 192.0.2.10, request_params: {network_policy_id: corp-policy}}
+- {t: -5000, service_name: accounts, action_name: tokenLogin, email: netadmin@corp.example, ip: 192.0.2.10}
+- {t: -20000, service_name: accountsManager, action_name: deleteNetworkPolicy, email: bbbbbbbb-0000-4000-8000-000000000002,
+   ip: 192.0.2.20, request_params: {network_policy_id: old-policy}}
+# hit 1: a service principal deletes the policy
+- {t: -30, service_name: accountsManager, action_name: deleteNetworkPolicy, email: aaaaaaaa-0000-4000-8000-000000000001,
+   ip: 203.0.113.40, user_agent: python-requests/2.32, request_params: {network_policy_id: corp-policy}}
+# hit 2: the account IP access list is switched off
+- {t: -20, service_name: accounts, action_name: setSetting, email: mallory@corp.example, ip: 203.0.113.41,
+   request_params: {settingTypeName: acct_ip_acl_enable, settingValueForAudit: 'false'}}
+# hit 3: a principal with no ingress history updates a policy
+- {t: -40, service_name: accountsManager, action_name: updateNetworkPolicy, email: eve@corp.example, ip: 203.0.113.50,
+   request_params: {network_policy_id: corp-policy}}
+# the usual admin's change 5 hours ago, which opens the policy (arm 3), and a routine change in the window (miss)
+- {t: -300, service_name: accountsManager, action_name: updateNetworkPolicy, email: netadmin@corp.example, ip: 192.0.2.10,
+   request_params: {network_policy_id: corp-policy}}
+- {t: -25, service_name: accountsManager, action_name: updateNetworkPolicy, email: netadmin@corp.example, ip: 192.0.2.10,
+   request_params: {network_policy_id: corp-policy}}
+# miss: switching the account IP access list on
+- {t: -15, service_name: accounts, action_name: setSetting, email: ops@corp.example, ip: 192.0.2.10,
+   request_params: {settingTypeName: acct_ip_acl_enable, settingValueForAudit: 'true'}}
+# miss: an allow-listed infrastructure-as-code principal deletes a policy
+- {t: -35, service_name: accountsManager, action_name: deleteNetworkPolicy, email: bbbbbbbb-0000-4000-8000-000000000002,
+   ip: 192.0.2.20, request_params: {network_policy_id: staging-policy}}
+# hit 4: a source denied before the change now succeeds as the same identity
+- {t: -15, service_name: clusters, action_name: list, email: attacker@ext.example, ip: 198.51.100.66, workspace_id: '1000'}
+# miss: a source that is still denied after the change
+- {t: -11, service_name: clusters, action_name: list, email: intruder@ext.example, ip: 198.51.100.88, workspace_id: '1000'}
+# miss: the denied identity was bob; a different identity later succeeds from that IP
+- {t: -14, service_name: clusters, action_name: list, email: carol@corp.example, ip: 198.51.100.99, workspace_id: '1000'}
+inbound_rows:
+- {t: -2000, ip: 198.51.100.66, authenticated_as: attacker@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
+- {t: -3000, ip: 198.51.100.77, authenticated_as: probe@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
+- {t: -10, ip: 198.51.100.77, authenticated_as: probe@ext.example, policy_outcome: DRY_RUN_DENIAL, workspace_id: '1000'}
+- {t: -1500, ip: 198.51.100.88, authenticated_as: intruder@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
+- {t: -12, ip: 198.51.100.88, authenticated_as: intruder@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
+- {t: -1000, ip: 198.51.100.99, authenticated_as: bob@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
+allowlist:
+- {rule: cwda_ingress_control_weakened, principal: bbbbbbbb-0000-4000-8000-000000000002}
+expect:
+  hits:
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, reason: control_removed_or_disabled, change_kind: network_policy_deleted}
+  - {actor: mallory@corp.example, reason: control_removed_or_disabled, change_kind: account_ip_access_list_disabled}
+  - {actor: eve@corp.example, reason: first_ingress_change_by_principal}
+  - {actor: netadmin@corp.example, reason: denied_source_now_allowed, denied_source_ip: 198.51.100.66}
+  - {actor: netadmin@corp.example, reason: enforcement_moved_to_dry_run, denied_source_ip: 198.51.100.77}
+  misses:
+  - {actor: netadmin@corp.example, reason: first_ingress_change_by_principal}
+  - {actor: netadmin@corp.example, reason: ingress_change_from_new_ip}
+  - {actor: ops@corp.example}
+  - {denied_source_ip: 198.51.100.88}
+  - {denied_source_ip: 198.51.100.99}
+  - {actor: bbbbbbbb-0000-4000-8000-000000000002}
