@@ -2050,7 +2050,7 @@
           }
         ],
         "usage_guidance": [
-          "One public IP with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within one run. MITRE T1078.004, T1110.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_one_new_ip_many_principals. Use for: one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces."
+          "A public /24 with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. MITRE T1078.004, T1110.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_one_new_ip_many_principals. Use for: one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces."
         ]
       },
       {

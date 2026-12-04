@@ -233,6 +233,14 @@
   [
    "events",
    "BIGINT"
+  ],
+  [
+   "family_logins",
+   "BIGINT"
+  ],
+  [
+   "prior_logins",
+   "BIGINT"
   ]
  ],
  "cwdf_credential_pivot_same_source": [
@@ -551,6 +559,10 @@
    "STRING"
   ],
   [
+   "net24",
+   "STRING"
+  ],
+  [
    "principals",
    "BIGINT"
   ],
@@ -569,6 +581,10 @@
   [
    "first_time",
    "TIMESTAMP"
+  ],
+  [
+   "source_ips",
+   "STRING"
   ],
   [
    "user_agents",
@@ -694,6 +710,10 @@
   ],
   [
    "off_runtime",
+   "BOOLEAN"
+  ],
+  [
+   "off_runtime_new_ip",
    "BOOLEAN"
   ],
   [
