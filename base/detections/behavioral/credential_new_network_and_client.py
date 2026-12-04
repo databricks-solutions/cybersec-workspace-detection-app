@@ -23,16 +23,20 @@
 # MAGIC     description: An external credential (personal access token or service principal OAuth
 # MAGIC       secret) is used from a network and a client family that this credential has never used.
 # MAGIC     objective: 'Leaked-credential replay. A successful external PAT login (tokenLogin, API_EXT_PAT_TOKEN)
-# MAGIC       or a service principal OAuth authentication (mintOAuthToken, oidcTokenAuthorization,
-# MAGIC       workspace/accountInHouseOAuthClientAuthentication) arrives from a public /24 AND with
-# MAGIC       a user-agent family (the product token before ''/'') that are both absent from that
-# MAGIC       credential''s own history in the 32 days before. A replayed token moves to a new host
-# MAGIC       and a new tool (curl, python-requests, Python-urllib, Go-http-client) at the same time;
-# MAGIC       an owner who changes network usually keeps the client, and an SDK upgrade changes the
-# MAGIC       version, not the family. Requires both conditions and at least 3 days of history for
-# MAGIC       the credential. Brand-new credentials are out of scope (see the dormant and minting
-# MAGIC       rules). False positives: an owner who moves to a new network and a new tool on the same
-# MAGIC       day; a CI system migrated to new runners with a different client.'
+# MAGIC       or a service principal OAuth or Entra authentication (mintOAuthToken, oidcTokenAuthorization,
+# MAGIC       aadTokenLogin, workspace/accountInHouseOAuthClientAuthentication) arrives from a public
+# MAGIC       /24 that is absent from that credential''s history in the 30 days before, AND with a
+# MAGIC       user-agent family (the product token before ''/'', version digits removed) that the
+# MAGIC       credential used fewer than 5 times and on less than 5% of its logins in those 30 days
+# MAGIC       (one stray curl call does not make curl a known client). A replayed token moves to a
+# MAGIC       new host and a new tool (curl, python-requests, Python-urllib, Go-http-client) at the
+# MAGIC       same time; an owner who changes network usually keeps the client, and an SDK upgrade
+# MAGIC       changes the version, not the family. Requires both conditions and at least 3 days of
+# MAGIC       history for the credential; logins from private addresses count toward that history
+# MAGIC       and toward known clients, but never make a network known. Brand-new credentials are
+# MAGIC       out of scope (see the dormant and minting rules). False positives: an owner who moves
+# MAGIC       to a new network and a new tool on the same day; a CI system migrated to new runners
+# MAGIC       with a different client.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
@@ -72,6 +76,8 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
 
     query = r"""
         WITH auth AS (
+          -- Successful external credential logins, private and public. Private rows count as history (the 3-day gate
+          -- and known clients) but never as a candidate or as a known network.
           SELECT coalesce(a.request_params['tokenId'], a.user_identity.email) AS credential,
                  a.user_identity.email AS actor,
                  a.action_name AS action,
@@ -79,17 +85,21 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
                  a.source_ip_address AS src_ip,
                  coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
                           a.source_ip_address) AS net24,
-                 lower(regexp_extract(coalesce(a.user_agent, ''), '^([A-Za-z][A-Za-z0-9._-]*)', 1)) AS ua_family,
-                 a.user_agent
+                 -- Client family: the product token before '/', lowercased, with a trailing version removed
+                 -- (databricks-cli-0.18.0- -> databricks-cli), so an upgrade is not a new client
+                 regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''), '^([A-Za-z][A-Za-z0-9._-]*)', 1)),
+                                '[-_.]*v?[0-9][0-9._-]*$', '') AS ua_family,
+                 a.user_agent,
+                 coalesce(a.source_ip_address RLIKE
+                   '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])',
+                   false) AS private_src
           FROM {audit} AS a
           WHERE a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
             AND a.response.status_code = 200
             AND ((a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN')
-                 OR (a.action_name IN ('mintOAuthToken', 'oidcTokenAuthorization',
+                 OR (a.action_name IN ('mintOAuthToken', 'oidcTokenAuthorization', 'aadTokenLogin',
                                        'workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')
                      AND a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'))
-            AND NOT a.source_ip_address RLIKE
-                '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
         ),
         candidates AS (
           SELECT credential, actor, net24, ua_family,
@@ -97,7 +107,7 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
                  max_by(src_ip, event_time) AS src_ip, max_by(user_agent, event_time) AS user_agent,
                  max_by(action, event_time) AS action
           FROM auth
-          WHERE (event_time >= CAST(:window_start AS TIMESTAMP) AND event_time < CAST(:window_end AS TIMESTAMP))
+          WHERE (event_time >= CAST(:window_start AS TIMESTAMP) AND event_time < CAST(:window_end AS TIMESTAMP)) AND NOT private_src AND src_ip IS NOT NULL
           GROUP BY credential, actor, net24, ua_family
         ),
         with_history AS (
@@ -108,8 +118,20 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
         new_network AS (
           SELECT c.* FROM with_history AS c
           LEFT ANTI JOIN auth AS h
-            ON h.credential = c.credential AND h.net24 = c.net24
+            ON h.credential = c.credential AND h.net24 = c.net24 AND NOT h.private_src
            AND h.event_time < c.first_time AND h.event_time >= c.first_time - INTERVAL 30 DAYS
+        ),
+        client_seen AS (
+          -- How often the credential used this client family in the 30 days before. One stray use does not make a
+          -- client known: it must be at least 5 logins, or at least 5% of the credential's logins.
+          SELECT c.credential, c.net24, c.ua_family, c.first_time,
+                 count(h.credential) AS prior_logins,
+                 count_if(h.ua_family = c.ua_family) AS family_logins
+          FROM new_network AS c
+          LEFT JOIN auth AS h
+            ON h.credential = c.credential
+           AND h.event_time < c.first_time AND h.event_time >= c.first_time - INTERVAL 30 DAYS
+          GROUP BY c.credential, c.net24, c.ua_family, c.first_time
         ),
         findings AS (
           SELECT c.event_time AS event_time,
@@ -123,11 +145,13 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
                  c.user_agent AS user_agent,
                  c.action AS action,
                  c.first_time AS first_time,
-                 c.events AS events
+                 c.events AS events,
+                 s.family_logins AS family_logins,
+                 s.prior_logins AS prior_logins
           FROM new_network AS c
-          LEFT ANTI JOIN auth AS h
-            ON h.credential = c.credential AND h.ua_family = c.ua_family
-           AND h.event_time < c.first_time AND h.event_time >= c.first_time - INTERVAL 30 DAYS
+          JOIN client_seen AS s
+            ON s.credential = c.credential AND s.net24 = c.net24 AND s.ua_family = c.ua_family AND s.first_time = c.first_time
+          WHERE NOT (s.family_logins >= 5 OR (s.family_logins > 0 AND s.family_logins >= 0.05 * s.prior_logins))
         )
         SELECT * FROM findings
     """

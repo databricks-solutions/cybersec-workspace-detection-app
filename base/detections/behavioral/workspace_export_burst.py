@@ -26,13 +26,15 @@
 # MAGIC       code and configuration wholesale to look for embedded credentials; owners export their
 # MAGIC       own work. Per principal and source IP in the run window, over successful workspaceExport
 # MAGIC       in any format (SOURCE included), the rule reports any of: exports from at least 3 other
-# MAGIC       users'' home folders (/Users/<x>/ or /Repos/<x>/); a credential-shaped file (.env, .tfstate,
-# MAGIC       .pem, .key, id_rsa, .npmrc, .git/config, .mcp_servers.json, credentials, secrets.json/yaml/toml)
-# MAGIC       exported from another user''s home by any client; or at least 20 distinct paths from
-# MAGIC       a public IP (not Databricks platform egress) the principal never exported from in the
-# MAGIC       32 days before. The home and credential-file tests count every source. False positives:
-# MAGIC       an admin exporting a leaver''s folder, a deploy identity reading another user''s .env,
-# MAGIC       a new backup job.'
+# MAGIC       users'' home folders (/Users/<x>/ other than service principals, or /Repos/<email>/);
+# MAGIC       a credential-shaped file (.env, .databrickscfg, kubeconfig, .pgpass, .tfvars, .tfstate,
+# MAGIC       .docker/config.json, .pem, .key, .p12, .pfx, .jks, id_rsa, .npmrc, .git/config, .mcp_servers.json,
+# MAGIC       credentials, secrets.json/yaml/toml) exported from another user''s home by any client;
+# MAGIC       or at least 20 distinct paths from a public IP (not Databricks platform egress) in a
+# MAGIC       /24 the principal never exported from in the 32 days before, with a client family it
+# MAGIC       never exported with (CI on rotating runner addresses keeps its client). The home and
+# MAGIC       credential-file tests count every source. False positives: an admin exporting a leaver''s
+# MAGIC       folder, a deploy identity reading another user''s .env, a new backup job.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1213.Data_from_Information_Repositories
 # MAGIC     - MITRE.T1567.Exfiltration_Over_Web_Service
@@ -97,30 +99,48 @@ def workspace_export_burst(earliest: str = None, latest: str = None):
         e AS (
           SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.user_agent, a.event_time,
                  a.request_params['notebookFullPath'] AS path,
-                 lower(regexp_extract(coalesce(a.request_params['notebookFullPath'], ''),
-                                      '^(/Workspace)?/(Users|Repos)/([^/]+)', 3)) AS home_owner
+                 coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                          a.source_ip_address) AS net24,
+                 regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''), '^([A-Za-z][A-Za-z0-9._-]*)', 1)),
+                                '[-_.]*v?[0-9][0-9._-]*$', '') AS ua_family,
+                 -- A person's home: /Users/<name> (not a service principal's application id) or /Repos/<email>
+                 CASE WHEN regexp_extract(coalesce(a.request_params['notebookFullPath'], ''), '^(/Workspace)?/(Users|Repos)/([^/]+)', 2) = 'Users'
+                           AND NOT lower(regexp_extract(a.request_params['notebookFullPath'], '^(/Workspace)?/Users/([^/]+)', 2))
+                               RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'
+                        THEN lower(regexp_extract(a.request_params['notebookFullPath'], '^(/Workspace)?/Users/([^/]+)', 2))
+                      WHEN regexp_extract(coalesce(a.request_params['notebookFullPath'], ''), '^(/Workspace)?/Repos/([^/]+@[^/]+)', 2) <> ''
+                        THEN lower(regexp_extract(a.request_params['notebookFullPath'], '^(/Workspace)?/Repos/([^/]+@[^/]+)', 2))
+                      ELSE '' END AS home_owner
           FROM {audit} AS a
           WHERE a.action_name = 'workspaceExport' AND a.response.status_code = 200
             AND a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
             AND a.user_identity.email IS NOT NULL
         ),
-        hist AS (
-          SELECT DISTINCT actor, src_ip FROM e WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
+        hist_net AS (
+          SELECT DISTINCT actor, net24 FROM e WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
+        ),
+        hist_client AS (
+          SELECT DISTINCT actor, ua_family FROM e WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
         ),
         scored AS (
+          -- new_source: a public, non-platform address in a /24 the principal never exported from, with a client family
+          -- it never exported with. CI on rotating runner IPs keeps its client, so it does not look new.
           SELECT w.actor, w.src_ip,
                  count(DISTINCT w.path) AS paths,
                  count(DISTINCT CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor) THEN w.home_owner END) AS other_homes,
                  count(DISTINCT CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor)
                                       AND lower(w.path) RLIKE
-                                          '(/[.]env([.]|$)|[.]mcp_servers[.]json|[.]tfstate|[.]npmrc|[.]git/config|[.]pem$|id_rsa|[.]key$|credentials|secrets?[.](json|ya?ml|toml))'
+                                          '((^|/)[.]env([.]|$)|[^/][.]env$|[.]databrickscfg|kubeconfig|[.]kube/config|[.]pgpass|[.]tfvars([.]json)?$|[.]docker/config[.]json|[.]mcp_servers[.]json|[.]tfstate|[.]npmrc|[.]git/config|[.](pem|key|p12|pfx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)credentials([.](json|ya?ml|csv|ini))?$|secrets?[.](json|ya?ml|toml))'
                                      THEN w.path END) AS credential_paths,
-                 max(h.actor IS NULL AND pi.ip IS NULL AND w.src_ip IS NOT NULL AND NOT w.src_ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])') AS new_source,
-                 concat_ws(', ', slice(array_sort(collect_set(CASE WHEN w.home_owner <> lower(w.actor) THEN w.home_owner END)), 1, 10)) AS homes,
+                 max(hn.actor IS NULL AND hc.actor IS NULL AND pi.ip IS NULL AND w.src_ip IS NOT NULL
+                     AND NOT w.src_ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])') AS new_source,
+                 concat_ws(', ', slice(array_sort(collect_set(CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor)
+                                                                   THEN w.home_owner END)), 1, 10)) AS homes,
                  concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
                  min(w.event_time) AS first_time, max(w.event_time) AS event_time
           FROM e AS w
-          LEFT JOIN hist AS h ON h.actor = w.actor AND h.src_ip = w.src_ip
+          LEFT JOIN hist_net AS hn ON hn.actor = w.actor AND hn.net24 = w.net24
+          LEFT JOIN hist_client AS hc ON hc.actor = w.actor AND hc.ua_family = w.ua_family
           LEFT JOIN platform_ips AS pi ON pi.ip = w.src_ip
           WHERE (w.event_time >= CAST(:window_start AS TIMESTAMP) AND w.event_time < CAST(:window_end AS TIMESTAMP))
           GROUP BY w.actor, w.src_ip

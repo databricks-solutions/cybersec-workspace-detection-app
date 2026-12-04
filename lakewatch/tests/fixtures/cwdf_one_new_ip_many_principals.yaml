@@ -33,10 +33,20 @@ rows:
      request_params: {tokenId: d2, authenticationMethod: API_EXT_PAT_TOKEN}}
   - {t: -30, action_name: tokenLogin, email: d3@corp.example, ip: 203.0.114.9, status: 401, user_agent: curl/8.4,
      request_params: {tokenId: d3, authenticationMethod: API_EXT_PAT_TOKEN}}
+  # tuning cases: two waves of two principals hours apart from one new /24 add up (hit); oauth_passthrough is not a principal (miss)
+  - {t: -400, action_name: "tokenLogin", email: "w1@corp.example", ip: "203.0.115.10", user_agent: "python-requests/2.32", request_params: {tokenId: "w1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -395, action_name: "tokenLogin", email: "w2@corp.example", ip: "203.0.115.10", user_agent: "python-requests/2.32", request_params: {tokenId: "w2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -25, action_name: "tokenLogin", email: "w3@corp.example", ip: "203.0.115.11", user_agent: "python-requests/2.32", request_params: {tokenId: "w3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -20, action_name: "tokenLogin", email: "w4@corp.example", ip: "203.0.115.11", user_agent: "python-requests/2.32", request_params: {tokenId: "w4", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "mintOAuthToken", email: "oauth_passthrough", ip: "203.0.116.5", user_agent: "databricks-cli/0.230", request_params: {client_id: "cli"}}
+  - {t: -30, action_name: "tokenLogin", email: "dev1@corp.example", ip: "203.0.116.5", user_agent: "databricks-cli/0.230", request_params: {tokenId: "d-1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "tokenLogin", email: "dev1b@corp.example", ip: "203.0.116.5", user_agent: "databricks-cli/0.230", request_params: {tokenId: "d-2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
 expect:
   hits:
     - {src_ip: 203.0.113.7, principals: 4}
+    - {net24: "203.0.115", principals: 4}
   misses:
     - {src_ip: 198.51.100.9}
     - {src_ip: 192.0.2.44}
     - {src_ip: 203.0.114.9}
+    - {net24: "203.0.116"}
