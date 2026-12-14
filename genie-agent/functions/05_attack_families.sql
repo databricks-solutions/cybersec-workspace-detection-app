@@ -381,10 +381,23 @@ RETURN
            a.source_ip_address AS src_ip,
            coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
                     a.source_ip_address) AS net24,
-           -- Client family: the product token before '/', lowercased, with a trailing version removed
-           -- (databricks-cli-0.18.0- -> databricks-cli), so an upgrade is not a new client
-           regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''), '^([A-Za-z][A-Za-z0-9._-]*)', 1)),
-                          '[-_.]*v?[0-9][0-9._-]*$', '') AS ua_family,
+           -- Client family, so an upgrade is not a new client: for browser-style UAs (Mozilla/...) the
+           -- PowerShell or browser product (edge, chrome, firefox, safari, opera), never the shared
+           -- 'mozilla' token; otherwise the leading product name up to its first version or '/'
+           -- (databricks-cli-0.18.0-runs-list-<id> -> databricks-cli, python-requests/2.32 -> python-requests).
+           CASE WHEN lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN
+                  CASE WHEN a.user_agent RLIKE '(?i)powershell/' THEN 'powershell'
+                       WHEN a.user_agent RLIKE 'Edg[A-Za-z]*/' THEN 'edge'
+                       WHEN a.user_agent RLIKE 'OPR/' THEN 'opera'
+                       WHEN a.user_agent RLIKE '(Firefox|FxiOS)/' THEN 'firefox'
+                       WHEN a.user_agent RLIKE '(Chrome|CriOS)/' THEN 'chrome'
+                       WHEN a.user_agent RLIKE 'Safari/' THEN 'safari'
+                       ELSE coalesce(nullif(regexp_replace(lower(regexp_extract(a.user_agent,
+                              '[)][ ]*([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', ''), ''), 'mozilla')
+                  END
+                ELSE regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''),
+                       '^([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', '')
+           END AS ua_family,
            a.user_agent,
            coalesce(a.source_ip_address RLIKE
              '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])',
@@ -1023,7 +1036,21 @@ RETURN
            coalesce(a.request_params['tokenId'], a.request_params['client_id'], a.user_identity.email) AS credential,
            a.workspace_id,
            a.event_time,
-           a.user_agent
+           a.user_agent,
+           -- Client family (the same expression as cwdf_credential_new_network_and_client)
+           CASE WHEN lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN
+                  CASE WHEN a.user_agent RLIKE '(?i)powershell/' THEN 'powershell'
+                       WHEN a.user_agent RLIKE 'Edg[A-Za-z]*/' THEN 'edge'
+                       WHEN a.user_agent RLIKE 'OPR/' THEN 'opera'
+                       WHEN a.user_agent RLIKE '(Firefox|FxiOS)/' THEN 'firefox'
+                       WHEN a.user_agent RLIKE '(Chrome|CriOS)/' THEN 'chrome'
+                       WHEN a.user_agent RLIKE 'Safari/' THEN 'safari'
+                       ELSE coalesce(nullif(regexp_replace(lower(regexp_extract(a.user_agent,
+                              '[)][ ]*([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', ''), ''), 'mozilla')
+                  END
+                ELSE regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''),
+                       '^([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', '')
+           END AS ua_family
     FROM system.access.audit AS a
     WHERE a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
       AND a.response.status_code = 200
@@ -1052,8 +1079,17 @@ RETURN
   since_first AS (
     -- Everything from a new /24 since its first sign-in, so waves hours apart add up. oauth_passthrough is a
     -- placeholder identity, not a principal.
-    SELECT a.* FROM auth AS a
+    SELECT a.*, n.first_time AS net_first_time FROM auth AS a
     JOIN new_nets AS n ON n.net24 = a.net24 AND a.event_time >= n.first_time
+  ),
+  novel AS (
+    -- A principal counts only with a client family it did not sign in with, from any address, in the 30 days
+    -- before the /24's first sign-in. An app host, CI runner or SaaS integration that moves to fresh cloud
+    -- egress keeps its client; a replayed credential usually arrives with the attacker's tool.
+    SELECT s.* FROM since_first AS s
+    LEFT ANTI JOIN auth AS h
+      ON h.principal = s.principal AND h.ua_family = s.ua_family
+     AND h.event_time < s.net_first_time AND h.event_time >= s.net_first_time - INTERVAL 30 DAYS
   ),
   findings AS (
     SELECT max(w.event_time) AS event_time,
@@ -1068,7 +1104,7 @@ RETURN
            min(w.event_time) AS first_time,
            concat_ws(', ', slice(array_sort(collect_set(w.src_ip)), 1, 10)) AS source_ips,
            concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents
-    FROM since_first AS w
+    FROM novel AS w
     GROUP BY w.net24
     HAVING count(DISTINCT CASE WHEN w.principal <> 'oauth_passthrough' THEN w.principal END) >= 3
         OR count(DISTINCT w.workspace_id) >= 5
@@ -1266,6 +1302,15 @@ RETURN
       GROUP BY actor, date_trunc('HOUR', event_time))
     GROUP BY actor
   ),
+  list_habit AS (
+    -- Days in the 14 before (ending 2 hours ago) on which the principal listed scopes or secrets
+    SELECT actor, count(DISTINCT to_date(event_time)) AS list_days
+    FROM s
+    WHERE action_name IN ('listScopes', 'listSecrets')
+      AND event_time >= (window_start - INTERVAL 20070 MINUTES) - INTERVAL 2 HOURS
+      AND event_time < (window_start - INTERVAL 30 MINUTES)
+    GROUP BY actor
+  ),
   ip_hist AS (
     -- IPs each bursting principal already used (any successful action) in the 32 days before
     SELECT DISTINCT h.user_identity.email AS actor, h.source_ip_address AS src_ip
@@ -1303,11 +1348,14 @@ RETURN
     FROM win AS w
     LEFT JOIN base AS b ON b.actor = w.actor
     LEFT JOIN new_off_runtime AS n ON n.actor = w.actor
+    LEFT JOIN list_habit AS lh ON lh.actor = w.actor
     -- A read from outside Databricks compute must still beat the principal's own busiest hour, or come from an
     -- IP the principal has not used before: users behind a corporate proxy read from outside every day.
+    -- Listing in the window counts unless the principal lists on 5 or more of the last 14 days and reads no more
+    -- than its own busiest hour: a job that lists and reads its usual keys every day.
     WHERE w.keys_read >= 15
       AND (w.keys_read >= 3 * coalesce(b.max_hourly, 0)
-           OR w.enum_calls > 0
+           OR (w.enum_calls > 0 AND (coalesce(lh.list_days, 0) < 5 OR w.keys_read > coalesce(b.max_hourly, 0)))
            OR (w.off_runtime AND (w.keys_read > coalesce(b.max_hourly, 0) OR coalesce(n.off_runtime_new_ip, false))))
   )
   SELECT * FROM findings;
@@ -1359,21 +1407,44 @@ RETURN
              AS public_src
     FROM w
   ),
-  hist AS (
-    SELECT DISTINCT h.user_identity.email AS actor
+  hist_rows AS (
+    SELECT h.user_identity.email AS actor, h.event_time,
+           coalesce(nullif(regexp_extract(h.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                    h.source_ip_address) AS net24
     FROM system.access.audit AS h
     WHERE h.service_name = 'secrets' AND h.action_name IN ('listScopes', 'listSecrets')
       AND h.event_time >= (window_start - INTERVAL 45990 MINUTES) AND h.event_time < (window_start - INTERVAL 30 MINUTES)
   ),
+  hist AS (
+    -- Listing history: list_days counts the days in the 14 before (ending 2 hours ago) with any listing
+    SELECT actor,
+           count(DISTINCT CASE WHEN event_time >= (window_start - INTERVAL 20070 MINUTES) - INTERVAL 2 HOURS
+                               THEN to_date(event_time) END) AS list_days
+    FROM hist_rows GROUP BY actor
+  ),
+  hist_net AS (SELECT DISTINCT actor, net24 FROM hist_rows),
   scored AS (
     -- Refusals count only as probing: from a public IP, in a window that also lists scopes or secrets. A job on
     -- Databricks compute that is refused every run (private addresses, no listing) does not fire.
+    -- Breadth, refusals and multi-workspace stay quiet for a routine lister (listing on 5 or more of the last
+    -- 14 days) on a /24 it has listed from before. Private sources still count: an in-cluster sweep by an
+    -- identity that does not list every day still fires.
     SELECT wp.*, h.actor IS NULL AS first_time_enumerator,
-           wp.scopes_listed >= 10 AS is_breadth,
-           wp.scopes_refused >= 5 AND wp.public_src AND wp.list_scopes + wp.scopes_listed > 0 AS is_refusals,
-           wp.list_scopes > 0 AND wp.workspaces >= 3 AS is_multi_workspace,
+           NOT (coalesce(h.list_days, 0) >= 5 AND hn.actor IS NOT NULL) AS not_routine,
+           wp.scopes_listed >= 10 AS breadth_raw,
+           wp.scopes_refused >= 5 AND wp.public_src AND wp.list_scopes + wp.scopes_listed > 0 AS refusals_raw,
+           wp.list_scopes > 0 AND wp.workspaces >= 3 AS multi_workspace_raw,
            h.actor IS NULL AND wp.list_scopes + wp.scopes_listed > 0 AND wp.public_src AS is_first_time
-    FROM wp LEFT JOIN hist AS h ON h.actor = wp.actor
+    FROM wp
+    LEFT JOIN hist AS h ON h.actor = wp.actor
+    LEFT JOIN hist_net AS hn
+      ON hn.actor = wp.actor
+     AND hn.net24 = coalesce(nullif(regexp_extract(wp.src_ip, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''), wp.src_ip)
+  ),
+  flagged AS (
+    SELECT s.*, s.breadth_raw AND s.not_routine AS is_breadth, s.refusals_raw AND s.not_routine AS is_refusals,
+           s.multi_workspace_raw AND s.not_routine AS is_multi_workspace
+    FROM scored AS s
   ),
   findings AS (
     SELECT s.event_time AS event_time,
@@ -1392,7 +1463,7 @@ RETURN
              CASE WHEN s.is_refusals THEN 'refusals' END,
              CASE WHEN s.is_multi_workspace THEN 'multi_workspace' END,
              CASE WHEN s.is_first_time THEN 'first_time' END), x -> x IS NOT NULL)) AS reasons
-    FROM scored AS s
+    FROM flagged AS s
     WHERE s.is_breadth OR s.is_refusals OR s.is_multi_workspace OR s.is_first_time
   )
   SELECT * FROM findings;
@@ -1942,8 +2013,19 @@ RETURN
            a.request_params['notebookFullPath'] AS path,
            coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
                     a.source_ip_address) AS net24,
-           regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''), '^([A-Za-z][A-Za-z0-9._-]*)', 1)),
-                          '[-_.]*v?[0-9][0-9._-]*$', '') AS ua_family,
+           CASE WHEN lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN
+                  CASE WHEN a.user_agent RLIKE '(?i)powershell/' THEN 'powershell'
+                       WHEN a.user_agent RLIKE 'Edg[A-Za-z]*/' THEN 'edge'
+                       WHEN a.user_agent RLIKE 'OPR/' THEN 'opera'
+                       WHEN a.user_agent RLIKE '(Firefox|FxiOS)/' THEN 'firefox'
+                       WHEN a.user_agent RLIKE '(Chrome|CriOS)/' THEN 'chrome'
+                       WHEN a.user_agent RLIKE 'Safari/' THEN 'safari'
+                       ELSE coalesce(nullif(regexp_replace(lower(regexp_extract(a.user_agent,
+                              '[)][ ]*([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', ''), ''), 'mozilla')
+                  END
+                ELSE regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''),
+                       '^([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', '')
+           END AS ua_family,
            -- A person's home: /Users/<name> (not a service principal's application id) or /Repos/<email>
            CASE WHEN regexp_extract(coalesce(a.request_params['notebookFullPath'], ''), '^(/Workspace)?/(Users|Repos)/([^/]+)', 2) = 'Users'
                      AND NOT lower(regexp_extract(a.request_params['notebookFullPath'], '^(/Workspace)?/Users/([^/]+)', 2))
@@ -1963,6 +2045,23 @@ RETURN
   hist_client AS (
     SELECT DISTINCT actor, ua_family FROM e WHERE event_time < (window_start - INTERVAL 30 MINUTES)
   ),
+  habit AS (
+    -- Routine exporters: days in the 14 before (ending 2 hours ago) on which the principal exported 3 or more
+    -- other people's homes or a credential-shaped file. A backup or scanning job does this every day.
+    SELECT actor, count(*) AS habit_days FROM (
+      SELECT actor, to_date(event_time) AS d,
+             count(DISTINCT CASE WHEN home_owner <> '' AND home_owner <> lower(actor) THEN home_owner END) AS homes,
+             count(DISTINCT CASE WHEN home_owner <> '' AND home_owner <> lower(actor)
+                                  AND lower(path) RLIKE
+                                      '((^|/)[.]env([.]|$)|[^/][.]env$|[.]databrickscfg|kubeconfig|[.]kube/config|[.]pgpass|[.]tfvars([.]json)?$|[.]docker/config[.]json|[.]mcp_servers[.]json|[.]tfstate|[.]npmrc|[.]git/config|[.](pem|key|p12|pfx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)credentials([.](json|ya?ml|csv|ini))?$|secrets?[.](json|ya?ml|toml))'
+                                 THEN path END) AS creds
+      FROM e
+      WHERE event_time >= (window_start - INTERVAL 20070 MINUTES) - INTERVAL 2 HOURS
+        AND event_time < (window_start - INTERVAL 30 MINUTES)
+      GROUP BY actor, to_date(event_time)) AS per_day
+    WHERE homes >= 3 OR creds >= 1
+    GROUP BY actor
+  ),
   scored AS (
     -- new_source: a public, non-platform address in a /24 the principal never exported from, with a client family
     -- it never exported with. CI on rotating runner IPs keeps its client, so it does not look new.
@@ -1978,11 +2077,13 @@ RETURN
            concat_ws(', ', slice(array_sort(collect_set(CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor)
                                                              THEN w.home_owner END)), 1, 10)) AS homes,
            concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
-           min(w.event_time) AS first_time, max(w.event_time) AS event_time
+           min(w.event_time) AS first_time, max(w.event_time) AS event_time,
+           max(hn.actor IS NOT NULL) AS known_net, max(coalesce(hb.habit_days, 0)) AS habit_days
     FROM e AS w
     LEFT JOIN hist_net AS hn ON hn.actor = w.actor AND hn.net24 = w.net24
     LEFT JOIN hist_client AS hc ON hc.actor = w.actor AND hc.ua_family = w.ua_family
     LEFT JOIN platform_ips AS pi ON pi.ip = w.src_ip
+    LEFT JOIN habit AS hb ON hb.actor = w.actor
     WHERE (w.event_time >= window_start AND w.event_time < window_end)
     GROUP BY w.actor, w.src_ip
   ),
@@ -1991,6 +2092,9 @@ RETURN
            CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
            src_ip, paths, other_homes, credential_paths, new_source, homes, user_agents, first_time
     FROM scored
-    WHERE other_homes >= 3 OR credential_paths >= 1 OR (paths >= 20 AND new_source)
+    -- The homes and credential arms stay quiet for a routine exporter (5 or more such days of the last 14) on a
+    -- /24 it has exported from before; the same identity from a new place still fires.
+    WHERE ((other_homes >= 3 OR credential_paths >= 1) AND NOT (habit_days >= 5 AND known_net))
+       OR (paths >= 20 AND new_source)
   )
   SELECT * FROM findings;

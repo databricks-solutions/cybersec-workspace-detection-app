@@ -26,17 +26,17 @@
 # MAGIC       or a service principal OAuth or Entra authentication (mintOAuthToken, oidcTokenAuthorization,
 # MAGIC       aadTokenLogin, workspace/accountInHouseOAuthClientAuthentication) arrives from a public
 # MAGIC       /24 that is absent from that credential''s history in the 30 days before, AND with a
-# MAGIC       user-agent family (the product token before ''/'', version digits removed) that the
-# MAGIC       credential used fewer than 5 times and on less than 5% of its logins in those 30 days
-# MAGIC       (one stray curl call does not make curl a known client). A replayed token moves to a
-# MAGIC       new host and a new tool (curl, python-requests, Python-urllib, Go-http-client) at the
-# MAGIC       same time; an owner who changes network usually keeps the client, and an SDK upgrade
-# MAGIC       changes the version, not the family. Requires both conditions and at least 3 days of
-# MAGIC       history for the credential; logins from private addresses count toward that history
-# MAGIC       and toward known clients, but never make a network known. Brand-new credentials are
-# MAGIC       out of scope (see the dormant and minting rules). False positives: an owner who moves
-# MAGIC       to a new network and a new tool on the same day; a CI system migrated to new runners
-# MAGIC       with a different client.'
+# MAGIC       user-agent family (the product name without its version; for browser and PowerShell
+# MAGIC       user agents, the browser product or powershell) that the credential used fewer than
+# MAGIC       5 times and on less than 5% of its logins in those 30 days (one stray curl call does
+# MAGIC       not make curl a known client). A replayed token moves to a new host and a new tool (curl,
+# MAGIC       python-requests, Python-urllib, Go-http-client) at the same time; an owner who changes
+# MAGIC       network usually keeps the client, and an SDK upgrade changes the version, not the family.
+# MAGIC       Requires both conditions and at least 3 days of history for the credential; logins from
+# MAGIC       private addresses count toward that history and toward known clients, but never make
+# MAGIC       a network known. Brand-new credentials are out of scope (see the dormant and minting
+# MAGIC       rules). False positives: an owner who moves to a new network and a new tool on the same
+# MAGIC       day; a CI system migrated to new runners with a different client.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
@@ -85,10 +85,23 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
                  a.source_ip_address AS src_ip,
                  coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
                           a.source_ip_address) AS net24,
-                 -- Client family: the product token before '/', lowercased, with a trailing version removed
-                 -- (databricks-cli-0.18.0- -> databricks-cli), so an upgrade is not a new client
-                 regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''), '^([A-Za-z][A-Za-z0-9._-]*)', 1)),
-                                '[-_.]*v?[0-9][0-9._-]*$', '') AS ua_family,
+                 -- Client family, so an upgrade is not a new client: for browser-style UAs (Mozilla/...) the
+                 -- PowerShell or browser product (edge, chrome, firefox, safari, opera), never the shared
+                 -- 'mozilla' token; otherwise the leading product name up to its first version or '/'
+                 -- (databricks-cli-0.18.0-runs-list-<id> -> databricks-cli, python-requests/2.32 -> python-requests).
+                 CASE WHEN lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN
+                        CASE WHEN a.user_agent RLIKE '(?i)powershell/' THEN 'powershell'
+                             WHEN a.user_agent RLIKE 'Edg[A-Za-z]*/' THEN 'edge'
+                             WHEN a.user_agent RLIKE 'OPR/' THEN 'opera'
+                             WHEN a.user_agent RLIKE '(Firefox|FxiOS)/' THEN 'firefox'
+                             WHEN a.user_agent RLIKE '(Chrome|CriOS)/' THEN 'chrome'
+                             WHEN a.user_agent RLIKE 'Safari/' THEN 'safari'
+                             ELSE coalesce(nullif(regexp_replace(lower(regexp_extract(a.user_agent,
+                                    '[)][ ]*([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', ''), ''), 'mozilla')
+                        END
+                      ELSE regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''),
+                             '^([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', '')
+                 END AS ua_family,
                  a.user_agent,
                  coalesce(a.source_ip_address RLIKE
                    '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])',
