@@ -7,7 +7,7 @@ table directly.
 | Path | What it is |
 |------|------------|
 | [`SETUP.md`](SETUP.md) | From a workspace with no Lakewatch to running rules: enablement, a locked-down environment, the run-as service principal, the Content library rules, this folder's rules, and investigation with Genie. Start here. |
-| `rules/` | 49 rule files: 22 generated from this repository's detections (`cwda_*`) and 27 attack-family rules (`cwdf_*`) |
+| `rules/` | 44 rule files: 22 generated from this repository's detections (`cwda_*`) and 22 attack-family rules (`cwdf_*`) |
 | `templates/` | A rule that needs data outside system tables (cloud storage access logs); copy it into `rules/` once that data is ingested |
 | `deploy.py` | Validates and deploys the rules (idempotent; leaves rules edited in the UI alone unless `--force`; creates the allow-list table; `--dry-run`, `--prune` disables orphans, `--prune-delete`, `--run-as`) |
 | `tools/build_rules.py` | Regenerates the `cwda_*` rules from `genie-agent/functions/` and the notebooks' metadata |
@@ -76,7 +76,7 @@ to turn off); two add thresholds.
 
 ## Attack-family rules (`cwdf_*`)
 
-These 27 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
+These 22 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
 behaviour that separates an attacker from normal activity (a credential used from a new network and client, one new
 IP signing in as many principals, secret harvesting, export sweeps, remote command execution, staged code, token
 rotation across networks, and so on). They are written directly as Lakewatch rules, mostly against each
@@ -88,15 +88,12 @@ and `uv run lakewatch/tools/backtest.py` to see what they would return on your d
 |------|----------|-----------|-------|---------|
 | `cwdf_anomalous_credential_minting` | High | 1h | T1098, T1550 | A credential is minted anomalously. |
 | `cwdf_api_cluster_privileged_or_ephemeral` | High | 1h | T1078, T1578 | A cluster created or edited over the API with privilege-bearing configuration. |
-| `cwdf_audit_log_self_read` | Low | 24h | T1518 | A principal with no read of the audit log in the 90 days before starts reading system.access.audit. |
 | `cwdf_command_execution_api_public_ip` | High | 1h | T1059, T1651 | Remote command execution through the Command Execution API (1.2) from a public IP by a principal and IP with no such history. |
-| `cwdf_compute_serving_resource_abuse` | Medium | 24h | T1496 | Compute or model-serving resource abuse. |
 | `cwdf_credential_new_network_and_client` | High | 1h | T1078, T1550 | An external credential (personal access token or service principal OAuth secret) is used from a network and a client family that this credential has never used. |
 | `cwdf_credential_pivot_same_source` | High | 1h | T1550, T1552 | A credential is first used from the IP that just harvested secrets or credential files, or the IP that used a revoked token switches to another credential (or the revoked token still works). |
 | `cwdf_denied_privileged_action_burst` | Medium | 1h | T1069, T1098 | A burst of refused privileged or data actions by one principal. |
 | `cwdf_discovery_breadth_or_novel_actions` | Medium | 1h | T1526, T1619 | One principal suddenly surveys many surfaces. |
 | `cwdf_dormant_credential_reactivation` | Medium | 24h | T1078 | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
-| `cwdf_foreign_catalog_federation_abuse` | High | 1h | T1021, T1087 | Lakehouse Federation abuse. |
 | `cwdf_identity_provisioning_anomaly` | High | 1h | T1098, T1136 | An identity is provisioned or elevated outside the normal path. |
 | `cwdf_offensive_code_in_commands` | High | 1h | T1059, T1552 | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
 | `cwdf_one_new_ip_many_principals` | High | 1h | T1078, T1110 | A public /24 with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. |
@@ -104,8 +101,6 @@ and `uv run lakewatch/tools/backtest.py` to see what they would return on your d
 | `cwdf_run_output_and_query_history_harvest` | Medium | 1h | T1213, T1552 | Bulk harvest of other principals' SQL query history or job run output by one principal from a public IP. |
 | `cwdf_secret_bulk_read_burst` | High | 1h | T1552, T1555 | A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute. |
 | `cwdf_secret_scope_enumeration` | Medium | 1h | T1526, T1555 | Secret scope enumeration. |
-| `cwdf_sql_burst_new_client_or_volume` | High | 1h | T1213, T1567 | SQL statements from a client application new to the principal, statement or row volume far above its own baseline, or a bulk-dump shape (hash-sharded reads). |
-| `cwdf_sql_credential_hunting` | Medium | 1h | T1083, T1552 | SQL that hunts for credentials. |
 | `cwdf_staged_code_one_time_run` | High | 1h | T1070, T1651 | Code staged and run once from a new source. |
 | `cwdf_suspicious_client_user_agent` | Medium | 1h | T1550, T1595 | A client user agent that does not belong on the credential. |
 | `cwdf_temp_credential_vending_new_source` | Medium | 1h | T1530, T1567 | Temporary data-access credentials or download URLs issued in bulk, refused, or to a public IP and client new for the principal's credential vending. |

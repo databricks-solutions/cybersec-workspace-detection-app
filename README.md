@@ -12,7 +12,7 @@ This tool provides **64 security detections** organized by urgency and investiga
 
 ### Five Ways to Use This Tool
 
-1. **🛡️ Lakewatch Rules** - Run the detections, plus 27 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
+1. **🛡️ Lakewatch Rules** - Run the detections, plus 22 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
 2. **💬 Genie Agent** - Ask questions in plain English instead of running notebooks (Recommended for investigations)
 3. **🎯 Threat Model Investigations** - Generate investigation notebooks for 7 specific threat scenarios (Recommended for newcomers)
 4. **📊 User Behavior Analysis** - Generate user-specific activity reports
@@ -32,7 +32,7 @@ On a workspace with [Lakewatch](https://docs.databricks.com/aws/en/lakewatch/int
 detections run as scheduled detection rules on `system.access.audit`. There is nothing to ingest. Alerts are
 investigated with Lakewatch's built-in Genie (*Triage this alert*).
 
-- **49 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 28
+- **44 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 23
   attack-family rules (credential replay and pivoting, secret enumeration, bulk exports, privilege and exposure changes,
   and more). Every family rule ships with a synthetic test of a planted attack and near misses.
 - **[`lakewatch/SETUP.md`](lakewatch/SETUP.md)**: from a workspace without Lakewatch to running rules, step by step,
@@ -256,23 +256,18 @@ Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`)
 Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`) by `lakewatch/tools/build_family_assets.py`; do not edit by hand.
 - Anomalous Credential Minting - `/base/detections/behavioral/anomalous_credential_minting.py`
 - API Cluster Privileged Or Ephemeral - `/base/detections/behavioral/api_cluster_privileged_or_ephemeral.py`
-- Audit Log Self Read - `/base/detections/behavioral/audit_log_self_read.py`
 - Command Execution API Public IP - `/base/detections/behavioral/command_execution_api_public_ip.py`
-- Compute Serving Resource Abuse - `/base/detections/behavioral/compute_serving_resource_abuse.py`
 - Credential New Network And Client - `/base/detections/behavioral/credential_new_network_and_client.py`
 - Credential Pivot Same Source - `/base/detections/behavioral/credential_pivot_same_source.py`
 - Denied Privileged Action Burst - `/base/detections/behavioral/denied_privileged_action_burst.py`
 - Discovery Breadth Or Novel Actions - `/base/detections/behavioral/discovery_breadth_or_novel_actions.py`
 - Dormant Credential Reactivation - `/base/detections/behavioral/dormant_credential_reactivation.py`
-- Foreign Catalog Federation Abuse - `/base/detections/behavioral/foreign_catalog_federation_abuse.py`
 - Identity Provisioning Anomaly - `/base/detections/behavioral/identity_provisioning_anomaly.py`
 - One New IP Many Principals - `/base/detections/behavioral/one_new_ip_many_principals.py`
 - Refused Auth Spray - `/base/detections/behavioral/refused_auth_spray.py`
 - Run Output And Query History Harvest - `/base/detections/behavioral/run_output_and_query_history_harvest.py`
 - Secret Bulk Read Burst - `/base/detections/behavioral/secret_bulk_read_burst.py`
 - Secret Scope Enumeration - `/base/detections/behavioral/secret_scope_enumeration.py`
-- SQL Burst New Client Or Volume - `/base/detections/behavioral/sql_burst_new_client_or_volume.py`
-- SQL Credential Hunting - `/base/detections/behavioral/sql_credential_hunting.py`
 - Staged Code One Time Run - `/base/detections/behavioral/staged_code_one_time_run.py`
 - Temp Credential Vending New Source - `/base/detections/behavioral/temp_credential_vending_new_source.py`
 - Token Multi Network Rotation - `/base/detections/behavioral/token_multi_network_rotation.py`
