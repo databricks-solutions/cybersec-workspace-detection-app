@@ -31,9 +31,11 @@
 # MAGIC       in at least 5 distinct scopes, from a public IP that also lists scopes or keys in the
 # MAGIC       window (a job on Databricks compute that is refused every run does not count); listScopes
 # MAGIC       calls in at least 3 workspaces; or a principal with no listScopes/listSecrets in the
-# MAGIC       32 days before that enumerates from a public IP. Fires without any successful read.
-# MAGIC       False positives: secret-inventory and security tooling (add them to the allow-list table),
-# MAGIC       a new admin exploring scopes.'
+# MAGIC       32 days before that enumerates from a public IP. The first three stay quiet for a routine
+# MAGIC       lister (listing on at least 5 of the 14 days before) on a /24 it has listed from before;
+# MAGIC       private sources still count, so an in-cluster sweep by an identity that does not list
+# MAGIC       every day fires. Fires without any successful read. False positives: secret-inventory
+# MAGIC       and security tooling (add them to the allow-list table), a new admin exploring scopes.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1526.Cloud_Service_Discovery
 # MAGIC     - MITRE.T1555.Credentials_from_Password_Stores
@@ -94,21 +96,44 @@ def secret_scope_enumeration(earliest: str = None, latest: str = None):
                    AS public_src
           FROM w
         ),
-        hist AS (
-          SELECT DISTINCT h.user_identity.email AS actor
+        hist_rows AS (
+          SELECT h.user_identity.email AS actor, h.event_time,
+                 coalesce(nullif(regexp_extract(h.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                          h.source_ip_address) AS net24
           FROM {audit} AS h
           WHERE h.service_name = 'secrets' AND h.action_name IN ('listScopes', 'listSecrets')
             AND h.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND h.event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
         ),
+        hist AS (
+          -- Listing history: list_days counts the days in the 14 before (ending 2 hours ago) with any listing
+          SELECT actor,
+                 count(DISTINCT CASE WHEN event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 20070 MINUTES) - INTERVAL 2 HOURS
+                                     THEN to_date(event_time) END) AS list_days
+          FROM hist_rows GROUP BY actor
+        ),
+        hist_net AS (SELECT DISTINCT actor, net24 FROM hist_rows),
         scored AS (
           -- Refusals count only as probing: from a public IP, in a window that also lists scopes or secrets. A job on
           -- Databricks compute that is refused every run (private addresses, no listing) does not fire.
+          -- Breadth, refusals and multi-workspace stay quiet for a routine lister (listing on 5 or more of the last
+          -- 14 days) on a /24 it has listed from before. Private sources still count: an in-cluster sweep by an
+          -- identity that does not list every day still fires.
           SELECT wp.*, h.actor IS NULL AS first_time_enumerator,
-                 wp.scopes_listed >= 10 AS is_breadth,
-                 wp.scopes_refused >= 5 AND wp.public_src AND wp.list_scopes + wp.scopes_listed > 0 AS is_refusals,
-                 wp.list_scopes > 0 AND wp.workspaces >= 3 AS is_multi_workspace,
+                 NOT (coalesce(h.list_days, 0) >= 5 AND hn.actor IS NOT NULL) AS not_routine,
+                 wp.scopes_listed >= 10 AS breadth_raw,
+                 wp.scopes_refused >= 5 AND wp.public_src AND wp.list_scopes + wp.scopes_listed > 0 AS refusals_raw,
+                 wp.list_scopes > 0 AND wp.workspaces >= 3 AS multi_workspace_raw,
                  h.actor IS NULL AND wp.list_scopes + wp.scopes_listed > 0 AND wp.public_src AS is_first_time
-          FROM wp LEFT JOIN hist AS h ON h.actor = wp.actor
+          FROM wp
+          LEFT JOIN hist AS h ON h.actor = wp.actor
+          LEFT JOIN hist_net AS hn
+            ON hn.actor = wp.actor
+           AND hn.net24 = coalesce(nullif(regexp_extract(wp.src_ip, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''), wp.src_ip)
+        ),
+        flagged AS (
+          SELECT s.*, s.breadth_raw AND s.not_routine AS is_breadth, s.refusals_raw AND s.not_routine AS is_refusals,
+                 s.multi_workspace_raw AND s.not_routine AS is_multi_workspace
+          FROM scored AS s
         ),
         findings AS (
           SELECT s.event_time AS event_time,
@@ -127,7 +152,7 @@ def secret_scope_enumeration(earliest: str = None, latest: str = None):
                    CASE WHEN s.is_refusals THEN 'refusals' END,
                    CASE WHEN s.is_multi_workspace THEN 'multi_workspace' END,
                    CASE WHEN s.is_first_time THEN 'first_time' END), x -> x IS NOT NULL)) AS reasons
-          FROM scored AS s
+          FROM flagged AS s
           WHERE s.is_breadth OR s.is_refusals OR s.is_multi_workspace OR s.is_first_time
         )
         SELECT * FROM findings

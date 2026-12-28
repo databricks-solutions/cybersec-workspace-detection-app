@@ -26,14 +26,16 @@
 # MAGIC       Per principal, the rule counts distinct secrets read (workspace:scope:key of getSecret
 # MAGIC       with status 200) in the run window and reports at least 15 when one of these holds:
 # MAGIC       the count is at least 3 times the principal''s busiest hour in the 32 days before; the
-# MAGIC       principal listed scopes or keys in the same window (enumerate then read); or a read
-# MAGIC       came from a public IP that is not Databricks platform egress (REST from the actor''s
-# MAGIC       host rather than a job on a cluster) and the count is above the principal''s busiest
-# MAGIC       hour or that IP is new for the principal (no successful action from it in the 32 days
-# MAGIC       before). Users behind a corporate proxy read from outside every day, so outside alone
-# MAGIC       is not enough. In-cluster reads come from cluster egress, so look for the actor''s IP
-# MAGIC       on the principal''s command or job activity. False positives: a new job that reads many
-# MAGIC       secrets on its first run; a secret-rotation or migration script.'
+# MAGIC       principal listed scopes or keys in the same window (enumerate then read), unless it
+# MAGIC       lists on at least 5 of the 14 days before and reads no more than its own busiest hour
+# MAGIC       (a job that lists and reads its usual keys daily); or a read came from a public IP that
+# MAGIC       is not Databricks platform egress (REST from the actor''s host rather than a job on
+# MAGIC       a cluster) and the count is above the principal''s busiest hour or that IP is new for
+# MAGIC       the principal (no successful action from it in the 32 days before). Users behind a corporate
+# MAGIC       proxy read from outside every day, so outside alone is not enough. In-cluster reads
+# MAGIC       come from cluster egress, so look for the actor''s IP on the principal''s command or
+# MAGIC       job activity. False positives: a new job that reads many secrets on its first run; a
+# MAGIC       secret-rotation or migration script.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     - MITRE.T1555.Credentials_from_Password_Stores
@@ -134,6 +136,15 @@ def secret_bulk_read_burst(earliest: str = None, latest: str = None):
             GROUP BY actor, date_trunc('HOUR', event_time))
           GROUP BY actor
         ),
+        list_habit AS (
+          -- Days in the 14 before (ending 2 hours ago) on which the principal listed scopes or secrets
+          SELECT actor, count(DISTINCT to_date(event_time)) AS list_days
+          FROM s
+          WHERE action_name IN ('listScopes', 'listSecrets')
+            AND event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 20070 MINUTES) - INTERVAL 2 HOURS
+            AND event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
+          GROUP BY actor
+        ),
         ip_hist AS (
           -- IPs each bursting principal already used (any successful action) in the 32 days before
           SELECT DISTINCT h.user_identity.email AS actor, h.source_ip_address AS src_ip
@@ -171,11 +182,14 @@ def secret_bulk_read_burst(earliest: str = None, latest: str = None):
           FROM win AS w
           LEFT JOIN base AS b ON b.actor = w.actor
           LEFT JOIN new_off_runtime AS n ON n.actor = w.actor
+          LEFT JOIN list_habit AS lh ON lh.actor = w.actor
           -- A read from outside Databricks compute must still beat the principal's own busiest hour, or come from an
           -- IP the principal has not used before: users behind a corporate proxy read from outside every day.
+          -- Listing in the window counts unless the principal lists on 5 or more of the last 14 days and reads no more
+          -- than its own busiest hour: a job that lists and reads its usual keys every day.
           WHERE w.keys_read >= 15
             AND (w.keys_read >= 3 * coalesce(b.max_hourly, 0)
-                 OR w.enum_calls > 0
+                 OR (w.enum_calls > 0 AND (coalesce(lh.list_days, 0) < 5 OR w.keys_read > coalesce(b.max_hourly, 0)))
                  OR (w.off_runtime AND (w.keys_read > coalesce(b.max_hourly, 0) OR coalesce(n.off_runtime_new_ip, false))))
         )
         SELECT * FROM findings

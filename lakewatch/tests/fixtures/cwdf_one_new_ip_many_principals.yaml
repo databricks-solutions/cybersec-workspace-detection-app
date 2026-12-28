@@ -41,11 +41,35 @@ rows:
   - {t: -30, action_name: "mintOAuthToken", email: "oauth_passthrough", ip: "203.0.116.5", user_agent: "databricks-cli/0.230", request_params: {client_id: "cli"}}
   - {t: -30, action_name: "tokenLogin", email: "dev1@corp.example", ip: "203.0.116.5", user_agent: "databricks-cli/0.230", request_params: {tokenId: "d-1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -30, action_name: "tokenLogin", email: "dev1b@corp.example", ip: "203.0.116.5", user_agent: "databricks-cli/0.230", request_params: {tokenId: "d-2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  # round 3 cases: three users of one app on a new cloud /24 keep their client (miss); three replayed credentials with curl count, a fourth user keeping its SDK does not (hit, principals 3)
+  - {t: -14400, "action_name": "tokenLogin", "email": "ap1@corp.example", "ip": "198.51.100.21", "user_agent": "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", "request_params": {"tokenId": "ap1", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -300, "action_name": "tokenLogin", "email": "ap1@corp.example", "ip": "203.0.117.10", "user_agent": "PyDatabricksSqlConnector/4.10.0 (Python 3.11)", "request_params": {"tokenId": "ap1", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -14400, "action_name": "tokenLogin", "email": "ap2@corp.example", "ip": "198.51.100.21", "user_agent": "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", "request_params": {"tokenId": "ap2", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -200, "action_name": "tokenLogin", "email": "ap2@corp.example", "ip": "203.0.117.10", "user_agent": "PyDatabricksSqlConnector/4.10.0 (Python 3.11)", "request_params": {"tokenId": "ap2", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -14400, "action_name": "tokenLogin", "email": "ap3@corp.example", "ip": "198.51.100.21", "user_agent": "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", "request_params": {"tokenId": "ap3", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -30, "action_name": "tokenLogin", "email": "ap3@corp.example", "ip": "203.0.117.10", "user_agent": "PyDatabricksSqlConnector/4.10.0 (Python 3.11)", "request_params": {"tokenId": "ap3", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -14400, "action_name": "tokenLogin", "email": "r1@corp.example", "ip": "198.51.100.22", "user_agent": "databricks-sdk-py/0.40.0", "request_params": {"tokenId": "r1", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -39, "action_name": "tokenLogin", "email": "r1@corp.example", "ip": "203.0.118.10", "user_agent": "curl/8.4.0", "request_params": {"tokenId": "r1", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -14400, "action_name": "tokenLogin", "email": "r2@corp.example", "ip": "198.51.100.22", "user_agent": "databricks-sdk-py/0.40.0", "request_params": {"tokenId": "r2", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -38, "action_name": "tokenLogin", "email": "r2@corp.example", "ip": "203.0.118.10", "user_agent": "curl/8.4.0", "request_params": {"tokenId": "r2", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -35, "action_name": "tokenLogin", "email": "r3@corp.example", "ip": "203.0.118.10", "user_agent": "curl/8.4.0", "request_params": {"tokenId": "r3", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -14400, "action_name": "tokenLogin", "email": "r4@corp.example", "ip": "198.51.100.22", "user_agent": "databricks-sdk-py/0.40.0", "request_params": {"tokenId": "r4", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  - {t: -30, "action_name": "tokenLogin", "email": "r4@corp.example", "ip": "203.0.118.11", "user_agent": "databricks-sdk-py/0.41.0", "request_params": {"tokenId": "r4", "authenticationMethod": "API_EXT_PAT_TOKEN"}}
+  # round 3b case: an actor replays three PATs from a first new network an hour before a second one; that hour of its own curl use does not make curl known on the second /24 (hit, principals 3)
+  - {t: -119, action_name: "tokenLogin", email: "s1@corp.example", ip: "203.0.119.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -29, action_name: "tokenLogin", email: "s1@corp.example", ip: "203.0.120.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -118, action_name: "tokenLogin", email: "s2@corp.example", ip: "203.0.119.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -28, action_name: "tokenLogin", email: "s2@corp.example", ip: "203.0.120.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -117, action_name: "tokenLogin", email: "s3@corp.example", ip: "203.0.119.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -27, action_name: "tokenLogin", email: "s3@corp.example", ip: "203.0.120.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
 expect:
   hits:
+    - {"net24": "203.0.120", "principals": 3}
+    - {"net24": "203.0.118", "principals": 3}
     - {src_ip: 203.0.113.7, principals: 4}
     - {net24: "203.0.115", principals: 4}
   misses:
+    - {"net24": "203.0.117"}
     - {src_ip: 198.51.100.9}
     - {src_ip: 192.0.2.44}
     - {src_ip: 203.0.114.9}
