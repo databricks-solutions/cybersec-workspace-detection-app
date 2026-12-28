@@ -77,8 +77,10 @@ def api_cluster_privileged_or_ephemeral(earliest: str = None, latest: str = None
                  coalesce(get_json_object(a.response.result, '$.cluster_id'), a.request_params['cluster_id']) AS cluster_id,
                  get_json_object(a.request_params['aws_attributes'], '$.instance_profile_arn') AS instance_profile,
                  a.request_params['data_security_mode'] AS dsm,
-                 (coalesce(a.request_params['spark_conf'], '') RLIKE '(?i)fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key'
-                  AND NOT coalesce(a.request_params['spark_conf'], '') LIKE '%{{{{secrets/%') AS literal_key
+                 -- A literal storage key: a key whose value is not a secret reference. Checked per key, so a secret
+                 -- reference on another key does not hide a literal one.
+                 coalesce(a.request_params['spark_conf'], '') RLIKE
+                   '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key)[^"]*"\\s*:\\s*"(?!\\{{\\{{secrets/)' AS literal_key
           FROM {audit} AS a
           WHERE a.service_name = 'clusters' AND a.action_name IN ('create', 'edit') AND a.response.status_code = 200
             AND (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))

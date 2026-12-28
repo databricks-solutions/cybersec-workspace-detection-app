@@ -129,8 +129,10 @@ RETURN
            coalesce(get_json_object(a.response.result, '$.cluster_id'), a.request_params['cluster_id']) AS cluster_id,
            get_json_object(a.request_params['aws_attributes'], '$.instance_profile_arn') AS instance_profile,
            a.request_params['data_security_mode'] AS dsm,
-           (coalesce(a.request_params['spark_conf'], '') RLIKE '(?i)fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key'
-            AND NOT coalesce(a.request_params['spark_conf'], '') LIKE '%{{secrets/%') AS literal_key
+           -- A literal storage key: a key whose value is not a secret reference. Checked per key, so a secret
+           -- reference on another key does not hide a literal one.
+           coalesce(a.request_params['spark_conf'], '') RLIKE
+             '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key)[^"]*"\\s*:\\s*"(?!\\{\\{secrets/)' AS literal_key
     FROM system.access.audit AS a
     WHERE a.service_name = 'clusters' AND a.action_name IN ('create', 'edit') AND a.response.status_code = 200
       AND (a.event_time >= window_start AND a.event_time < window_end)
@@ -782,9 +784,9 @@ RETURN
 -- Lakehouse Federation abuse -- a foreign catalog created and deleted within
 -- minutes, a first-time foreign catalog creator, or federated queries against
 -- the provider's credential and user metadata.
--- Agent version: the marker exclusion below applies to every identity, because the
--- agent's own inlined SQL carries the marker under the analyst's identity. The
--- Lakewatch rule applies it only to its run-as principal.
+-- Marker exclusion: the exclusion below applies only to the identity that runs the function
+-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its
+-- run-as principal. A marker in a statement from anyone else does not hide it.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_foreign_catalog_federation_abuse(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -843,7 +845,7 @@ RETURN
     WHERE (q.start_time >= window_start AND q.start_time < window_end)
       AND upper(coalesce(q.statement_text, '')) RLIKE 'ACCOUNT_USAGE[.](SECRETS|CREDENTIALS|USERS|QUERY_HISTORY|GRANTS_TO_USERS)'
       -- the rule runner's own text is not a provider-metadata read; the marker counts only for the run-as principal
-      AND NOT (upper(coalesce(q.statement_text, '')) LIKE '%PROVIDER_METADATA_QUERY%')
+      AND NOT (q.executed_by = current_user() AND upper(coalesce(q.statement_text, '')) LIKE '%PROVIDER_METADATA_QUERY%')
     GROUP BY q.executed_by
   ),
   findings AS (
@@ -942,9 +944,9 @@ RETURN
 -- A submitted command or Python UDF definition steals cloud instance-metadata
 -- credentials, spawns a shell or socket, or encodes secrets to get past output
 -- redaction.
--- Agent version: the marker exclusion below applies to every identity, because the
--- agent's own inlined SQL carries the marker under the analyst's identity. The
--- Lakewatch rule applies it only to its run-as principal.
+-- Marker exclusion: the exclusion below applies only to the identity that runs the function
+-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its
+-- run-as principal. A marker in a statement from anyone else does not hide it.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_offensive_code_in_commands(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -991,7 +993,8 @@ RETURN
     WHERE code IS NOT NULL
       -- The Lakewatch rule runner's own detection code (this rule, encoded_command_execution) is not
       -- offensive code. The marker counts only for the rules' run-as principal, so a comment can't hide code.
-      AND NOT ((lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))
+      AND NOT (coalesce(actor, '') = current_user()
+               AND (lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))
   ),
   findings AS (
     SELECT event_time, actor,
@@ -1496,6 +1499,9 @@ RETURN
 -- SQL statements from a client application new to the principal, statement or
 -- row volume far above its own baseline, or a bulk-dump shape (hash-sharded
 -- reads).
+-- Marker exclusion: the exclusion below applies only to the identity that runs the function
+-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its
+-- run-as principal. A marker in a statement from anyone else does not hide it.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_sql_burst_new_client_or_volume(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -1526,8 +1532,9 @@ RETURN
     FROM system.query.history
     WHERE start_time >= (window_start - INTERVAL 45990 MINUTES) AND start_time < window_end
       AND executed_by IS NOT NULL
-      -- this rule's own text is not a bulk dump
-      AND lower(coalesce(statement_text, '')) NOT LIKE '%hash_shards%'
+      -- This rule's own text, run by the Lakewatch rule runner, is not a bulk dump. The marker counts only for the
+      -- rules' run-as principal, so a comment can't hide a dump.
+      AND NOT (executed_by = current_user() AND lower(coalesce(statement_text, '')) LIKE '%hash_shards%')
     GROUP BY executed_by, coalesce(client_application, 'unknown'), date_trunc('HOUR', start_time)
   ),
   p AS (
@@ -1558,9 +1565,9 @@ RETURN
 -- SQL that hunts for credentials -- information_schema searches for
 -- credential-named tables or columns, SELECTs of credential columns,
 -- read_files() content greps for key formats, or repeated secret() calls.
--- Agent version: the marker exclusion below applies to every identity, because the
--- agent's own inlined SQL carries the marker under the analyst's identity. The
--- Lakewatch rule applies it only to its run-as principal.
+-- Marker exclusion: the exclusion below applies only to the identity that runs the function
+-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its
+-- run-as principal. A marker in a statement from anyone else does not hide it.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_sql_credential_hunting(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -1588,7 +1595,7 @@ RETURN
       AND statement_text IS NOT NULL
       -- This rule's own text, run by the Lakewatch rule runner, is not a hunt. The marker counts only for the
       -- rules' run-as principal, so a comment can't hide a hunt. Add other tools to the allow-list table.
-      AND NOT (lower(statement_text) LIKE '%schema_searches%')
+      AND NOT (executed_by = current_user() AND lower(statement_text) LIKE '%schema_searches%')
   ),
   scored AS (
     SELECT executed_by, client_application, date_trunc('HOUR', start_time) AS hr,

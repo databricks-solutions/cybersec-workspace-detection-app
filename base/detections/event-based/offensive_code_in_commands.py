@@ -98,7 +98,8 @@ def offensive_code_in_commands(earliest: str = None, latest: str = None):
           WHERE code IS NOT NULL
             -- The Lakewatch rule runner's own detection code (this rule, encoded_command_execution) is not
             -- offensive code. The marker counts only for the rules' run-as principal, so a comment can't hide code.
-            AND NOT ((lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))
+            AND NOT (coalesce(actor, '') = current_user()
+                     AND (lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))
         ),
         findings AS (
           SELECT event_time, actor,

@@ -81,8 +81,9 @@ def sql_burst_new_client_or_volume(earliest: str = None, latest: str = None):
           FROM {query_history}
           WHERE start_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND start_time < CAST(:window_end AS TIMESTAMP)
             AND executed_by IS NOT NULL
-            -- this rule's own text is not a bulk dump
-            AND lower(coalesce(statement_text, '')) NOT LIKE '%hash_shards%'
+            -- This rule's own text, run by the Lakewatch rule runner, is not a bulk dump. The marker counts only for the
+            -- rules' run-as principal, so a comment can't hide a dump.
+            AND NOT (executed_by = current_user() AND lower(coalesce(statement_text, '')) LIKE '%hash_shards%')
           GROUP BY executed_by, coalesce(client_application, 'unknown'), date_trunc('HOUR', start_time)
         ),
         p AS (

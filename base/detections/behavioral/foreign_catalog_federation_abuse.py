@@ -112,7 +112,7 @@ def foreign_catalog_federation_abuse(earliest: str = None, latest: str = None):
           WHERE (q.start_time >= CAST(:window_start AS TIMESTAMP) AND q.start_time < CAST(:window_end AS TIMESTAMP))
             AND upper(coalesce(q.statement_text, '')) RLIKE 'ACCOUNT_USAGE[.](SECRETS|CREDENTIALS|USERS|QUERY_HISTORY|GRANTS_TO_USERS)'
             -- the rule runner's own text is not a provider-metadata read; the marker counts only for the run-as principal
-            AND NOT (upper(coalesce(q.statement_text, '')) LIKE '%PROVIDER_METADATA_QUERY%')
+            AND NOT (q.executed_by = current_user() AND upper(coalesce(q.statement_text, '')) LIKE '%PROVIDER_METADATA_QUERY%')
           GROUP BY q.executed_by
         ),
         findings AS (

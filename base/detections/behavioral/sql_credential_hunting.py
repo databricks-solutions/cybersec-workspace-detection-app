@@ -77,7 +77,7 @@ def sql_credential_hunting(earliest: str = None, latest: str = None):
             AND statement_text IS NOT NULL
             -- This rule's own text, run by the Lakewatch rule runner, is not a hunt. The marker counts only for the
             -- rules' run-as principal, so a comment can't hide a hunt. Add other tools to the allow-list table.
-            AND NOT (lower(statement_text) LIKE '%schema_searches%')
+            AND NOT (executed_by = current_user() AND lower(statement_text) LIKE '%schema_searches%')
         ),
         scored AS (
           SELECT executed_by, client_application, date_trunc('HOUR', start_time) AS hr,
