@@ -45,7 +45,11 @@ batch:
             END AS config_change,
             CASE
               WHEN a.action_name = 'workspaceConfEdit'
-               AND exists(transform(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(a.request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key IN ('enableVerboseAuditLogs', 'enableIpAccessLists') AND lower(c.value) = 'false')
+               AND (exists(transform(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(a.request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key IN ('enableVerboseAuditLogs', 'enableIpAccessLists') AND lower(c.value) = 'false')
+                   -- Counts differ (a value holds a comma): the pairing is unknown, so a standalone false counts as disabled
+                   OR (size(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ',')) <> size(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','))
+                       AND exists(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), k -> trim(k) IN ('enableVerboseAuditLogs', 'enableIpAccessLists'))
+                       AND lower(COALESCE(a.request_params['workspaceConfValues'], '')) RLIKE '(^|,) *false *(,|$)'))
                 THEN 'CRITICAL - Audit Logging or IP Access Lists Disabled'
               WHEN a.action_name = 'deleteIpAccessList' THEN 'HIGH - IP Access List Deleted'
               WHEN a.action_name IN ('createIpAccessList', 'updateIpAccessList')
