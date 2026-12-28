@@ -26,14 +26,17 @@
 # MAGIC     objective: 'Actors create their own compute to reach the cloud role behind an instance
 # MAGIC       profile (then the metadata service), to escape Unity Catalog isolation, or to run a
 # MAGIC       tool briefly and erase it. Per principal and source IP in the run window, over clusters
-# MAGIC       create/edit by any client (Databricks'' own services creating clusters from a private
-# MAGIC       source excluded), the rule reports at least 3 distinct instance profiles, any cluster
-# MAGIC       with data_security_mode NONE, a literal storage account key in spark_conf, or a cluster
-# MAGIC       permanently deleted within 60 minutes of its creation. Job clusters are not created
-# MAGIC       this way and drop out by design. Instance profiles are AWS; Azure and GCP equivalents
-# MAGIC       are not covered. False positives: Terraform or platform automation creating clusters
-# MAGIC       (add them to the allow-list table); workspaces that still use no-isolation clusters
-# MAGIC       routinely.'
+# MAGIC       create/edit by any client (Databricks'' own services, a service principal creating clusters
+# MAGIC       from a private source with the platform user agent, are excluded; a user agent alone
+# MAGIC       never excludes), the rule reports at least 3 distinct instance profiles, any cluster
+# MAGIC       with data_security_mode NONE, a storage credential in spark_conf given as a literal
+# MAGIC       value (fs.azure.account.key.*, fs.s3a.secret.key, fs.s3a.access.key, the Google service-account
+# MAGIC       private key; each key is judged on its own, so a secret-scope reference on another key
+# MAGIC       does not hide it), or a cluster permanently deleted within 60 minutes of its creation.
+# MAGIC       Job clusters are not created this way and drop out by design. Instance profiles are
+# MAGIC       AWS; Azure and GCP equivalents are not covered. False positives: Terraform or platform
+# MAGIC       automation creating clusters (add them to the allow-list table); workspaces that still
+# MAGIC       use no-isolation clusters routinely.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1578.Modify_Cloud_Compute_Infrastructure
@@ -77,16 +80,25 @@ def api_cluster_privileged_or_ephemeral(earliest: str = None, latest: str = None
                  coalesce(get_json_object(a.response.result, '$.cluster_id'), a.request_params['cluster_id']) AS cluster_id,
                  get_json_object(a.request_params['aws_attributes'], '$.instance_profile_arn') AS instance_profile,
                  a.request_params['data_security_mode'] AS dsm,
-                 -- A literal storage key: a key whose value is not a secret reference. Checked per key, so a secret
-                 -- reference on another key does not hide a literal one.
-                 coalesce(a.request_params['spark_conf'], '') RLIKE
-                   '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key)[^"]*"\\s*:\\s*"(?!\\{{\\{{secrets/)' AS literal_key
+                 -- per key: a storage credential whose own value is not a secret reference (a {{{{secrets/...}}}} value on
+                 -- another key does not hide it). spark_conf is a JSON object string on create and edit; when it does not
+                 -- parse, the same key names are matched in the raw text.
+                 coalesce(
+                   exists(map_entries(from_json(a.request_params['spark_conf'], 'MAP<STRING, STRING>')), kv ->
+                          kv.key RLIKE '(?i)(^|[.])(fs[.]azure[.]account[.]key|fs[.]s3a[.](secret|access)[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)'
+                          AND NOT coalesce(kv.value, '') LIKE '{{{{secrets/%'),
+                   coalesce(a.request_params['spark_conf'], '') RLIKE
+                     '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key|fs[.]s3a[.]access[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)[^"]*"\\s*:\\s*"(?!\\{{\\{{secrets/)'
+                 ) AS literal_key
           FROM {audit} AS a
           WHERE a.service_name = 'clusters' AND a.action_name IN ('create', 'edit') AND a.response.status_code = 200
             AND (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             -- Databricks services (armeria) create clusters from inside the platform. The user agent is set by the
-            -- caller, so it excludes a row only when the source is also private.
-            AND NOT (coalesce(a.user_agent, '') RLIKE '(?i)armeria' AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+            -- caller, so it excludes a row only when the source is private AND the actor is a service principal (an
+            -- application ID). A user who sets the armeria user agent from inside a cluster is not excluded.
+            AND NOT (coalesce(a.user_agent, '') RLIKE '(?i)armeria'
+                     AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+                     AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$')
         ),
         d AS (
           SELECT x.request_params['cluster_id'] AS cluster_id, min(x.event_time) AS deleted_at

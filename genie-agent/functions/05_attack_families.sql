@@ -129,16 +129,25 @@ RETURN
            coalesce(get_json_object(a.response.result, '$.cluster_id'), a.request_params['cluster_id']) AS cluster_id,
            get_json_object(a.request_params['aws_attributes'], '$.instance_profile_arn') AS instance_profile,
            a.request_params['data_security_mode'] AS dsm,
-           -- A literal storage key: a key whose value is not a secret reference. Checked per key, so a secret
-           -- reference on another key does not hide a literal one.
-           coalesce(a.request_params['spark_conf'], '') RLIKE
-             '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key)[^"]*"\\s*:\\s*"(?!\\{\\{secrets/)' AS literal_key
+           -- per key: a storage credential whose own value is not a secret reference (a {{secrets/...}} value on
+           -- another key does not hide it). spark_conf is a JSON object string on create and edit; when it does not
+           -- parse, the same key names are matched in the raw text.
+           coalesce(
+             exists(map_entries(from_json(a.request_params['spark_conf'], 'MAP<STRING, STRING>')), kv ->
+                    kv.key RLIKE '(?i)(^|[.])(fs[.]azure[.]account[.]key|fs[.]s3a[.](secret|access)[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)'
+                    AND NOT coalesce(kv.value, '') LIKE '{{secrets/%'),
+             coalesce(a.request_params['spark_conf'], '') RLIKE
+               '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key|fs[.]s3a[.]access[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)[^"]*"\\s*:\\s*"(?!\\{\\{secrets/)'
+           ) AS literal_key
     FROM system.access.audit AS a
     WHERE a.service_name = 'clusters' AND a.action_name IN ('create', 'edit') AND a.response.status_code = 200
       AND (a.event_time >= window_start AND a.event_time < window_end)
       -- Databricks services (armeria) create clusters from inside the platform. The user agent is set by the
-      -- caller, so it excludes a row only when the source is also private.
-      AND NOT (coalesce(a.user_agent, '') RLIKE '(?i)armeria' AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+      -- caller, so it excludes a row only when the source is private AND the actor is a service principal (an
+      -- application ID). A user who sets the armeria user agent from inside a cluster is not excluded.
+      AND NOT (coalesce(a.user_agent, '') RLIKE '(?i)armeria'
+               AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+               AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
   ),
   d AS (
     SELECT x.request_params['cluster_id'] AS cluster_id, min(x.event_time) AS deleted_at
@@ -980,11 +989,20 @@ RETURN
            CASE WHEN code RLIKE '169[.]254[.]169[.]254|metadata[.]google[.]internal|latest/meta-data'
                      AND code RLIKE '(?i)security-credentials|identity/oauth2/token|service-accounts/.*/token'
                   THEN 'imds_credential'
-                WHEN code RLIKE '(?i)socket[.]connect|/dev/tcp/|nc\\s+-e|bash\\s+-i\\s*>|pty[.]spawn'
+                -- a socket that connects to an address, in the same code as a shell, subprocess or file-descriptor
+                -- redirect (a socket connect on its own is a connectivity check), or a literal reverse-shell idiom
+                WHEN code RLIKE '(?i)/dev/tcp/|nc\\s+-e|bash\\s+-i\\s*>|pty[.]spawn'
+                     OR (code RLIKE '(?i)\\bsocket[.]socket\\b|\\bsocket[.]create_connection\\b|\\bsocket[.]connect\\b|\\bconnect\\s*[(]\\s*[(]'
+                         AND code RLIKE '(?i)\\bsubprocess\\b|\\bPopen\\b|\\bos[.](dup2|system|exec[a-z]*)\\b|/bin/(ba|z|da|k)?sh\\b')
                   THEN 'reverse_shell'
-                -- an encoder applied to the secret itself, or a list-read-encode dump of scopes (a bare
-                -- co-occurrence of secrets.get and an encoder in one cell is common in normal jobs)
-                WHEN code RLIKE '(b(16|32|64|85)encode|a85encode|hexlify|codecs[.]encode)\\s*[(]\\s*dbutils[.]secrets[.]get(Bytes)?[(]|dbutils[.]secrets[.]get(Bytes)?[(][^)]*[)]\\s*([.]encode[(][^)]*[)])?\\s*[.](hex|encode)[(]|[.]join[(]\\s*(list[(])?\\s*dbutils[.]secrets[.]get[(]|for\\s+\\w+\\s+in\\s+dbutils[.]secrets[.]get[(]'
+                -- an encoder (base64, base32, base16, base85, hex) applied to the secret, directly or through the
+                -- variable it was read into; splitting the secret into characters (join, list, for-in) is the same.
+                -- Plain .encode('utf-8') (HMAC, request auth) is not an encoder. A list-read-encode dump of scopes
+                -- is kept (a bare co-occurrence of secrets.get and an encoder in one cell is common in normal jobs).
+                WHEN code RLIKE '(?:b(?:16|32|64|85)encode|a85encode|hexlify|codecs[.]encode)\\s*[(]\\s*dbutils[.]secrets[.]get(?:Bytes)?[(][^)]*[)](?:\\s*[.]encode[(][^)]*[)])?|dbutils[.]secrets[.]get(?:Bytes)?[(][^)]*[)](?:\\s*[.]encode[(][^)]*[)])?\\s*[.]hex[(]|[.]join[(]\\s*(?:list[(]|reversed[(]|sorted[(])?\\s*dbutils[.]secrets[.]get(?:Bytes)?[(]|\\blist[(]\\s*dbutils[.]secrets[.]get(?:Bytes)?[(]|for\\s+\\w+\\s+in\\s+dbutils[.]secrets[.]get(?:Bytes)?[(]'
+                     OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*(?:(?:b(?:16|32|64|85)encode|a85encode|hexlify|codecs[.]encode|\\blist)\\s*[(]|[.]join[(]\\s*(?:list[(]|reversed[(]|sorted[(])?)\\s*(?:\\w+[.])*\\1\\b'
+                     OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*for\\s+\\w+\\s+in\\s+(?:\\w+[.])*\\1\\s*[:)\\]]'
+                     OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*(?:\\w+[.])*\\1\\b(?:\\s*[.]encode[(][^)]*[)])?\\s*[.]hex[(]'
                      OR (code LIKE '%dbutils.secrets.list%' AND code LIKE '%dbutils.secrets.get%'
                          AND code RLIKE '(b(16|32|64|85)encode|a85encode|hexlify|codecs[.]encode|[.]hex[(][)])')
                   THEN 'secret_redaction_bypass'

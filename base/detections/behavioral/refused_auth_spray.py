@@ -27,8 +27,11 @@
 # MAGIC       jwtLogin with 401/403) and IpAccessDenied, the rule reports refusals in at least 3 workspaces
 # MAGIC       or at least 5 refusals, and how many principals then signed in successfully from the
 # MAGIC       same IP (succeeded_after, in the alert context: triage those first). Refused Entra logins
-# MAGIC       carry the object ID in request_params.user with no email; both count. False positives:
-# MAGIC       an expired CI credential replayed by a job at a steady rate (baseline it by IP).'
+# MAGIC       carry the object ID in request_params.user with no email; both count. An allow-listed
+# MAGIC       principal (allow-list row with a principal, optionally with a source IP) is removed
+# MAGIC       from the events before counting, so its refusals and successes count for nothing; a
+# MAGIC       source-IP-only allow-list row drops the source. False positives: an expired CI credential
+# MAGIC       replayed by a job at a steady rate (baseline it by IP, or allow-list the principal).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1110.Brute_Force
 # MAGIC     - MITRE.T1078.Valid_Accounts

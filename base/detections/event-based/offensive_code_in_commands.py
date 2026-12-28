@@ -27,11 +27,17 @@
 # MAGIC       commandText, verbose audit logging only) and Unity Catalog Python UDF definitions (createFunction/updateFunction
 # MAGIC       routine_definition), and reports code that reaches the instance metadata service for
 # MAGIC       role credentials (169.254.169.254 .../security-credentials, metadata.google.internal,
-# MAGIC       /metadata/identity/oauth2/token), opens a reverse-shell style socket or shell, or encodes
-# MAGIC       a secret value (an encoder applied to dbutils.secrets.get, or a list-read-encode dump
-# MAGIC       of scopes) to get past output redaction. Only a hash of the code is returned. False
-# MAGIC       positives: platform engineering notebooks that test instance roles; a connectivity check
-# MAGIC       with socket.connect (any socket.connect counts). subprocess on its own is not flagged.'
+# MAGIC       /metadata/identity/oauth2/token), opens a reverse-shell style socket (a socket connected
+# MAGIC       to an address together with a shell, subprocess or file-descriptor redirect in the same
+# MAGIC       code), or encodes a secret value to get past output redaction: an encoder (base64, base32,
+# MAGIC       base16, base85, hex) applied to dbutils.secrets.get, directly or through the variable
+# MAGIC       it was read into, or the secret split into characters, or a list-read-encode dump of
+# MAGIC       scopes. Plain .encode(''utf-8'') on a secret (HMAC signing, request auth) is not an
+# MAGIC       encoder and is not flagged. Only a hash of the code is returned. False positives: platform
+# MAGIC       engineering notebooks that test instance roles; a diagnostic script that connects a
+# MAGIC       socket and also runs a subprocess; a basic-auth header built by base64-encoding a bare
+# MAGIC       secret. subprocess on its own, and a socket connect on its own (a connectivity check),
+# MAGIC       are not flagged.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     - MITRE.T1059.Command_and_Scripting_Interpreter
@@ -85,11 +91,20 @@ def offensive_code_in_commands(earliest: str = None, latest: str = None):
                  CASE WHEN code RLIKE '169[.]254[.]169[.]254|metadata[.]google[.]internal|latest/meta-data'
                            AND code RLIKE '(?i)security-credentials|identity/oauth2/token|service-accounts/.*/token'
                         THEN 'imds_credential'
-                      WHEN code RLIKE '(?i)socket[.]connect|/dev/tcp/|nc\\s+-e|bash\\s+-i\\s*>|pty[.]spawn'
+                      -- a socket that connects to an address, in the same code as a shell, subprocess or file-descriptor
+                      -- redirect (a socket connect on its own is a connectivity check), or a literal reverse-shell idiom
+                      WHEN code RLIKE '(?i)/dev/tcp/|nc\\s+-e|bash\\s+-i\\s*>|pty[.]spawn'
+                           OR (code RLIKE '(?i)\\bsocket[.]socket\\b|\\bsocket[.]create_connection\\b|\\bsocket[.]connect\\b|\\bconnect\\s*[(]\\s*[(]'
+                               AND code RLIKE '(?i)\\bsubprocess\\b|\\bPopen\\b|\\bos[.](dup2|system|exec[a-z]*)\\b|/bin/(ba|z|da|k)?sh\\b')
                         THEN 'reverse_shell'
-                      -- an encoder applied to the secret itself, or a list-read-encode dump of scopes (a bare
-                      -- co-occurrence of secrets.get and an encoder in one cell is common in normal jobs)
-                      WHEN code RLIKE '(b(16|32|64|85)encode|a85encode|hexlify|codecs[.]encode)\\s*[(]\\s*dbutils[.]secrets[.]get(Bytes)?[(]|dbutils[.]secrets[.]get(Bytes)?[(][^)]*[)]\\s*([.]encode[(][^)]*[)])?\\s*[.](hex|encode)[(]|[.]join[(]\\s*(list[(])?\\s*dbutils[.]secrets[.]get[(]|for\\s+\\w+\\s+in\\s+dbutils[.]secrets[.]get[(]'
+                      -- an encoder (base64, base32, base16, base85, hex) applied to the secret, directly or through the
+                      -- variable it was read into; splitting the secret into characters (join, list, for-in) is the same.
+                      -- Plain .encode('utf-8') (HMAC, request auth) is not an encoder. A list-read-encode dump of scopes
+                      -- is kept (a bare co-occurrence of secrets.get and an encoder in one cell is common in normal jobs).
+                      WHEN code RLIKE '(?:b(?:16|32|64|85)encode|a85encode|hexlify|codecs[.]encode)\\s*[(]\\s*dbutils[.]secrets[.]get(?:Bytes)?[(][^)]*[)](?:\\s*[.]encode[(][^)]*[)])?|dbutils[.]secrets[.]get(?:Bytes)?[(][^)]*[)](?:\\s*[.]encode[(][^)]*[)])?\\s*[.]hex[(]|[.]join[(]\\s*(?:list[(]|reversed[(]|sorted[(])?\\s*dbutils[.]secrets[.]get(?:Bytes)?[(]|\\blist[(]\\s*dbutils[.]secrets[.]get(?:Bytes)?[(]|for\\s+\\w+\\s+in\\s+dbutils[.]secrets[.]get(?:Bytes)?[(]'
+                           OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*(?:(?:b(?:16|32|64|85)encode|a85encode|hexlify|codecs[.]encode|\\blist)\\s*[(]|[.]join[(]\\s*(?:list[(]|reversed[(]|sorted[(])?)\\s*(?:\\w+[.])*\\1\\b'
+                           OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*for\\s+\\w+\\s+in\\s+(?:\\w+[.])*\\1\\s*[:)\\]]'
+                           OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*(?:\\w+[.])*\\1\\b(?:\\s*[.]encode[(][^)]*[)])?\\s*[.]hex[(]'
                            OR (code LIKE '%dbutils.secrets.list%' AND code LIKE '%dbutils.secrets.get%'
                                AND code RLIKE '(b(16|32|64|85)encode|a85encode|hexlify|codecs[.]encode|[.]hex[(][)])')
                         THEN 'secret_redaction_bypass'
