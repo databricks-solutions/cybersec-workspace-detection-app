@@ -1151,7 +1151,7 @@ RETURN
     FROM system.access.audit AS a
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
       AND a.action_name IN ('listHistoryQueries', 'getHistoryQuery', 'getRunOutput')
-      AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+      AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
     -- listHistoryQueries and getHistoryQuery count together: 150 of each is 300 query-history calls
     GROUP BY a.user_identity.email, a.source_ip_address,
              CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END
@@ -1630,7 +1630,7 @@ RETURN
     WHERE a.action_name IN ('generateTemporaryTableCredential', 'generateTemporaryPathCredential',
                             'generateTemporaryVolumeCredential', 'getSessionCredentials', 'createDownloadUrl')
       AND a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
-      AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+      AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
   ),
   seen AS (SELECT DISTINCT actor, src_ip, ua_family FROM ev WHERE event_time < (window_start - INTERVAL 30 MINUTES)),
   findings AS (

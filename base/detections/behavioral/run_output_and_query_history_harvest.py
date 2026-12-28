@@ -79,7 +79,7 @@ def run_output_and_query_history_harvest(earliest: str = None, latest: str = Non
           FROM {audit} AS a
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             AND a.action_name IN ('listHistoryQueries', 'getHistoryQuery', 'getRunOutput')
-            AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
           -- listHistoryQueries and getHistoryQuery count together: 150 of each is 300 query-history calls
           GROUP BY a.user_identity.email, a.source_ip_address,
                    CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END
