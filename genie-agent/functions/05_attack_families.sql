@@ -500,9 +500,11 @@ RETURN
 
 -- -----------------------------------------------------------------------------
 -- detect_credential_pivot_same_source: generated from lakewatch/rules/cwdf_credential_pivot_same_source.yaml
--- A credential is first used from the IP that just harvested secrets or
--- credential files, or the IP that used a revoked token switches to another
--- credential (or the revoked token still works).
+-- After a token is revoked, the IP that used it authenticates again -- with
+-- the revoked token itself, or with another credential it had not used from
+-- that IP before the revocation. The harvest arm (a credential first used from
+-- the IP that just read a secret or exported a credential file) is held back
+-- and not reported; see the objective.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_credential_pivot_same_source(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -518,7 +520,7 @@ RETURNS TABLE (
   trigger_actor                STRING     COMMENT 'trigger_actor (see lakewatch/rules/cwdf_credential_pivot_same_source.yaml output)',
   trigger_time                 TIMESTAMP  COMMENT 'trigger_time (see lakewatch/rules/cwdf_credential_pivot_same_source.yaml output)'
 )
-COMMENT 'A credential is first used from the IP that just harvested secrets or credential files, or the IP that used a revoked token switches to another credential (or the revoked token still works). MITRE T1550.001, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_credential_pivot_same_source. Use for: credential pivot, token used from the IP that read secrets, revoked token still used, attacker switched credentials, harvested credentials used.'
+COMMENT 'After a token is revoked, the IP that used it authenticates again -- with the revoked token itself, or with another credential it had not used from that IP before the revocation. The harvest arm (a credential first used from the IP that just read a secret or exported a credential file) is held back and not reported; see the objective. MITRE T1550.001, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_credential_pivot_same_source. Use for: credential pivot, token used from the IP that read secrets, revoked token still used, attacker switched credentials, harvested credentials used.'
 RETURN
   WITH platform_ips AS (
     -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it carries a
@@ -558,28 +560,12 @@ RETURN
       AND coalesce(a.request_params['authenticationMethod'], '') <> 'API_INT_PAT_TOKEN'
       AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
   ),
-  firsts AS (
-    SELECT f.* FROM (SELECT src_ip, actor, credential, min(event_time) AS first_use FROM auth
-                     WHERE (event_time >= window_start AND event_time < window_end) GROUP BY src_ip, actor, credential) AS f
-    LEFT ANTI JOIN auth AS h ON h.credential = f.credential AND h.src_ip = f.src_ip AND h.event_time < f.first_use
-    LEFT ANTI JOIN platform_ips AS pi ON pi.ip = f.src_ip
-  ),
   trig AS (
     SELECT t.source_ip_address AS src_ip, t.user_identity.email AS trigger_actor, t.event_time AS t, t.action_name AS how,
            coalesce(t.request_params['tokenId'], t.request_params['tokenHash']) AS revoked
     FROM system.access.audit AS t
     WHERE t.event_time >= (window_start - INTERVAL 2790 MINUTES) AND t.event_time < window_end
-      AND ((t.action_name = 'getSecret' AND t.response.status_code = 200) OR t.action_name = 'revokeDbToken'
-           OR (t.action_name = 'workspaceExport'
-               AND lower(coalesce(t.request_params['notebookFullPath'], '')) RLIKE
-                   '([.]env([.]|$)|[.]pem$|[.]key$|credential|secrets?[.])'))
-  ),
-  harvest AS (
-    SELECT f.first_use AS event_time, f.actor, f.src_ip, f.credential, t.how AS trigger_action,
-           t.trigger_actor, t.t AS trigger_time
-    FROM firsts AS f
-    JOIN trig AS t ON t.src_ip = f.src_ip AND t.how <> 'revokeDbToken' AND t.trigger_actor <> f.actor
-     AND t.t BETWEEN f.first_use - INTERVAL 15 MINUTES AND f.first_use
+      AND t.action_name = 'revokeDbToken'
   ),
   -- Shared NAT or egress, judged at each revocation: 5 or more principals other than the revoked token's owner
   -- had authenticated from the IP at least 7 days before the revocation. Principals that began using the IP just
@@ -614,7 +600,7 @@ RETURN
     SELECT event_time, actor,
            CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
            src_ip, credential, trigger_action, trigger_actor, trigger_time
-    FROM (SELECT * FROM harvest UNION ALL SELECT * FROM after_revoke)
+    FROM after_revoke
   )
   SELECT * FROM findings;
 
