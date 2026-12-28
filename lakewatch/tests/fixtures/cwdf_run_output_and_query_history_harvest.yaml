@@ -1,4 +1,5 @@
 # Planted: getRunOutput over 120 run IDs, mostly refused. Near miss: an orchestrator polling its 5 runs 150 times.
+# Near miss: 300 query-history calls from an IPv4-mapped private address (::ffff:10.x), which is not public.
 rows:
 - t: -30
   service_name: jobs
@@ -2021,6 +2022,7 @@ rows:
   email: qh@corp.example
   ip: 203.0.113.140
   repeat: 150
+- {t: -40, service_name: sql, action_name: listHistoryQueries, email: ffpriv@corp.example, ip: '::ffff:10.1.1.1', repeat: 150}
 expect:
   hits:
   - actor: qh@corp.example
@@ -2028,4 +2030,5 @@ expect:
   - actor: mallory@corp.example
     distinct_runs: 120
   misses:
+  - actor: ffpriv@corp.example
   - actor: orch@corp.example

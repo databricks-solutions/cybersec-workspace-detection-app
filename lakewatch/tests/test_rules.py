@@ -420,6 +420,8 @@ def test_fixture_addresses_are_documentation_or_private(path):
             address = ipaddress.ip_address(value.split("%")[0])
         except ValueError:
             continue
+        if address.version == 6 and address.ipv4_mapped is not None:
+            address = address.ipv4_mapped  # ::ffff:10.1.1.1 is judged as the IPv4 address it carries
         if not any(address in net for net in _DOC_OR_PRIVATE):
             outside.append(value)
     assert not outside, f"move these addresses into documentation ranges: {sorted(set(outside))}"
