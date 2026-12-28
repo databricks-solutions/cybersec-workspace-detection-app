@@ -5,8 +5,8 @@ schema_name: '{{schema}}'
 rule_name: cwda_encoded_command_execution
 description: Detects SQL statements or notebook commands that use encoding/decoding functions (UNHEX, xxd, base64)
   to obfuscate and execute arbitrary commands. Attackers embed hex- or base64-encoded payloads inside SQL or shell
-  expressions to evade content-based controls. Secret encoding or decoding through a variable or across cells, where
-  no single statement or command holds the payload.
+  expressions to evade content-based controls. It does not see encoding or decoding done through a variable or across
+  cells, where no single statement or command holds the payload.
 severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
