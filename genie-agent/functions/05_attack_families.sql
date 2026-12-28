@@ -16,8 +16,12 @@
 -- detect_anomalous_credential_minting: generated from lakewatch/rules/cwdf_anomalous_credential_minting.yaml
 -- A credential is minted anomalously -- a PAT or service principal secret from
 -- a creator IP new for the creator, a service principal minting its own PAT
--- from a script, a token with no or very long expiry, or a PAT first used from
--- a different IP new to the account within 72 hours of being minted.
+-- from a script (reported only with another reason and only when the token
+-- lasts at least a day), a token with no or very long expiry (reported only
+-- with another reason), or a PAT first used from a different IP new to the
+-- account within 72 hours of being minted. The known gap is that a service
+-- principal minting its own sub-day token with a script is not reported, even
+-- from a new network, because the minter sets the lifetime.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_anomalous_credential_minting(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -35,7 +39,7 @@ RETURNS TABLE (
   used_from                    STRING     COMMENT 'used_from (see lakewatch/rules/cwdf_anomalous_credential_minting.yaml output)',
   reasons                      STRING     COMMENT 'reasons (see lakewatch/rules/cwdf_anomalous_credential_minting.yaml output)'
 )
-COMMENT 'A credential is minted anomalously -- a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own PAT from a script, a token with no or very long expiry, or a PAT first used from a different IP new to the account within 72 hours of being minted. MITRE T1098.001, T1550.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_anomalous_credential_minting. Use for: new PAT created from a new IP, service principal minted its own token, token with no expiry, long-lived token created, OAuth secret created, suspicious token creation, credential minting.'
+COMMENT 'A credential is minted anomalously -- a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own PAT from a script (reported only with another reason and only when the token lasts at least a day), a token with no or very long expiry (reported only with another reason), or a PAT first used from a different IP new to the account within 72 hours of being minted. The known gap is that a service principal minting its own sub-day token with a script is not reported, even from a new network, because the minter sets the lifetime. MITRE T1098.001, T1550.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_anomalous_credential_minting. Use for: new PAT created from a new IP, service principal minted its own token, token with no expiry, long-lived token created, OAuth secret created, suspicious token creation, credential minting.'
 RETURN
   WITH mint AS (
     SELECT a.event_time, a.user_identity.email AS creator, a.source_ip_address AS src_ip, a.user_agent, a.action_name,
@@ -95,6 +99,9 @@ RETURN
            src_ip, user_agent, action, lifetime_days, creator_ip_new, used_from, reasons
     FROM (SELECT * FROM mint_findings UNION ALL SELECT * FROM use_findings)
     WHERE reasons <> ''
+      AND NOT (reasons LIKE '%sp_self_mint_script%' AND coalesce(lifetime_days, 1e9) < 1)
+      AND reasons <> 'long_or_no_expiry'
+      AND reasons <> 'sp_self_mint_script'
   )
   SELECT * FROM findings;
 

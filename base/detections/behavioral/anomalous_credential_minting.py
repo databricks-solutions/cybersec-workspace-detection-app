@@ -21,19 +21,27 @@
 # MAGIC   detection:
 # MAGIC     name: Anomalous Credential Minting
 # MAGIC     description: A credential is minted anomalously -- a PAT or service principal secret from
-# MAGIC       a creator IP new for the creator, a service principal minting its own PAT from a script,
-# MAGIC       a token with no or very long expiry, or a PAT first used from a different IP new to
-# MAGIC       the account within 72 hours of being minted.
+# MAGIC       a creator IP new for the creator, a service principal minting its own PAT from a script
+# MAGIC       (reported only with another reason and only when the token lasts at least a day), a
+# MAGIC       token with no or very long expiry (reported only with another reason), or a PAT first
+# MAGIC       used from a different IP new to the account within 72 hours of being minted. The known
+# MAGIC       gap is that a service principal minting its own sub-day token with a script is not reported,
+# MAGIC       even from a new network, because the minter sets the lifetime.
 # MAGIC     objective: 'Persistence and session-to-token pivots. In the run window the rule reports:
 # MAGIC       generateDbToken or servicePrincipalCredentials create from an IP the creator did not
 # MAGIC       use in the 32 days before (any accounts event from that IP counts as use); a service
-# MAGIC       principal minting its own PAT; a PAT with no expiry or a lifetime above 90 days; and
-# MAGIC       an external PAT whose use in the window comes from an IP with no sign-in in the account
-# MAGIC       in the 32 days before, when that PAT was minted from a different IP in the 72 hours
-# MAGIC       before the use (tokenHash of generateDbToken equals tokenId of tokenLogin). False positives:
-# MAGIC       a user who mints in the browser and pastes the token into CI or a SaaS connector; a
-# MAGIC       creator travelling; Terraform or CI identities that mint tokens (add them to the allow-list
-# MAGIC       table).'
+# MAGIC       principal minting its own PAT from a script, reported only when the token lasts at least
+# MAGIC       1 day and the mint has another reason (for example a new IP); a PAT with no expiry or
+# MAGIC       a lifetime above 90 days, reported only when the mint has another reason (for example
+# MAGIC       a new IP); and an external PAT whose use in the window comes from an IP with no sign-in
+# MAGIC       in the account in the 32 days before, when that PAT was minted from a different IP in
+# MAGIC       the 72 hours before the use (tokenHash of generateDbToken equals tokenId of tokenLogin).
+# MAGIC       Not reported: a lone long-or-no-expiry mint is no longer reported on its own, and a
+# MAGIC       lone service principal self-mint script is not reported on its own. Known gap: a service
+# MAGIC       principal minting its own sub-day token with a script is not reported, even from a new
+# MAGIC       network, because the minter sets the lifetime. False positives: a user who mints in
+# MAGIC       the browser and pastes the token into CI or a SaaS connector; a creator travelling;
+# MAGIC       Terraform or CI identities that mint tokens (add them to the allow-list table).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
@@ -130,6 +138,9 @@ def anomalous_credential_minting(earliest: str = None, latest: str = None):
                  src_ip, user_agent, action, lifetime_days, creator_ip_new, used_from, reasons
           FROM (SELECT * FROM mint_findings UNION ALL SELECT * FROM use_findings)
           WHERE reasons <> ''
+            AND NOT (reasons LIKE '%sp_self_mint_script%' AND coalesce(lifetime_days, 1e9) < 1)
+            AND reasons <> 'long_or_no_expiry'
+            AND reasons <> 'sp_self_mint_script'
         )
         SELECT * FROM findings
     """
