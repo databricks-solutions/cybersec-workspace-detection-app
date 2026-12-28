@@ -1,5 +1,6 @@
 # Planted: an EXTERNAL_USE self-grant; a Delta Sharing recipient; a Lakebase role with bypassrls.
-# Near miss: SELECT granted to a group.
+# MANAGE and ALL_PRIVILEGES granted as privileges; account users granted SELECT -> hits.
+# Near misses: SELECT granted to a group; a group whose name contains MANAGE or EXTERNAL_USE; a revoke of account users.
 rows:
 - t: -20
   service_name: unityCatalog
@@ -32,10 +33,76 @@ rows:
   request_params:
     securable_full_name: main.sales
     changes: '[{"principal": "analysts", "add": ["SELECT"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: owner@corp.example
+  ip: 198.51.100.180
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"sec-ops","add":["USE_SCHEMA","SELECT","MANAGE"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: owner2@corp.example
+  ip: 198.51.100.181
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"sec-ops","add":["ALL_PRIVILEGES"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: publisher@corp.example
+  ip: 198.51.100.182
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"Account Users","add":["SELECT"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: grantor@corp.example
+  ip: 198.51.100.183
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"data-managers","add":["SELECT"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: ops@corp.example
+  ip: 198.51.100.184
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"external_use_team","add":["USE_SCHEMA"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: reviewer@corp.example
+  ip: 198.51.100.185
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"all_privileges_reviewers","add":["SELECT"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: cleanup@corp.example
+  ip: 198.51.100.186
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"account users","remove":["USE_CATALOG"]}]'
 expect:
   hits:
   - change_kind: external_use_grant
   - change_kind: delta_sharing_object
   - change_kind: lakebase_privileged_role
+  - actor: owner@corp.example
+    change_kind: all_privileges_grant
+  - actor: owner2@corp.example
+    change_kind: all_privileges_grant
+  - actor: publisher@corp.example
+    change_kind: account_users_grant
   misses:
   - actor: dba@corp.example
+  - actor: grantor@corp.example
+  - actor: ops@corp.example
+  - actor: reviewer@corp.example
+  - actor: cleanup@corp.example
