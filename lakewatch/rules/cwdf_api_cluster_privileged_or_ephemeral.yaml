@@ -2,7 +2,8 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwdf_api_cluster_privileged_or_ephemeral
 description: A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no
-  isolation, literal storage keys -- or created and permanently deleted within the hour.
+  isolation created by a service principal or from a public address, literal storage keys -- or created and permanently
+  deleted within the hour.
 severity: High
 category: Behavioral
 fidelity: FIDELITY_MEDIUM
@@ -11,13 +12,15 @@ objective: >-
   escape Unity Catalog isolation, or to run a tool briefly and erase it. Per principal and source IP in the run
   window, over clusters create/edit by any client (Databricks' own services, a service principal creating clusters from
   a private source with the platform user agent, are excluded; a user agent alone never excludes), the rule reports
-  at least 3 distinct instance profiles, any cluster with data_security_mode NONE, a storage credential in spark_conf
+  at least 3 distinct instance profiles, a cluster with data_security_mode NONE when its creator is a service principal
+  or its source address is not private (a human's no-isolation cluster from a private address is routine and is not
+  reported; a row with no source address does not match this arm), a storage credential in spark_conf
   given as a literal value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*, fs.s3a.secret.key, fs.s3a.access.key, the Google service-account
   private key; each key is judged on its own, so a secret-scope reference on another key does not hide it), or a
   cluster permanently deleted within 60 minutes of its creation. Job clusters are not created this
   way and drop out by design. Instance profiles are AWS; Azure and GCP equivalents are not covered. False positives:
-  Terraform or platform automation creating clusters (add them to the allow-list table); workspaces that still use
-  no-isolation clusters routinely.
+  Terraform or platform automation creating clusters (add them to the allow-list table); service principals and
+  public-address users on workspaces that still create no-isolation clusters routinely.
 mitre:
 - {taxonomy: Enterprise, tactic: Privilege Escalation, technique_id: T1078, technique: Valid Accounts,
    sub_technique_id: T1078.004, sub_technique: Cloud Accounts}
@@ -74,7 +77,9 @@ batch:
                concat_ws(', ', slice(array_sort(collect_set(c.cluster_id)), 1, 5)) AS clusters
         FROM c LEFT JOIN d ON d.cluster_id = c.cluster_id
         GROUP BY c.actor, c.src_ip
-        HAVING count(DISTINCT c.instance_profile) >= 3 OR count_if(c.dsm = 'NONE') > 0 OR count_if(c.literal_key) > 0
+        HAVING count(DISTINCT c.instance_profile) >= 3
+            OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))
+            OR count_if(c.literal_key) > 0
             OR count_if(d.deleted_at <= c.event_time + INTERVAL 60 MINUTES) > 0
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)

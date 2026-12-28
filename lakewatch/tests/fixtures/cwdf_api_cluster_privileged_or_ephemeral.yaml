@@ -3,6 +3,8 @@
 # another (create), and an edit that sets a literal Google service-account key.
 # Also: a mixed row (a suffixed storage key next to a secret reference), an unparseable spark_conf, an armeria user
 # agent from a private address by a user (evaluated) and by a service principal (excluded).
+# No-isolation (NONE) creates: a human from a private address is routine and not reported (carl, a ULA address eve,
+# nina); a service principal from a private address is reported (the SP arm); a human from a public address is reported.
 # Hit: a SAS token and an OAuth client secret written as literal values (fs.azure.sas.*, fs.azure.account.oauth2.client.secret*).
 # Near misses: a CLI cluster using a secret reference; a no-isolation cluster created in the UI; a cluster whose
 # storage keys are all references (a literal non-storage key does not count).
@@ -125,6 +127,36 @@ rows:
   request_params:
     data_security_mode: NONE
     spark_conf: '{}'
+- t: -30
+  service_name: clusters
+  action_name: create
+  email: carl@corp.example
+  ip: 192.168.10.5
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-carl"}'
+  request_params:
+    data_security_mode: NONE
+    spark_conf: '{}'
+- t: -30
+  service_name: clusters
+  action_name: create
+  email: eve@corp.example
+  ip: fd00::5
+  user_agent: Mozilla/5.0
+  result: '{"cluster_id": "c-eve"}'
+  request_params:
+    data_security_mode: NONE
+    spark_conf: '{}'
+- t: -30
+  service_name: clusters
+  action_name: create
+  email: 22222222-3333-4444-5555-666666666666
+  ip: 192.168.10.6
+  user_agent: databricks-sdk-py/0.40
+  result: '{"cluster_id": "c-sp-private"}'
+  request_params:
+    data_security_mode: NONE
+    spark_conf: '{}'
 - t: -40
   service_name: clusters
   action_name: create
@@ -171,8 +203,8 @@ expect:
   # A browser user agent no longer excludes a create: the caller sets it, so it would hide an API client.
   - actor: uma@corp.example
     no_isolation: 1
-  # The armeria user agent does not hide a user's own create from a private address: only a service principal is excluded.
-  - actor: nina@corp.example
+  # A service principal creating a no-isolation cluster from a private address is still reported.
+  - actor: 22222222-3333-4444-5555-666666666666
     no_isolation: 1
   - actor: raw@corp.example
     literal_keys: 1
@@ -182,6 +214,11 @@ expect:
     literal_keys: 1
   misses:
   - actor: tia@corp.example
+  # A human's no-isolation create from a private address (IPv4 or ULA) is routine. The armeria user agent does not
+  # hide a user's own create: the exclusion needs a service principal, and the NONE arm needs a public address.
+  - actor: nina@corp.example
+  - actor: carl@corp.example
+  - actor: eve@corp.example
   - actor: 11111111-2222-3333-4444-555555555555
   - actor: kim@corp.example
   - actor: sas-ref@corp.example
