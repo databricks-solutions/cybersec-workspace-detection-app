@@ -1,4 +1,6 @@
 # Planted: a PAT used from 4 /24 networks it never used. Near miss: a PAT rotating within its usual /24.
+# IPv6 networks are /64s: three addresses inside one 2001:db8:18:0::/64 are one network (miss); three addresses in three
+# different /64s are three new networks (hit); fd00:: unique-local addresses are private and do not count (miss).
 rows:
 - t: -14400
   action_name: tokenLogin
@@ -205,13 +207,110 @@ rows:
   request_params:
     tokenId: t-fd
     authenticationMethod: API_EXT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: 198.51.100.200
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: "2001:db8:18:0::61"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: "2001:db8:18::62"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: "2001:db8:18:0:1::63"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: 198.51.100.201
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: "2001:db8:1a:1::1"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: "2001:db8:1a:2::1"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: "2001:db8:1a:3::1"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: 198.51.100.202
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: "fd00:1::a"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: "fd00:2::b"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: "fd00:3::c"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
 expect:
   hits:
   - credential: t-rot
     new_nets24: 4
   - credential: t-hider
     new_nets24: 3
+  - credential: t-v6
+    new_nets24: 3
   misses:
   - credential: t-svc
   - credential: t-home
   - credential: t-fd
+  - credential: t-one64
+  - credential: t-ula
