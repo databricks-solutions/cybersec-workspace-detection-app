@@ -479,6 +479,27 @@
       "author": "Arun Pamulapati - Databricks"
     },
     {
+      "name": "Run Output And Query History Harvest",
+      "function_name": "run_output_and_query_history_harvest",
+      "sql_function_name": "detect_run_output_and_query_history_harvest",
+      "source_notebook": "base/detections/behavioral/run_output_and_query_history_harvest.py",
+      "category": "behavioral",
+      "description": "Bulk harvest of other principals' SQL query history or job run output by one principal from a public IP.",
+      "objective": "Query history returns other users' SQL text (which can carry credentials and table names) and run output returns whatever jobs printed, including secrets; orchestrators poll output only for runs they started, and successfully. Per principal and public source IP in the run window, the rule reports at least 200 listHistoryQueries or getHistoryQuery calls, or getRunOutput over at least 100 distinct run IDs (fail_ratio shows how many were refused: enumerating runs it did not start fails often). False positives: monitoring tools that poll run output; query history exporters.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1213.Data_from_Information_Repositories",
+        "MITRE.T1552.Unsecured_Credentials"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "fae5199c-bfd3-5803-b346-95184381c1ae",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Secret Bulk Read Burst",
       "function_name": "secret_bulk_read_burst",
       "sql_function_name": "detect_secret_bulk_read_burst",
@@ -643,6 +664,27 @@
       "author": "Arun Pamulapati - Databricks"
     },
     {
+      "name": "Temp Credential Vending New Source",
+      "function_name": "temp_credential_vending_new_source",
+      "sql_function_name": "detect_temp_credential_vending_new_source",
+      "source_notebook": "base/detections/behavioral/temp_credential_vending_new_source.py",
+      "category": "behavioral",
+      "description": "Temporary data-access credentials or download URLs issued in bulk, refused, or to a public IP and client new for the principal's credential vending.",
+      "objective": "Data access outside SQL. generateTemporaryTableCredential, generateTemporaryPathCredential, generateTemporaryVolumeCredential, getSessionCredentials and createDownloadUrl hand the caller a short-lived cloud credential or presigned URL; the reads that follow go straight to cloud storage and leave no Databricks record. Per principal, public source IP and client family in the run window, when that combination drew no such credential in the 32 days before, the rule reports at least 10 credentials or URLs issued, or any refused request. Private and CGNAT sources are out of scope; vending to public compute egress is in scope. False positives: a new external tool (a Delta reader, a notebook on a laptop) or a new network for a known one.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1530.Data_from_Cloud_Storage",
+        "MITRE.T1567.Exfiltration_Over_Web_Service"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "0b59c274-5643-5160-ab72-9a46ff983a21",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Token Multi Network Rotation",
       "function_name": "token_multi_network_rotation",
       "sql_function_name": "detect_token_multi_network_rotation",
@@ -682,6 +724,27 @@
       ],
       "uuid": "565ad252-a499-4c20-88b4-2c23b6a2bca2",
       "author": "derek.king"
+    },
+    {
+      "name": "UC Metadata Enumeration Burst",
+      "function_name": "uc_metadata_enumeration_burst",
+      "sql_function_name": "detect_uc_metadata_enumeration_burst",
+      "source_notebook": "base/detections/behavioral/uc_metadata_enumeration_burst.py",
+      "category": "behavioral",
+      "description": "Unity Catalog metadata enumeration far above the principal's own baseline -- list and get calls, schema breadth, or credential listings across workspaces.",
+      "objective": "Mapping what exists before bulk reads. Per principal and 15-minute bucket in the run window, over Unity Catalog listCatalogs, listSchemas, listTables, listTableSummaries, getTable, getInformationSchema, listStorageCredentials and listExternalLocations, the rule reports: more calls than both 200 and 10 times the principal's 99th-percentile bucket of the 32 days before; at least 100 distinct catalog.schema (from listTables, listTableSummaries and getTable's full_name_arg; listSchemas adds to the call volume only, since it names a catalog and no schema; Databricks-internal temporary-table catalogs are not counted) when the principal never touched more than 20 in a bucket before; or storage credential / external location listings in at least 3 workspaces. Unity Catalog account-level rows carry workspace_id '0', so the workspace is read from request_params.workspace_id, and '0' is never counted as a workspace. The volume and breadth arms need at least 7 days of history for the principal (a new principal's first run maps everything; new identities are covered by cwdf_identity_provisioning_anomaly). Keyed on the principal only: UC rows from warehouses and clusters carry compute IPs. False positives: a new crawler, catalog-sync or BI tool on its first runs.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1526.Cloud_Service_Discovery",
+        "MITRE.T1619.Cloud_Storage_Object_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit"
+      ],
+      "uuid": "54d2cc44-b79c-5216-80d7-f8280c4bbcc8",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "User Account Created",
@@ -1163,16 +1226,16 @@
     }
   ],
   "summary": {
-    "total": 56,
+    "total": 59,
     "skipped": 0,
     "by_category": {
-      "behavioral": 36,
+      "behavioral": 39,
       "event-based": 20
     },
     "by_severity": {
       "high": 26,
       "low": 21,
-      "medium": 9
+      "medium": 12
     },
     "source_tables": [
       "system.access.audit",

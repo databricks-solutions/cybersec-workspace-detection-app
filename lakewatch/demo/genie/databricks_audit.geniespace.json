@@ -684,6 +684,96 @@
         ]
       },
       {
+        "id": "1f8d808b148876632d9749f9136b9960",
+        "question": [
+          "detect_uc_metadata_enumeration_burst"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM (\n",
+          "  WITH uc AS (\n",
+          "      -- Account-level rows carry workspace_id '0'; the real workspace is in request_params. getTable has no\n",
+          "      -- catalog_name / schema_name: its table is in full_name_arg (catalog.schema.table). Databricks-internal\n",
+          "      -- temporary-table catalogs (__databricks...) are not customer schemas and do not count toward breadth.\n",
+          "      -- listSchemas carries catalog_name only: it is a listing of catalogs' schemas, so it has no schema_key and\n",
+          "      -- does not count toward schema breadth (its calls still count toward volume).\n",
+          "      SELECT a.user_identity.email AS actor, a.event_time, a.action_name,\n",
+          "             coalesce(nullif(CAST(a.request_params['workspace_id'] AS STRING), '0'),\n",
+          "                      nullif(CAST(a.workspace_id AS STRING), '0')) AS ws,\n",
+          "             a.source_ip_address,\n",
+          "             CASE WHEN a.action_name = 'listSchemas'\n",
+          "                    OR startswith(coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0], ''), '__databricks')\n",
+          "                  THEN NULL\n",
+          "                  ELSE nullif(concat_ws('.',\n",
+          "                                        coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0]),\n",
+          "                                        coalesce(a.request_params['schema_name'], split(a.request_params['full_name_arg'], '[.]')[1])), '')\n",
+          "             END AS schema_key\n",
+          "      FROM `audit_demo_catalog`.`audit_demo`.`audit` AS a\n",
+          "      WHERE a.service_name = 'unityCatalog'\n",
+          "        AND a.action_name IN ('listCatalogs', 'listSchemas', 'listTables', 'listTableSummaries', 'getTable',\n",
+          "                              'getInformationSchema', 'listStorageCredentials', 'listExternalLocations')\n",
+          "        AND a.user_identity.email IS NOT NULL AND a.user_identity.email <> 'System-User'\n",
+          "        AND a.event_time >= (:start_time - INTERVAL 45990 MINUTES) AND a.event_time < :end_time\n",
+          "    ),\n",
+          "    buckets AS (\n",
+          "      SELECT actor, window(event_time, '15 minutes').start AS bucket,\n",
+          "             count(*) AS calls,\n",
+          "             count(DISTINCT schema_key) AS schemas,\n",
+          "             count(DISTINCT ws) AS workspaces,\n",
+          "             count_if(action_name IN ('listStorageCredentials', 'listExternalLocations')) AS cred_listings,\n",
+          "             count(DISTINCT CASE WHEN action_name IN ('listStorageCredentials', 'listExternalLocations')\n",
+          "                                 THEN ws END) AS cred_workspaces,\n",
+          "             concat_ws(', ', slice(array_sort(collect_set(source_ip_address)), 1, 5)) AS source_ips,\n",
+          "             max(event_time) AS last_time\n",
+          "      FROM uc GROUP BY actor, window(event_time, '15 minutes').start\n",
+          "    ),\n",
+          "    base AS (\n",
+          "      SELECT actor, percentile(calls, 0.99) AS p99_calls, max(schemas) AS max_schemas,\n",
+          "             min(bucket) < (:start_time - INTERVAL 9990 MINUTES) AS has_history\n",
+          "      FROM buckets WHERE bucket < (:start_time - INTERVAL 30 MINUTES) GROUP BY actor\n",
+          "    ),\n",
+          "    findings AS (\n",
+          "      SELECT b.last_time AS event_time, b.actor AS actor,\n",
+          "             CASE WHEN b.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,\n",
+          "             b.source_ips AS src_ip,\n",
+          "             b.bucket AS bucket, b.calls AS calls, b.schemas AS schemas, b.workspaces AS workspaces,\n",
+          "             b.cred_listings AS cred_listings,\n",
+          "             round(coalesce(x.p99_calls, 0), 1) AS baseline_p99_calls,\n",
+          "             coalesce(x.max_schemas, 0) AS baseline_max_schemas\n",
+          "      FROM buckets AS b LEFT JOIN base AS x ON x.actor = b.actor\n",
+          "      WHERE (b.last_time >= :start_time AND b.last_time < :end_time)\n",
+          "        AND ((coalesce(x.has_history, false) AND b.calls > greatest(200, 10 * x.p99_calls))\n",
+          "             OR (coalesce(x.has_history, false) AND b.schemas >= 100 AND x.max_schemas < 20)\n",
+          "             OR b.cred_workspaces >= 3)\n",
+          "    )\n",
+          "    SELECT * FROM findings\n",
+          ") AS results(event_time, actor, actor_kind, src_ip, bucket, calls, schemas, workspaces, cred_listings, baseline_p99_calls, baseline_max_schemas)\n"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Unity Catalog metadata enumeration far above the principal's own baseline -- list and get calls, schema breadth, or credential listings across workspaces. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_metadata_enumeration_burst. Use for: Unity Catalog enumeration, listing tables and schemas in bulk, metadata discovery spike, storage credential listing."
+        ]
+      },
+      {
         "id": "25eb28b26c194d0f9eecd7f01c1d59ac",
         "question": [
           "detect_databricks_employee_logon"
@@ -3648,6 +3738,121 @@
         ],
         "usage_guidance": [
           "Remote command execution through the Command Execution API (1.2) from a public IP by a principal and IP with no such history. MITRE T1059, T1651. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_command_execution_api_public_ip. Use for: remote command execution, Command Execution API from a public IP, commands run over the API, new IP running commands."
+        ]
+      },
+      {
+        "id": "b5d4f2bc5984d290f9fd62275e47a88a",
+        "question": [
+          "detect_temp_credential_vending_new_source"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM (\n",
+          "  WITH ev AS (\n",
+          "      SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.action_name, a.event_time,\n",
+          "             lower(regexp_extract(coalesce(a.user_agent, ''), '^([^/ ]+)', 1)) AS ua_family,\n",
+          "             a.response.status_code AS status,\n",
+          "             coalesce(a.request_params['table_id'], a.request_params['table_full_name'], a.request_params['volume_id'],\n",
+          "                      a.request_params['full_name_arg'], a.request_params['url'], a.request_params['path']) AS target\n",
+          "      FROM `audit_demo_catalog`.`audit_demo`.`audit` AS a\n",
+          "      WHERE a.action_name IN ('generateTemporaryTableCredential', 'generateTemporaryPathCredential',\n",
+          "                              'generateTemporaryVolumeCredential', 'getSessionCredentials', 'createDownloadUrl')\n",
+          "        AND a.event_time >= (:start_time - INTERVAL 45990 MINUTES) AND a.event_time < :end_time\n",
+          "        AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'\n",
+          "    ),\n",
+          "    seen AS (SELECT DISTINCT actor, src_ip, ua_family FROM ev WHERE event_time < (:start_time - INTERVAL 30 MINUTES)),\n",
+          "    findings AS (\n",
+          "      SELECT max(e.event_time) AS event_time, e.actor AS actor,\n",
+          "             CASE WHEN e.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,\n",
+          "             e.src_ip AS src_ip, e.ua_family AS ua_family,\n",
+          "             count(*) AS issued, count(DISTINCT e.target) AS targets, count_if(e.status <> 200) AS refused,\n",
+          "             concat_ws(', ', array_sort(collect_set(e.action_name))) AS actions,\n",
+          "             min(e.event_time) AS first_time\n",
+          "      FROM ev AS e\n",
+          "      LEFT ANTI JOIN seen AS s ON s.actor = e.actor AND s.src_ip = e.src_ip AND s.ua_family = e.ua_family\n",
+          "      WHERE (e.event_time >= :start_time AND e.event_time < :end_time)\n",
+          "      GROUP BY e.actor, e.src_ip, e.ua_family\n",
+          "      HAVING count(*) >= 10 OR count_if(e.status <> 200) > 0\n",
+          "    )\n",
+          "    SELECT * FROM findings\n",
+          ") AS results(event_time, actor, actor_kind, src_ip, ua_family, issued, targets, refused, actions, first_time)\n"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Temporary data-access credentials or download URLs issued in bulk, refused, or to a public IP and client new for the principal's credential vending. MITRE T1530, T1567. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_temp_credential_vending_new_source. Use for: temporary credentials vended, presigned download URLs, credential vending to a new IP, bulk temporary credential requests."
+        ]
+      },
+      {
+        "id": "b6965762b469318bcbcc38ffb2167b7b",
+        "question": [
+          "detect_run_output_and_query_history_harvest"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM (\n",
+          "  WITH findings AS (\n",
+          "      SELECT max(a.event_time) AS event_time, a.user_identity.email AS actor,\n",
+          "             CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,\n",
+          "             a.source_ip_address AS src_ip,\n",
+          "             CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END AS action,\n",
+          "             count(*) AS events,\n",
+          "             count(DISTINCT a.request_params['run_id']) AS distinct_runs,\n",
+          "             round(avg(CASE WHEN a.response.status_code = 200 THEN 0 ELSE 1 END), 2) AS fail_ratio,\n",
+          "             min(a.event_time) AS first_time\n",
+          "      FROM `audit_demo_catalog`.`audit_demo`.`audit` AS a\n",
+          "      WHERE (a.event_time >= :start_time AND a.event_time < :end_time)\n",
+          "        AND a.action_name IN ('listHistoryQueries', 'getHistoryQuery', 'getRunOutput')\n",
+          "        AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'\n",
+          "      -- listHistoryQueries and getHistoryQuery count together: 150 of each is 300 query-history calls\n",
+          "      GROUP BY a.user_identity.email, a.source_ip_address,\n",
+          "               CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END\n",
+          "      HAVING (max(a.action_name) <> 'getRunOutput' AND count(*) >= 200)\n",
+          "          OR (max(a.action_name) = 'getRunOutput' AND count(DISTINCT a.request_params['run_id']) >= 100)\n",
+          "    )\n",
+          "    SELECT * FROM findings\n",
+          ") AS results(event_time, actor, actor_kind, src_ip, action, events, distinct_runs, fail_ratio, first_time)\n"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Bulk harvest of other principals' SQL query history or job run output by one principal from a public IP. MITRE T1213, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_run_output_and_query_history_harvest. Use for: query history harvesting, job run output read in bulk, reading other users queries, run output scraping."
         ]
       },
       {

@@ -1987,6 +1987,42 @@
         ]
       },
       {
+        "id": "b6965762b469318bcbcc38ffb2167b7b",
+        "question": [
+          "detect_run_output_and_query_history_harvest"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_run_output_and_query_history_harvest(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Bulk harvest of other principals' SQL query history or job run output by one principal from a public IP. MITRE T1213, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_run_output_and_query_history_harvest. Use for: query history harvesting, job run output read in bulk, reading other users queries, run output scraping."
+        ]
+      },
+      {
         "id": "f835a4265b9fd333a35999aa1f416830",
         "question": [
           "detect_secret_bulk_read_burst"
@@ -2131,6 +2167,42 @@
         ]
       },
       {
+        "id": "b5d4f2bc5984d290f9fd62275e47a88a",
+        "question": [
+          "detect_temp_credential_vending_new_source"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_temp_credential_vending_new_source(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Temporary data-access credentials or download URLs issued in bulk, refused, or to a public IP and client new for the principal's credential vending. MITRE T1530, T1567. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_temp_credential_vending_new_source. Use for: temporary credentials vended, presigned download URLs, credential vending to a new IP, bulk temporary credential requests."
+        ]
+      },
+      {
         "id": "3ab9db555d332c5651246fe3146b48c6",
         "question": [
           "detect_token_multi_network_rotation"
@@ -2164,6 +2236,42 @@
         ],
         "usage_guidance": [
           "One PAT or service principal credential authenticates from many networks in one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential. MITRE T1550.001, T1090.003. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_token_multi_network_rotation. Use for: token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s."
+        ]
+      },
+      {
+        "id": "1f8d808b148876632d9749f9136b9960",
+        "question": [
+          "detect_uc_metadata_enumeration_burst"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_uc_metadata_enumeration_burst(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Unity Catalog metadata enumeration far above the principal's own baseline -- list and get calls, schema breadth, or credential listings across workspaces. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_metadata_enumeration_burst. Use for: Unity Catalog enumeration, listing tables and schemas in bulk, metadata discovery spike, storage credential listing."
         ]
       },
       {

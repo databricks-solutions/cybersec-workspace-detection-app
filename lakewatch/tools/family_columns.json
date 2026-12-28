@@ -547,6 +547,44 @@
    "BIGINT"
   ]
  ],
+ "cwdf_run_output_and_query_history_harvest": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "src_ip",
+   "STRING"
+  ],
+  [
+   "action",
+   "STRING"
+  ],
+  [
+   "events",
+   "BIGINT"
+  ],
+  [
+   "distinct_runs",
+   "BIGINT"
+  ],
+  [
+   "fail_ratio",
+   "DOUBLE"
+  ],
+  [
+   "first_time",
+   "TIMESTAMP"
+  ]
+ ],
  "cwdf_secret_bulk_read_burst": [
   [
    "event_time",
@@ -731,6 +769,48 @@
    "BIGINT"
   ]
  ],
+ "cwdf_temp_credential_vending_new_source": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "src_ip",
+   "STRING"
+  ],
+  [
+   "ua_family",
+   "STRING"
+  ],
+  [
+   "issued",
+   "BIGINT"
+  ],
+  [
+   "targets",
+   "BIGINT"
+  ],
+  [
+   "refused",
+   "BIGINT"
+  ],
+  [
+   "actions",
+   "STRING"
+  ],
+  [
+   "first_time",
+   "TIMESTAMP"
+  ]
+ ],
  "cwdf_token_multi_network_rotation": [
   [
    "event_time",
@@ -771,6 +851,52 @@
   [
    "first_time",
    "TIMESTAMP"
+  ]
+ ],
+ "cwdf_uc_metadata_enumeration_burst": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "src_ip",
+   "STRING"
+  ],
+  [
+   "bucket",
+   "TIMESTAMP"
+  ],
+  [
+   "calls",
+   "BIGINT"
+  ],
+  [
+   "schemas",
+   "BIGINT"
+  ],
+  [
+   "workspaces",
+   "BIGINT"
+  ],
+  [
+   "cred_listings",
+   "BIGINT"
+  ],
+  [
+   "baseline_p99_calls",
+   "DOUBLE"
+  ],
+  [
+   "baseline_max_schemas",
+   "BIGINT"
   ]
  ],
  "cwdf_uc_privilege_or_exposure_change": [
