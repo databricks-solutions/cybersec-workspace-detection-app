@@ -17,6 +17,8 @@ generated file is out of date.
 Transform of the rule query into the function body:
   - the allow-list step at the end becomes `SELECT * FROM findings` (the agent and notebooks have no
     allow-list table)
+  - a principal allow-list step applied to the events before aggregation sits between a
+    `-- allow-list-begin` line and a `-- allow-list-end` line; the block is removed (the same reason)
   - `IN_TIMERANGE(x)` -> `(x >= window_start AND x < window_end)`, the run window, half-open like Lakewatch
   - `TIMERANGE_NOW()` -> `window_end`, and `TIMERANGE_NOW() - INTERVAL k` -> `window_start - INTERVAL (k - W)`
     where W is the rule's run window (schedule + extend_lookback). History windows therefore end before
@@ -102,6 +104,10 @@ _INTERVAL = re.compile(r"TIMERANGE_NOW\(\)\s*-\s*INTERVAL\s+(\d+)\s+(MINUTES?|HO
 RUNNER_LITERAL = "'{{runner_principal}}'"
 INVOKER = "current_user()"
 _MINUTES = {"MINUTE": 1, "HOUR": 60, "DAY": 1440}
+# A pre-aggregation allow-list block (see cwdf_refused_auth_spray.yaml): the agent and notebooks have no
+# allow-list table, so the block is dropped with the trailing allow-list step.
+_PRE_AGG_ALLOWLIST = re.compile(r"^[ \t]*-- allow-list-begin\b[^\n]*\n.*?^[ \t]*-- allow-list-end[^\n]*\n",
+                                re.M | re.S)
 
 
 def _dur_minutes(text: str) -> int:
@@ -177,6 +183,7 @@ def function_body(rule: dict) -> str:
     q = rule["batch"]["sql"]["query"]
     cut = q.index("-- Allow-list")
     q = q[:cut].rstrip() + "\nSELECT * FROM findings"
+    q = _PRE_AGG_ALLOWLIST.sub("", q)
     q = q.replace(RUNNER_LITERAL, INVOKER)
     q = q.replace("{{audit_table}}", "system.access.audit")
     q = _in_timerange(q)

@@ -204,6 +204,20 @@ def test_rule_applies_the_allowlist(path):
         "every rule drops findings that match the allow-list table, keyed by its own name"
 
 
+# Rules whose principal allow-list entries are applied to the events before aggregation (a block between
+# `-- allow-list-begin` and `-- allow-list-end`, removed from the notebook and Genie versions by build_family_assets).
+# actor lists every principal of a multi-principal finding, so comparing a single principal with it never matches.
+PRE_AGGREGATION_ALLOWLIST = {"cwdf_refused_auth_spray"}
+
+
+@pytest.mark.parametrize("name", sorted(PRE_AGGREGATION_ALLOWLIST))
+def test_principal_allowlist_applies_before_aggregation(name):
+    query = load(ROOT / "lakewatch" / "rules" / f"{name}.yaml")["batch"]["sql"]["query"]
+    assert query.count("-- allow-list-begin") == 1 and query.count("-- allow-list-end") == 1
+    assert "pal.principal = coalesce(a.user_identity.email, a.request_params['user'])" in query
+    assert "al.principal = f.actor" not in query, "f.actor is a list of principals; compare before aggregation"
+
+
 @pytest.mark.parametrize("path", RULES, ids=lambda p: p.stem)
 def test_no_text_marker_switches_a_rule_off(path):
     # A marker in command or query text excludes only the rule runner's own SQL (actor = {{runner_principal}}).
@@ -311,6 +325,13 @@ def test_bulk_export_skips_only_the_runners_own_rule_notebooks():
                   r"'/Workspace/Users/\{\{runner_principal\}\}/notebooks/rules/lakewatch-rule-'\)\)", query)
     assert m, "runner exclusion must pair the runner identity with its rules folder"
     assert query.count("notebooks/rules/lakewatch-rule-") == 1
+
+
+def test_storage_keys_are_judged_per_key():
+    # A secret reference on one spark_conf key must not hide a literal storage key on another.
+    query = load(ROOT / "lakewatch" / "rules" / "cwdf_api_cluster_privileged_or_ephemeral.yaml")["batch"]["sql"]["query"]
+    assert "LIKE '%{{secrets/%'" not in query, "whole-string secret check: judge each key's value instead"
+    assert "from_json(" in query and "map_entries(" in query
 
 
 # The user agent is set by the caller. In these rules it may add evidence for a finding but never drops one.

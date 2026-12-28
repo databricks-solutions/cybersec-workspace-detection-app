@@ -1,5 +1,9 @@
 # Planted: refused Entra token logins in 4 workspaces from one IP, then a PAT succeeds from it.
 # Near miss: an expired job token refused 3 times in one workspace.
+# Allow-list: a principal entry removes that principal's refusals before counting, so a spray that also carries an
+# allow-listed principal still reports the others (192.0.2.51: obj-a allow-listed, obj-b alone is 3 workspaces); with the
+# allow-listed principal's refusals gone the rest may fall below the thresholds (192.0.2.50). A source-IP entry still
+# drops the whole source (192.0.2.52).
 rows:
 - t: -40
   action_name: aadTokenLogin
@@ -74,10 +78,140 @@ rows:
   request_params:
     tokenId: tk-old
     authenticationMethod: API_EXT_PAT_TOKEN
+- t: -40
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.50
+  status: 401
+  workspace_id: '11'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-a
+- t: -39
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.50
+  status: 401
+  workspace_id: '12'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-a
+- t: -38
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.50
+  status: 401
+  workspace_id: '13'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-a
+- t: -37
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.50
+  status: 401
+  workspace_id: '14'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-b
+- t: -36
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.50
+  status: 401
+  workspace_id: '15'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-b
+- t: -40
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.51
+  status: 401
+  workspace_id: '11'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-a
+- t: -39
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.51
+  status: 401
+  workspace_id: '12'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-a
+- t: -38
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.51
+  status: 401
+  workspace_id: '13'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-b
+- t: -37
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.51
+  status: 401
+  workspace_id: '14'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-b
+- t: -36
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.51
+  status: 401
+  workspace_id: '15'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-b
+- t: -40
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.52
+  status: 401
+  workspace_id: '11'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-c
+- t: -39
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.52
+  status: 401
+  workspace_id: '12'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-c
+- t: -38
+  action_name: aadTokenLogin
+  email: null
+  ip: 192.0.2.52
+  status: 401
+  workspace_id: '13'
+  user_agent: python-requests/2.32
+  request_params:
+    user: obj-c
+allowlist:
+- rule: cwdf_refused_auth_spray
+  principal: obj-a
+- rule: cwdf_refused_auth_spray
+  src_ip: 192.0.2.52
 expect:
   hits:
   - src_ip: 203.0.113.170
     workspaces: 4
     succeeded_after: 1
+  - src_ip: 192.0.2.51
+    actor: obj-b
+    principals: 1
+    refused: 3
   misses:
+  - actor: obj-a, obj-b
+    src_ip: 192.0.2.51
+  - src_ip: 192.0.2.50
+  - src_ip: 192.0.2.52
   - src_ip: 198.51.100.90
