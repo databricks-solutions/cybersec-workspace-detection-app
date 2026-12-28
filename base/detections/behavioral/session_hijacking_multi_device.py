@@ -17,9 +17,11 @@
 # MAGIC       user agents
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
-# MAGIC     objective: Identify potential session hijacking by flagging logins that switch
-# MAGIC       between IPs or devices within a short timeframe, which may indicate credential
-# MAGIC       theft, account compromise, or abuse of persistent sessions.
+# MAGIC     objective: Identify potential session hijacking by flagging a login that comes from
+# MAGIC       a different IP or device within 600 seconds (threshold_secs) of the previous login
+# MAGIC       for the same session or token, which may indicate credential theft, account
+# MAGIC       compromise, or abuse of persistent sessions. A token replayed hours apart from a
+# MAGIC       second network is not flagged by this rule.
 # MAGIC     false_positives: databricks redacts the JSESSION_ID field making this detection
 # MAGIC       noisy, and prone to errors
 # MAGIC     severity: low

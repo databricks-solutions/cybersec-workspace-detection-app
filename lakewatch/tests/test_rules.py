@@ -378,3 +378,13 @@ def test_deploy_renders_allowlist_and_runner():
     assert "`c`.`s`.`cwd_allowlist`" in query and "'o''brien@x.com'" in query and "{{" not in query.replace("{{secrets/", "")
     empty = deploy.render(path, "c", "s", "w", "system.access.audit")["batch"]["sql"]["query"]
     assert "WHERE 1 = 0" in empty, "without a table (dry run before it exists) the allow-list is empty"
+
+
+def test_multi_device_objective_states_the_pacing():
+    # The notebook reports a credential only when a login from another IP comes within threshold_secs (600 s) of the
+    # previous login. A token replayed hours apart is not reported, so the Genie description must not promise it.
+    nb = (ROOT / "base" / "detections" / "behavioral" / "session_hijacking_multi_device.py").read_text()
+    assert "within 600 seconds (threshold_secs)" in nb
+    genie = (ROOT / "genie-agent" / "functions" / "04_sessions_and_config.sql").read_text()
+    assert "PAT used from two IPs within minutes" in genie
+    assert "PAT used from two IPs," not in genie
