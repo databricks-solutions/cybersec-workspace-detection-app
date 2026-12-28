@@ -139,6 +139,15 @@ rows:
   request_params:
     securable_full_name: main.sales
     changes: '[{"principal":"etl-writers","add":["ALL_PRIVILEGES"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: eeeeeeee-1111-2222-3333-444444444444
+  ip: "fd00:10::60"
+  user_agent: DBHttpClient/controlPlaneClient
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"sec-ops","add":["EXTERNAL_USE_SCHEMA"]}]'
 expect:
   hits:
   - change_kind: external_use_grant
@@ -157,6 +166,8 @@ expect:
   - actor: bbbbbbbb-1111-2222-3333-444444444444
     change_kind: external_use_grant
   misses:
+  # The control-plane exemption judges IPv6 private addresses too: an SP with that user agent from fd00::/8 is excluded.
+  - actor: eeeeeeee-1111-2222-3333-444444444444
   - actor: aaaaaaaa-1111-2222-3333-444444444444
   - actor: dddddddd-1111-2222-3333-444444444444
   - actor: dba@corp.example

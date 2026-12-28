@@ -423,3 +423,18 @@ def test_fixture_addresses_are_documentation_or_private(path):
         if not any(address in net for net in _DOC_OR_PRIVATE):
             outside.append(value)
     assert not outside, f"move these addresses into documentation ranges: {sorted(set(outside))}"
+
+
+def test_nothing_but_the_allow_list_follows_the_allow_list_marker():
+    """The family generator cuts every cwdf query at "-- Allow-list" (the Genie and notebook forms have no allow-list
+    table), so any other filter placed after the marker is silently lost from those forms."""
+    import re
+    bad = []
+    for path in [r for r in RULES if r.name.startswith("cwdf_")]:
+        q = yaml.safe_load(path.read_text())["batch"]["sql"]["query"]
+        tail = q[q.index("-- Allow-list"):]
+        body = re.sub(r"NOT EXISTS \(.*\)\s*$", "NOT EXISTS (...)", tail, flags=re.S)
+        lines = [l.strip() for l in body.splitlines()[1:] if l.strip() and not l.strip().startswith("--")]
+        if lines != ["SELECT f.* FROM findings AS f", "WHERE NOT EXISTS (...)"]:
+            bad.append((path.name, lines))
+    assert not bad, bad
