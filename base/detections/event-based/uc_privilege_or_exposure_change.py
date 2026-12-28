@@ -24,21 +24,23 @@
 # MAGIC       toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users,
 # MAGIC       a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of
 # MAGIC       the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported
-# MAGIC       (routine automation), so SP-initiated ALL PRIVILEGES grants are not seen here. A user's
-# MAGIC       ALL PRIVILEGES or MANAGE grant, and an SP's or user's EXTERNAL_USE grant, still reports.
+# MAGIC       (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES
+# MAGIC       grants to other principals are not seen here. A user's ALL PRIVILEGES or MANAGE grant,
+# MAGIC       an SP's or user's EXTERNAL_USE grant, and any grant to account users still report.
 # MAGIC     objective: 'Each of these is rare and change-managed in normal operation. In the run window
 # MAGIC       the rule reports updateMetastore changing external_access_enabled; updatePermissions
 # MAGIC       that add an EXTERNAL_USE_* privilege (which lets outside engines vend credentials),
 # MAGIC       ALL_PRIVILEGES or MANAGE to a principal (ALL_PRIVILEGES or MANAGE granted by a service
-# MAGIC       principal is not reported: service principals grant it routinely in automation), or
-# MAGIC       add any privilege to the principal ''account users'' (privileges are matched as whole
-# MAGIC       names in the add lists; a principal''s name is never read as a privilege, and revokes
-# MAGIC       do not count); createShare and createRecipient (refused attempts included); and Lakebase
-# MAGIC       createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or refused. Databricks-internal
-# MAGIC       control-plane services (by user agent, from a private or absent source IP) and grants
-# MAGIC       on the Databricks-managed system catalog are excluded. An event feed: escalate when
-# MAGIC       temporary credential vending or new-client reads of the securable follow. False positives:
-# MAGIC       planned platform changes (match them to change tickets).'
+# MAGIC       principal is not reported unless the grant is to account users: service principals grant
+# MAGIC       it routinely in automation), or add any privilege to the principal ''account users''
+# MAGIC       (privileges are matched as whole names in the add lists; a principal''s name is never
+# MAGIC       read as a privilege, and revokes do not count); createShare and createRecipient (refused
+# MAGIC       attempts included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER
+# MAGIC       or bypassrls, or refused. Databricks-internal control-plane services (a service principal
+# MAGIC       with a control-plane user agent, from a private source IP) and grants on the Databricks-managed
+# MAGIC       system catalog are excluded. A user agent alone never excludes. An event feed: escalate
+# MAGIC       when temporary credential vending or new-client reads of the securable follow. False
+# MAGIC       positives: planned platform changes (match them to change tickets).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     - MITRE.T1537.Transfer_Data_to_Cloud_Account
@@ -86,6 +88,8 @@ def uc_privilege_or_exposure_change(earliest: str = None, latest: str = None):
                       WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'
                       WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'
                       WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'
+                      -- account users is classified before ALL_PRIVILEGES/MANAGE, so an SP's ALL_PRIVILEGES to account users is kept
+                      WHEN exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0) THEN 'account_users_grant'
                       WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'
                       ELSE 'account_users_grant' END AS change_kind,
                  coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable
@@ -100,9 +104,11 @@ def uc_privilege_or_exposure_change(earliest: str = None, latest: str = None):
           ) AS a
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             -- Databricks-internal control-plane services (they manage default grants on their own objects). The user
-            -- agent is set by the caller, so it excludes a row only when the source is also private or absent.
+            -- agent is set by the caller, so it excludes a row only when the actor is a service principal (an application
+            -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.
             AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'
-                     AND (a.source_ip_address IS NULL OR a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'))
+                     AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'
+                     AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
             -- grants on the Databricks-managed system catalog
             AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'
             AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'

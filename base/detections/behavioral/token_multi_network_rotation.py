@@ -21,16 +21,19 @@
 # MAGIC   detection:
 # MAGIC     name: Token Multi Network Rotation
 # MAGIC     description: One PAT or service principal credential authenticates from many networks
-# MAGIC       in one run -- at least 10 public /24s, or at least 3 /24s new for that credential.
+# MAGIC       in one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks
+# MAGIC       new for that credential.
 # MAGIC     objective: 'A token lives in one place; a leaked one is replayed through proxy pools,
 # MAGIC       Tor, rotating hosting exits or several actors at once. Per credential (an external PAT''s
 # MAGIC       tokenId, or a service principal -- its short-lived OAuth tokens count as the principal)
 # MAGIC       over successful authentications from public IPs in the run window, the rule reports
-# MAGIC       at least 10 distinct /24 networks, or at least 3 /24s the credential did not use in
-# MAGIC       the 32 days before. Databricks platform egress IPs (cluster and Apps / serverless egress)
-# MAGIC       are excluded. Token-keyed counterpart of the session rules, which see browser sessions.
-# MAGIC       False positives: a credential shared across CI runners in several clouds; a corporate
-# MAGIC       egress pool spanning several /24s on its first use.'
+# MAGIC       at least 10 distinct networks (an IPv4 /24, or an IPv6 /64), or at least 3 networks
+# MAGIC       the credential did not use in the 32 days before. Private addresses (IPv4 RFC 1918 and
+# MAGIC       CGNAT, IPv6 unique-local fc00::/7, link-local, loopback) do not count. Databricks platform
+# MAGIC       egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart
+# MAGIC       of the session rules, which see browser sessions. False positives: a credential shared
+# MAGIC       across CI runners in several clouds; a corporate egress pool spanning several /24s on
+# MAGIC       its first use.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1090.Proxy
@@ -100,15 +103,31 @@ def token_multi_network_rotation(earliest: str = None, latest: str = None):
           SELECT CASE WHEN a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN' THEN a.request_params['tokenId']
                       ELSE a.user_identity.email END AS credential,
                  a.user_identity.email AS actor, a.event_time, a.user_agent, a.source_ip_address AS src_ip,
-                 coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                          a.source_ip_address) AS net24,
-                 substring_index(a.source_ip_address, '.', 2) AS net16
+                 -- net24 is the network: the /24 of an IPv4 address, or the /64 of an IPv6 address (its first four groups).
+                 -- An IPv4-mapped address (::ffff:a.b.c.d) is its IPv4 /24. The expression is the one in cwdf_credential_new_network_and_client.
+                 CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                        THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                      WHEN a.source_ip_address LIKE '%:%'
+                        THEN -- IPv6: the /64 (first four groups after expanding '::' and dropping leading zeros)
+                                      concat_ws(':', slice(transform(
+                                        CASE WHEN lower(a.source_ip_address) LIKE '%::%' THEN concat(
+                                            CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[0], ':') END,
+                                            array_repeat('0', 8 - (CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[0], ':')) END)
+                                                                - (CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[1], ':')) END)),
+                                            CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[1], ':') END)
+                                        ELSE split(lower(a.source_ip_address), ':') END,
+                                        g -> regexp_replace(g, '^0+(?=.)', '')), 1, 4))
+                      ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                                    a.source_ip_address)
+                 END AS net24
           FROM {audit} AS a
           WHERE a.response.status_code = 200
             AND a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
             AND ((a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN')
                  OR (a.action_name IN ('oidcTokenAuthorization', 'mintOAuthToken') AND a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'))
-            AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND a.source_ip_address IS NOT NULL
+            -- private IPv4 and IPv6 (ULA fc00::/7, link-local fe80::/10, loopback ::1) are platform or internal, not public
+            AND NOT (a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
         ),
         hist AS (SELECT DISTINCT credential, net24 FROM l WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)),
         findings AS (
@@ -116,7 +135,10 @@ def token_multi_network_rotation(earliest: str = None, latest: str = None):
                  CASE WHEN max(w.actor) RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
                  concat_ws(', ', slice(array_sort(collect_set(w.src_ip)), 1, 10)) AS src_ip,
                  w.credential AS credential,
-                 count(DISTINCT w.net24) AS nets24, count(DISTINCT w.net16) AS nets16,
+                 count(DISTINCT w.net24) AS nets24,
+                 -- context only: the /16 of an IPv4 address, or the /48 of an IPv6 address (its first three groups)
+                 count(DISTINCT CASE WHEN w.net24 LIKE '%:%' THEN concat_ws(':', slice(split(w.net24, ':'), 1, 3))
+                                     ELSE substring_index(w.net24, '.', 2) END) AS nets16,
                  count(DISTINCT CASE WHEN h.net24 IS NULL THEN w.net24 END) AS new_nets24,
                  concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
                  min(w.event_time) AS first_time

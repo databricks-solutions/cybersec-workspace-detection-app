@@ -121,7 +121,8 @@ def command_execution_api_public_ip(earliest: str = None, latest: str = None):
           LEFT ANTI JOIN hist AS h ON h.actor = c.actor AND h.src_ip = c.src_ip
           LEFT ANTI JOIN platform_ips AS pi ON pi.ip = c.src_ip
           WHERE (c.event_time >= CAST(:window_start AS TIMESTAMP) AND c.event_time < CAST(:window_end AS TIMESTAMP))
-            AND c.src_ip IS NOT NULL AND NOT c.src_ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            -- private IPv4 and IPv6 (unique-local, link-local, loopback) is not public
+            AND c.src_ip IS NOT NULL AND NOT (c.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
           GROUP BY c.actor, c.src_ip
         )
         SELECT * FROM findings

@@ -30,15 +30,15 @@
 # MAGIC       in at least 10 distinct scopes; refusals (status other than 200 on listSecrets, getSecret
 # MAGIC       or listAcls) in at least 5 distinct scopes, from a public IP that also lists scopes
 # MAGIC       or keys in the window (a job on Databricks compute that is refused every run does not
-# MAGIC       count); listScopes calls in at least 3 workspaces; or a principal with no listScopes
-# MAGIC       or listSecrets attempt in the 32 days before that makes a successful listing from a
-# MAGIC       public IP. Refused listings are not listings. The first three stay quiet for a routine
-# MAGIC       lister (listing on at least 5 of the 14 days before) from an established network: one
-# MAGIC       the principal has listed from on 3 or more distinct days in the 32 days before (an IPv4
-# MAGIC       /24, or an IPv6 /64). A single earlier listing from an address does not establish it,
-# MAGIC       so an attacker holding a routine lister''s credential cannot make its sweep quiet with
-# MAGIC       one call. Private sources still count, so an in-cluster sweep by an identity that does
-# MAGIC       not list every day fires. Fires without any successful read. False positives: secret-inventory
+# MAGIC       count); successful listScopes calls in at least 3 workspaces; or a principal with no
+# MAGIC       successful listScopes or listSecrets in the 32 days before that makes a successful listing
+# MAGIC       from a public IP. Refused listings are not listings. The first three stay quiet for
+# MAGIC       a routine lister (listing on at least 5 of the 14 days before) from an established network:
+# MAGIC       one the principal has listed from on 3 or more distinct days in the 32 days before (an
+# MAGIC       IPv4 /24, or an IPv6 /64). A single earlier listing from an address does not establish
+# MAGIC       it, so an attacker holding a routine lister''s credential cannot make its sweep quiet
+# MAGIC       with one call. Private sources still count, so an in-cluster sweep by an identity that
+# MAGIC       does not list every day fires. Fires without any successful read. False positives: secret-inventory
 # MAGIC       and security tooling (add them to the allow-list table), a new admin exploring scopes.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1526.Cloud_Service_Discovery
@@ -80,13 +80,14 @@ def secret_scope_enumeration(earliest: str = None, latest: str = None):
     query = r"""
         WITH w AS (
           SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip,
-                 count_if(a.action_name = 'listScopes') AS list_scopes,
+                 count_if(a.action_name = 'listScopes' AND a.response.status_code = 200) AS list_scopes,
                  count(DISTINCT CASE WHEN a.action_name = 'listSecrets' AND a.response.status_code = 200
                                      THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_listed,
                  count_if(a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200) AS listed_ok,
-                 count(DISTINCT CASE WHEN a.response.status_code <> 200
+                 count(DISTINCT CASE WHEN a.response.status_code <> 200 AND a.action_name IN ('listSecrets', 'getSecret', 'listAcls')
                                      THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_refused,
-                 count(DISTINCT CASE WHEN a.action_name IN ('listScopes', 'listSecrets') THEN a.workspace_id END) AS workspaces,
+                 count(DISTINCT CASE WHEN a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200
+                                     THEN a.workspace_id END) AS workspaces,
                  min(CASE WHEN a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200
                           THEN a.event_time END) AS first_time, max(a.event_time) AS event_time
           FROM {audit} AS a
@@ -120,7 +121,8 @@ def secret_scope_enumeration(earliest: str = None, latest: str = None):
                                     h.source_ip_address)
                  END AS net24
           FROM {audit} AS h
-          WHERE h.service_name = 'secrets' AND h.action_name IN ('listScopes', 'listSecrets')
+          -- successful listings only: a refused listing builds no history (so it cannot make a first-time enumerator routine)
+          WHERE h.service_name = 'secrets' AND h.action_name IN ('listScopes', 'listSecrets') AND h.response.status_code = 200
             AND h.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND h.event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
         ),
         hist AS (

@@ -258,7 +258,8 @@ RETURN
     LEFT ANTI JOIN hist AS h ON h.actor = c.actor AND h.src_ip = c.src_ip
     LEFT ANTI JOIN platform_ips AS pi ON pi.ip = c.src_ip
     WHERE (c.event_time >= window_start AND c.event_time < window_end)
-      AND c.src_ip IS NOT NULL AND NOT c.src_ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+      -- private IPv4 and IPv6 (unique-local, link-local, loopback) is not public
+      AND c.src_ip IS NOT NULL AND NOT (c.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
     GROUP BY c.actor, c.src_ip
   )
   SELECT * FROM findings;
@@ -1057,7 +1058,7 @@ RETURN
 -- -----------------------------------------------------------------------------
 -- detect_refused_auth_spray: generated from lakewatch/rules/cwdf_refused_auth_spray.yaml
 -- Refused token logins or IP access list denials across workspaces from one
--- source, with any later success from the same source.
+-- source, with a success from the same source in the same run window.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_refused_auth_spray(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -1076,7 +1077,7 @@ RETURNS TABLE (
   user_agent                   STRING     COMMENT 'user_agent (see lakewatch/rules/cwdf_refused_auth_spray.yaml output)',
   succeeded_after              BIGINT     COMMENT 'succeeded_after (see lakewatch/rules/cwdf_refused_auth_spray.yaml output)'
 )
-COMMENT 'Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. MITRE T1110, T1078.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_refused_auth_spray. Use for: failed logins across workspaces, token spray, IP access list denials from one source, brute force then success.'
+COMMENT 'Refused token logins or IP access list denials across workspaces from one source, with a success from the same source in the same run window. MITRE T1110, T1078.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_refused_auth_spray. Use for: failed logins across workspaces, token spray, IP access list denials from one source, brute force then success.'
 RETURN
   WITH ev AS (
     SELECT a.source_ip_address AS src_ip, coalesce(a.user_identity.email, a.request_params['user']) AS principal,
@@ -1327,13 +1328,14 @@ COMMENT 'Secret scope enumeration -- keys listed across many scopes, refusals ac
 RETURN
   WITH w AS (
     SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip,
-           count_if(a.action_name = 'listScopes') AS list_scopes,
+           count_if(a.action_name = 'listScopes' AND a.response.status_code = 200) AS list_scopes,
            count(DISTINCT CASE WHEN a.action_name = 'listSecrets' AND a.response.status_code = 200
                                THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_listed,
            count_if(a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200) AS listed_ok,
-           count(DISTINCT CASE WHEN a.response.status_code <> 200
+           count(DISTINCT CASE WHEN a.response.status_code <> 200 AND a.action_name IN ('listSecrets', 'getSecret', 'listAcls')
                                THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_refused,
-           count(DISTINCT CASE WHEN a.action_name IN ('listScopes', 'listSecrets') THEN a.workspace_id END) AS workspaces,
+           count(DISTINCT CASE WHEN a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200
+                               THEN a.workspace_id END) AS workspaces,
            min(CASE WHEN a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200
                     THEN a.event_time END) AS first_time, max(a.event_time) AS event_time
     FROM system.access.audit AS a
@@ -1367,7 +1369,8 @@ RETURN
                               h.source_ip_address)
            END AS net24
     FROM system.access.audit AS h
-    WHERE h.service_name = 'secrets' AND h.action_name IN ('listScopes', 'listSecrets')
+    -- successful listings only: a refused listing builds no history (so it cannot make a first-time enumerator routine)
+    WHERE h.service_name = 'secrets' AND h.action_name IN ('listScopes', 'listSecrets') AND h.response.status_code = 200
       AND h.event_time >= (window_start - INTERVAL 45990 MINUTES) AND h.event_time < (window_start - INTERVAL 30 MINUTES)
   ),
   hist AS (
@@ -1554,8 +1557,8 @@ RETURN
 -- -----------------------------------------------------------------------------
 -- detect_token_multi_network_rotation: generated from lakewatch/rules/cwdf_token_multi_network_rotation.yaml
 -- One PAT or service principal credential authenticates from many networks in
--- one run -- at least 10 public /24s, or at least 3 /24s new for that
--- credential.
+-- one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least
+-- 3 networks new for that credential.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_token_multi_network_rotation(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -1573,7 +1576,7 @@ RETURNS TABLE (
   user_agents                  STRING     COMMENT 'user_agents (see lakewatch/rules/cwdf_token_multi_network_rotation.yaml output)',
   first_time                   TIMESTAMP  COMMENT 'first_time (see lakewatch/rules/cwdf_token_multi_network_rotation.yaml output)'
 )
-COMMENT 'One PAT or service principal credential authenticates from many networks in one run -- at least 10 public /24s, or at least 3 /24s new for that credential. MITRE T1550.001, T1090.003. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_token_multi_network_rotation. Use for: token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s.'
+COMMENT 'One PAT or service principal credential authenticates from many networks in one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential. MITRE T1550.001, T1090.003. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_token_multi_network_rotation. Use for: token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s.'
 RETURN
   WITH platform_ips AS (
     -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it carries a
@@ -1606,15 +1609,31 @@ RETURN
     SELECT CASE WHEN a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN' THEN a.request_params['tokenId']
                 ELSE a.user_identity.email END AS credential,
            a.user_identity.email AS actor, a.event_time, a.user_agent, a.source_ip_address AS src_ip,
-           coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                    a.source_ip_address) AS net24,
-           substring_index(a.source_ip_address, '.', 2) AS net16
+           -- net24 is the network: the /24 of an IPv4 address, or the /64 of an IPv6 address (its first four groups).
+           -- An IPv4-mapped address (::ffff:a.b.c.d) is its IPv4 /24. The expression is the one in cwdf_credential_new_network_and_client.
+           CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                  THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                WHEN a.source_ip_address LIKE '%:%'
+                  THEN -- IPv6: the /64 (first four groups after expanding '::' and dropping leading zeros)
+                                concat_ws(':', slice(transform(
+                                  CASE WHEN lower(a.source_ip_address) LIKE '%::%' THEN concat(
+                                      CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[0], ':') END,
+                                      array_repeat('0', 8 - (CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[0], ':')) END)
+                                                          - (CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[1], ':')) END)),
+                                      CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[1], ':') END)
+                                  ELSE split(lower(a.source_ip_address), ':') END,
+                                  g -> regexp_replace(g, '^0+(?=.)', '')), 1, 4))
+                ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                              a.source_ip_address)
+           END AS net24
     FROM system.access.audit AS a
     WHERE a.response.status_code = 200
       AND a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
       AND ((a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN')
            OR (a.action_name IN ('oidcTokenAuthorization', 'mintOAuthToken') AND a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
-      AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+      AND a.source_ip_address IS NOT NULL
+      -- private IPv4 and IPv6 (ULA fc00::/7, link-local fe80::/10, loopback ::1) are platform or internal, not public
+      AND NOT (a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
   ),
   hist AS (SELECT DISTINCT credential, net24 FROM l WHERE event_time < (window_start - INTERVAL 30 MINUTES)),
   findings AS (
@@ -1622,7 +1641,10 @@ RETURN
            CASE WHEN max(w.actor) RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
            concat_ws(', ', slice(array_sort(collect_set(w.src_ip)), 1, 10)) AS src_ip,
            w.credential AS credential,
-           count(DISTINCT w.net24) AS nets24, count(DISTINCT w.net16) AS nets16,
+           count(DISTINCT w.net24) AS nets24,
+           -- context only: the /16 of an IPv4 address, or the /48 of an IPv6 address (its first three groups)
+           count(DISTINCT CASE WHEN w.net24 LIKE '%:%' THEN concat_ws(':', slice(split(w.net24, ':'), 1, 3))
+                               ELSE substring_index(w.net24, '.', 2) END) AS nets16,
            count(DISTINCT CASE WHEN h.net24 IS NULL THEN w.net24 END) AS new_nets24,
            concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
            min(w.event_time) AS first_time
@@ -1641,10 +1663,11 @@ RETURN
 -- toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all
 -- account users, a Delta Sharing share or recipient created, or a Lakebase
 -- superuser role. The cost of the tuning is that a service principal's ALL
--- PRIVILEGES or MANAGE grant is not reported (routine automation), so
--- SP-initiated ALL PRIVILEGES grants are not seen here. A user's ALL
--- PRIVILEGES or MANAGE grant, and an SP's or user's EXTERNAL_USE grant, still
--- reports.
+-- PRIVILEGES or MANAGE grant is not reported (routine automation) unless the
+-- grant is to account users, so SP-initiated ALL PRIVILEGES grants to other
+-- principals are not seen here. A user's ALL PRIVILEGES or MANAGE grant, an
+-- SP's or user's EXTERNAL_USE grant, and any grant to account users still
+-- report.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_uc_privilege_or_exposure_change(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -1662,7 +1685,7 @@ RETURNS TABLE (
   change_kind                  STRING     COMMENT 'change_kind (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
   securable                    STRING     COMMENT 'securable (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)'
 )
-COMMENT 'A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal''s ALL PRIVILEGES or MANAGE grant is not reported (routine automation), so SP-initiated ALL PRIVILEGES grants are not seen here. A user''s ALL PRIVILEGES or MANAGE grant, and an SP''s or user''s EXTERNAL_USE grant, still reports. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser.'
+COMMENT 'A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal''s ALL PRIVILEGES or MANAGE grant is not reported (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals are not seen here. A user''s ALL PRIVILEGES or MANAGE grant, an SP''s or user''s EXTERNAL_USE grant, and any grant to account users still report. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser.'
 RETURN
   WITH findings AS (
     SELECT a.event_time AS event_time, a.user_identity.email AS actor,
@@ -1673,6 +1696,8 @@ RETURN
                 WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'
                 WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'
                 WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'
+                -- account users is classified before ALL_PRIVILEGES/MANAGE, so an SP's ALL_PRIVILEGES to account users is kept
+                WHEN exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0) THEN 'account_users_grant'
                 WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'
                 ELSE 'account_users_grant' END AS change_kind,
            coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable
@@ -1687,9 +1712,11 @@ RETURN
     ) AS a
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
       -- Databricks-internal control-plane services (they manage default grants on their own objects). The user
-      -- agent is set by the caller, so it excludes a row only when the source is also private or absent.
+      -- agent is set by the caller, so it excludes a row only when the actor is a service principal (an application
+      -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.
       AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'
-               AND (a.source_ip_address IS NULL OR a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'))
+               AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+               AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
       -- grants on the Databricks-managed system catalog
       AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'
       AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'
