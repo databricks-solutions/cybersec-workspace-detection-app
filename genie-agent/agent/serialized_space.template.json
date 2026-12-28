@@ -1015,6 +1015,11 @@
           "FROM ${catalog}.${schema}.detect_data_movement_downloads(\n",
           "  :start_time,\n",
           "  :end_time",
+          ",\n  2",
+          ",\n  5.0",
+          ",\n  40",
+          ",\n  200",
+          ",\n  30",
           "\n)"
         ],
         "parameters": [

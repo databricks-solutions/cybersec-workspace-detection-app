@@ -110,58 +110,126 @@ RETURN
 -- principals, SAT) exported a single home folder.
 -- --------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_data_movement_downloads(
-  start_time TIMESTAMP COMMENT 'Start of the search window (inclusive)',
-  end_time   TIMESTAMP COMMENT 'End of the search window (inclusive)'
+  start_time            TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  end_time              TIMESTAMP COMMENT 'End of the search window (inclusive)',
+  baseline_exclude_days INT       COMMENT 'Gap in days between the baseline window and start_time, so a live bulk download cannot inflate its own fence. Source notebook default: 2',
+  iqr_multiplier        DOUBLE    COMMENT 'Multiplier on the floored IQR when building the fence. Source notebook default: 5.0',
+  iqr_floor             INT       COMMENT 'Minimum IQR term in objects, guaranteeing a minimum absolute rise over normal. Source notebook default: 40',
+  no_baseline_threshold INT       COMMENT 'Flat distinct-object threshold for a principal with no baseline. Source notebook default: 200',
+  baseline_days         INT       COMMENT 'Length in days of the baseline window that ends baseline_exclude_days before start_time. Source notebook default: 30'
 )
 RETURNS TABLE (
-  event_date       DATE      COMMENT 'Day of activity (UTC)',
-  actor            STRING    COMMENT 'Identity that downloaded',
-  action           STRING    COMMENT 'Download/export action',
-  downloads        BIGINT    COMMENT 'Download events by this actor+action that day -- the volume signal',
-  distinct_objects BIGINT    COMMENT 'Distinct notebooks, files, artifacts or model versions',
-  foreign_homes    BIGINT    COMMENT 'Distinct OTHER users home folders exported from -- >1 suggests a sweep',
-  export_formats   STRING    COMMENT 'workspaceExport formats used (SOURCE, AUTO, JUPYTER, DBC, HTML)',
-  distinct_ips     BIGINT    COMMENT 'Distinct source IPs used',
-  source_ips       STRING    COMMENT 'The IPs, comma separated',
-  user_agents      STRING    COMMENT 'Distinct clients used',
-  first_seen       TIMESTAMP COMMENT 'First download that day (UTC)',
-  last_seen        TIMESTAMP COMMENT 'Last download that day (UTC)'
+  event_date           DATE      COMMENT 'Day of activity (UTC)',
+  actor                STRING    COMMENT 'Identity that downloaded',
+  action               STRING    COMMENT 'Download/export action',
+  downloads            BIGINT    COMMENT 'Download events by this actor+action that day',
+  distinct_objects     BIGINT    COMMENT 'Distinct notebooks, files, artifacts or model versions for this actor+action that day (events with no object key are not counted)',
+  foreign_homes        BIGINT    COMMENT 'Distinct OTHER users home folders exported from -- >1 suggests a sweep',
+  export_formats       STRING    COMMENT 'workspaceExport formats used (SOURCE, AUTO, JUPYTER, DBC, HTML)',
+  distinct_ips         BIGINT    COMMENT 'Distinct source IPs used',
+  source_ips           STRING    COMMENT 'The IPs, comma separated',
+  user_agents          STRING    COMMENT 'Distinct clients used',
+  first_seen           TIMESTAMP COMMENT 'First download that day (UTC)',
+  last_seen            TIMESTAMP COMMENT 'Last download that day (UTC)',
+  day_distinct_objects BIGINT    COMMENT 'Distinct objects this actor downloaded that day across all download actions: the number the fence applies to',
+  threshold_applied    DOUBLE    COMMENT 'This principal own fence on distinct objects per day, or no_baseline_threshold when it has no baseline'
 )
-COMMENT 'Data leaving the workspace via download or export, AGGREGATED per actor, action and day: workspaceExport in every format (SOURCE included -- it is what the REST API, CLI and scripted dumps use), filesGet, createDownloadUrl, downloadPreviewResults, downloadLargeResults, downloadQueryResult (excluding arrows, which is UI rendering), getModelVersionDownloadUri, getModelVersionSignedDownloadUri, MLflow readArtifact and readTraceData, and UC model-version read credentials. MITRE T1567, TA0010 Exfiltration. distinct_objects counts distinct notebooks, files, artifacts or model versions; foreign_homes counts OTHER users home folders (/Users/<x>, /Repos/<x>) exported from. Heavy legitimate exporters (CLI sync, CI, scanners) export one home folder; a sweep across several users homes is the exfiltration shape, so sort by foreign_homes, then distinct_objects. Deliberately aggregated, not row-per-event, because this is the highest-volume detection. Look for an actor whose daily volume is out of character, or an identity that should not be downloading at all. Use for: data downloads, who exported data, workspace exports, bulk downloads, notebook export sweep, exported other users notebooks, result downloads, artifact downloads, data leaving the workspace, exfiltration via download, download volume by user.'
+COMMENT 'Data leaving the workspace via download or export, AGGREGATED per actor, action and day: workspaceExport in every format (SOURCE included -- it is what the REST API, CLI and scripted dumps use), filesGet, createDownloadUrl, downloadPreviewResults, downloadLargeResults, downloadQueryResult (excluding arrows, which is UI rendering), getModelVersionDownloadUri, getModelVersionSignedDownloadUri, MLflow readArtifact and readTraceData, and UC model-version read credentials. MITRE T1567, TA0010 Exfiltration. A principal is judged against its OWN history: day_distinct_objects (distinct objects across all its download actions that day) is compared with threshold_applied, a Tukey fence (Q3 + multiplier * max(IQR, floor)) over the same principal distinct objects per day in its baseline window of baseline_days ending baseline_exclude_days before start_time. A first-seen principal with no baseline is compared with the flat no_baseline_threshold. Every action row of a flagged principal day is returned, so filter on threshold_applied and day_distinct_objects, or on foreign_homes. distinct_objects counts real object keys only (notebooks, files, artifacts, model versions). foreign_homes counts OTHER users home folders (/Users/<x>, /Repos/<x>) exported from. Heavy legitimate exporters (CLI sync, CI, scanners) export one home folder; a sweep across several users homes is the exfiltration shape. Look for an actor whose daily volume is out of character, or an identity that should not be downloading at all. Use for: data downloads, who exported data, workspace exports, bulk downloads, notebook export sweep, exported other users notebooks, result downloads, artifact downloads, data leaving the workspace, exfiltration via download, download volume by user.'
 RETURN
+  -- Every output column is named here (the Lakewatch rule runtime drops an unnamed derived column).
   SELECT
-    to_date(a.event_time) AS event_date,
-    a.user_identity.email AS actor,
-    a.action_name AS action,
-    COUNT(*) AS downloads,
-    COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
-                            a.request_params['filePath'], a.request_params['artifactLocation'],
-                            a.request_params['request_id'],
-                            CONCAT(a.request_params['model_name'], '/', a.request_params['version']),
-                            a.event_id)) AS distinct_objects,
-    COUNT(DISTINCT CASE
-      WHEN lower(regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
-                                '^(/Workspace)?/(Users|Repos)/([^/]+)', 3)) NOT IN ('', lower(a.user_identity.email))
-      THEN regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
-                          '^(/Workspace)?/(Users|Repos)/([^/]+)', 3) END) AS foreign_homes,
-    CONCAT_WS(', ', COLLECT_SET(a.request_params['workspaceExportFormat'])) AS export_formats,
-    COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
-    CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
-    CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
-    MIN(a.event_time) AS first_seen,
-    MAX(a.event_time) AS last_seen
-  FROM system.access.audit AS a
-  WHERE a.event_time BETWEEN start_time AND end_time
-    AND (
-      a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
-                        'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
-                        'readArtifact', 'readTraceData', 'workspaceExport')
-      OR (a.action_name = 'downloadQueryResult'
-          AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
-      OR (a.action_name = 'generateTemporaryModelVersionCredential'
-          AND a.request_params['operation'] = 'READ_MODEL_VERSION')
-    )
-  GROUP BY to_date(a.event_time), a.user_identity.email, a.action_name;
+    d.event_date, d.actor, d.action, d.downloads, d.distinct_objects, d.foreign_homes, d.export_formats,
+    d.distinct_ips, d.source_ips, d.user_agents, d.first_seen, d.last_seen,
+    dd.day_distinct_objects,
+    ROUND(COALESCE(t.user_threshold, CAST(no_baseline_threshold AS DOUBLE)), 1) AS threshold_applied
+  FROM (
+    SELECT
+      to_date(a.event_time) AS event_date,
+      a.user_identity.email AS actor,
+      a.action_name AS action,
+      COUNT(*) AS downloads,
+      COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
+                              a.request_params['filePath'], a.request_params['artifactLocation'],
+                              a.request_params['request_id'],
+                              CONCAT(a.request_params['model_name'], '/', a.request_params['version']))) AS distinct_objects,
+      COUNT(DISTINCT CASE
+        WHEN lower(regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
+                                  '^(/Workspace)?/(Users|Repos)/([^/]+)', 3)) NOT IN ('', lower(a.user_identity.email))
+        THEN regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
+                            '^(/Workspace)?/(Users|Repos)/([^/]+)', 3) END) AS foreign_homes,
+      CONCAT_WS(', ', COLLECT_SET(a.request_params['workspaceExportFormat'])) AS export_formats,
+      COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
+      CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
+      CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
+      MIN(a.event_time) AS first_seen,
+      MAX(a.event_time) AS last_seen
+    FROM system.access.audit AS a
+    WHERE a.event_time BETWEEN start_time AND end_time
+      AND (
+        a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                          'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                          'readArtifact', 'readTraceData', 'workspaceExport')
+        OR (a.action_name = 'downloadQueryResult'
+            AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
+        OR (a.action_name = 'generateTemporaryModelVersionCredential'
+            AND a.request_params['operation'] = 'READ_MODEL_VERSION')
+      )
+    GROUP BY to_date(a.event_time), a.user_identity.email, a.action_name
+  ) AS d
+  LEFT JOIN (
+    -- All download actions together: the principal distinct objects that day, which the fence applies to
+    SELECT
+      to_date(a.event_time) AS event_date,
+      a.user_identity.email AS actor,
+      COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
+                              a.request_params['filePath'], a.request_params['artifactLocation'],
+                              a.request_params['request_id'],
+                              CONCAT(a.request_params['model_name'], '/', a.request_params['version']))) AS day_distinct_objects
+    FROM system.access.audit AS a
+    WHERE a.event_time BETWEEN start_time AND end_time
+      AND (
+        a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                          'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                          'readArtifact', 'readTraceData', 'workspaceExport')
+        OR (a.action_name = 'downloadQueryResult'
+            AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
+        OR (a.action_name = 'generateTemporaryModelVersionCredential'
+            AND a.request_params['operation'] = 'READ_MODEL_VERSION')
+      )
+    GROUP BY to_date(a.event_time), a.user_identity.email
+  ) AS dd ON d.event_date = dd.event_date AND d.actor = dd.actor
+  LEFT JOIN (
+    -- Each principal own fence from its baseline window: the same method as detect_bulk_notebook_export
+    SELECT
+      base.actor,
+      percentile_approx(base.objects, 0.5) AS median,
+      (percentile_approx(base.objects, 0.75) + iqr_multiplier * GREATEST(
+           percentile_approx(base.objects, 0.75) - percentile_approx(base.objects, 0.25),
+           CAST(iqr_floor AS DOUBLE))) AS user_threshold
+    FROM (
+      SELECT
+        to_date(b.event_time) AS event_date,
+        b.user_identity.email AS actor,
+        COUNT(DISTINCT COALESCE(b.request_params['notebookFullPath'], b.request_params['path'],
+                                b.request_params['filePath'], b.request_params['artifactLocation'],
+                                b.request_params['request_id'],
+                                CONCAT(b.request_params['model_name'], '/', b.request_params['version']))) AS objects
+      FROM system.access.audit AS b
+      WHERE b.event_time >= timestampadd(DAY, -(baseline_exclude_days + baseline_days), start_time)
+        AND b.event_time <  timestampadd(DAY, -baseline_exclude_days, start_time)
+        AND (
+          b.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                            'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                            'readArtifact', 'readTraceData', 'workspaceExport')
+          OR (b.action_name = 'downloadQueryResult'
+              AND COALESCE(b.request_params['fileType'], '') <> 'arrows')
+          OR (b.action_name = 'generateTemporaryModelVersionCredential'
+              AND b.request_params['operation'] = 'READ_MODEL_VERSION')
+        )
+      GROUP BY to_date(b.event_time), b.user_identity.email
+    ) AS base
+    GROUP BY base.actor
+  ) AS t ON d.actor = t.actor;
 
 -- --------------------------------------------------------------------------
 -- Secrets discovery -- enumerate scopes, then read secrets.

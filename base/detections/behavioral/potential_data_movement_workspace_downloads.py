@@ -28,8 +28,9 @@
 # MAGIC       - MITRE.T1567.Exfiltration_Over_Web_Service
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: CLI/CI workspace sync exporting one home folder can exceed min_objects;
-# MAGIC       tune min_objects per environment. Cross-home sweeps (min_foreign_homes) are rarer.
+# MAGIC     false_positives: A principal with high normal daily volume is judged against its own baseline. A
+# MAGIC       first-seen principal is judged against min_objects, so tune min_objects per environment. Cross-home
+# MAGIC       sweeps (min_foreign_homes) are rarer.
 # MAGIC     severity: medium
 # MAGIC     platform:
 # MAGIC     - databricks
@@ -70,26 +71,38 @@
 @detect(output=Output.asDataFrame)
 def potential_data_movement_workspace_downloads(earliest: str = None, latest: str = None,
                                                 min_objects: int = 200, min_foreign_homes: int = 3,
-                                                min_result_downloads: int = 1):
-    """Download / export activity aggregated per principal, source IP and hour.
+                                                min_result_downloads: int = 1,
+                                                baseline_exclude_days: int = 2, baseline_days: int = 30,
+                                                iqr_multiplier: float = 5.0, iqr_floor: int = 40):
+    """Download / export activity: a per-principal daily baseline on distinct objects, plus cross-home and result triggers.
 
-    A bucket is reported when ANY of these holds:
-      - min_objects distinct objects (notebooks, files, artifacts, model versions) left in the hour;
+    A bucket (hour, principal, source IP) is reported when ANY of these holds:
+      - the principal's distinct objects that DAY (across all its download actions and IPs) reach its own fence,
+        Q3 + iqr_multiplier * max(Q3 - Q1, iqr_floor), computed from its own baseline window of baseline_days ending
+        baseline_exclude_days before earliest (the same method as bulk_notebook_export). A principal with no
+        baseline is compared with the flat min_objects instead;
       - min_foreign_homes other users' home folders (/Users/<x>, /Repos/<x>) were exported from;
       - min_result_downloads query/notebook result downloads (actual data, rare) happened.
 
-    SOURCE-format workspace exports are included: SOURCE is what the REST API, CLI and
-    scripted dumps use, so excluding it hid most bulk exports. Heavy legitimate exporters
-    (CLI sync, CI, SAT) export one home folder; a sweep across many users' homes is the
-    exfiltration shape. Set all three thresholds to 0/1 to get every bucket.
+    An object is a real request key: notebookFullPath, path, filePath, artifactLocation, request_id, or
+    model_name/version. An event with none of them (for example a query-result download) adds no distinct object;
+    it still counts as an event and, for result downloads, as a result download. It used to fall back to event_id,
+    which made every such event a distinct object.
+
+    SOURCE-format workspace exports are included: SOURCE is what the REST API, CLI and scripted dumps use.
+    Set the thresholds to 0/1 to get every bucket.
     """
+    from pyspark.sql import Column
     from pyspark.sql.functions import (col, current_timestamp, expr, lit, coalesce, when, concat,
-                                       date_trunc, regexp_extract, lower, count, countDistinct,
+                                       date_trunc, regexp_extract, lower, count, countDistinct, to_date, to_timestamp,
                                        collect_set, min as spark_min, max as spark_max, sum as spark_sum,
-                                       slice as spark_slice, array_sort, size)
+                                       slice as spark_slice, array_sort, size, percentile_approx, greatest)
 
     earliest = earliest or current_timestamp() - expr("INTERVAL 2 months")
     latest = latest or current_timestamp()
+    earliest_ts = earliest if isinstance(earliest, Column) else to_timestamp(lit(earliest))
+    baseline_end = earliest_ts - expr(f"INTERVAL {int(baseline_exclude_days)} DAYS")
+    baseline_start = baseline_end - expr(f"INTERVAL {int(baseline_days)} DAYS")
 
     direct_download_actions = [
         'downloadPreviewResults',
@@ -104,39 +117,40 @@ def potential_data_movement_workspace_downloads(earliest: str = None, latest: st
     ]
     result_download_actions = ['downloadPreviewResults', 'downloadLargeResults', 'downloadQueryResult']
 
-    df = spark.table("system.access.audit").filter(
-        col("event_time").between(earliest, latest) & (
-            col("action_name").isin(direct_download_actions) |
-            # Query result downloads (excluding arrows, which is the UI rendering results)
-            ((col("action_name") == "downloadQueryResult") &
-             (coalesce(col("request_params.fileType"), lit("")) != "arrows")) |
-            # UC model version read credential (model weights leaving via short-lived cloud creds)
-            ((col("action_name") == "generateTemporaryModelVersionCredential") &
-             (col("request_params.operation") == "READ_MODEL_VERSION"))
-        )
+    downloads = spark.table("system.access.audit").filter(
+        col("action_name").isin(direct_download_actions) |
+        # Query result downloads (excluding arrows, which is the UI rendering results)
+        ((col("action_name") == "downloadQueryResult") &
+         (coalesce(col("request_params.fileType"), lit("")) != "arrows")) |
+        # UC model version read credential (model weights leaving via short-lived cloud creds)
+        ((col("action_name") == "generateTemporaryModelVersionCredential") &
+         (col("request_params.operation") == "READ_MODEL_VERSION"))
     )
 
     path = coalesce(col("request_params.notebookFullPath"), col("request_params.path"),
                     col("request_params.filePath"))
+    # A real object key only. No event_id fallback: an event without one is not a distinct object.
     obj = coalesce(
         path,
         col("request_params.artifactLocation"),
         col("request_params.request_id"),
         concat(col("request_params.model_name"), lit("/"), col("request_params.version")),
-        col("event_id"),
     )
     home = regexp_extract(coalesce(path, lit("")), r'^(/Workspace)?/(Users|Repos)/([^/]+)', 3)
     email = col("user_identity.email")
 
-    df = df.select(
-        date_trunc("hour", col("event_time")).alias("WINDOW_START"),
+    downloads = downloads.select(
+        col("event_time"),
         email.alias("USER_EMAIL"),
         col("source_ip_address").alias("SOURCE_IP_ADDRESS"),
-        col("event_time"), col("action_name"), col("user_agent"),
+        col("action_name"), col("user_agent"),
         col("request_params.workspaceExportFormat").alias("export_format"),
         obj.alias("object"),
         when((home != "") & (lower(home) != lower(email)), home).alias("foreign_home"),
     )
+
+    df = downloads.filter(col("event_time").between(earliest, latest))
+    df = df.withColumn("WINDOW_START", date_trunc("hour", col("event_time")))
 
     agg = df.groupBy("WINDOW_START", "USER_EMAIL", "SOURCE_IP_ADDRESS").agg(
         count(lit(1)).alias("EVENTS"),
@@ -150,13 +164,33 @@ def potential_data_movement_workspace_downloads(earliest: str = None, latest: st
         spark_slice(array_sort(collect_set("object")), 1, 20).alias("OBJECT_SAMPLE"),
         spark_min("event_time").alias("FIRST_SEEN"),
         spark_max("event_time").alias("LAST_SEEN"),
-    )
+    ).withColumn("DAY", to_date(col("WINDOW_START")))
+
+    # Distinct objects per principal per day, over the scan window (all IPs and actions together).
+    day_objects = df.withColumn("DAY", to_date(col("event_time"))).groupBy("DAY", "USER_EMAIL").agg(
+        countDistinct("object").alias("DAY_OBJECTS"))
+
+    # Each principal's own fence from its baseline window (one value per day with downloads, cross-day IQR).
+    baseline_per_day = downloads.filter((col("event_time") >= baseline_start) & (col("event_time") < baseline_end)) \
+        .groupBy(to_date(col("event_time")).alias("DAY"), "USER_EMAIL") \
+        .agg(countDistinct("object").alias("OBJECTS"))
+    fence = baseline_per_day.groupBy("USER_EMAIL").agg(
+        (percentile_approx("OBJECTS", 0.75) + iqr_multiplier * greatest(
+            percentile_approx("OBJECTS", 0.75) - percentile_approx("OBJECTS", 0.25),
+            lit(iqr_floor),
+        )).alias("USER_FENCE"))
+
+    # No baseline: the flat min_objects. Otherwise the principal's own fence.
+    day_stats = day_objects.join(fence, "USER_EMAIL", "left") \
+        .withColumn("THRESHOLD_APPLIED", coalesce(col("USER_FENCE"), lit(min_objects)).cast("double")) \
+        .select("DAY", "USER_EMAIL", "DAY_OBJECTS", "THRESHOLD_APPLIED")
+    agg = agg.join(day_stats, ["DAY", "USER_EMAIL"], "left")
 
     return agg.filter(
-        (col("DISTINCT_OBJECTS") >= min_objects) |
         (col("FOREIGN_HOMES") >= min_foreign_homes) |
-        (col("RESULT_DOWNLOADS") >= min_result_downloads)
-    ).orderBy(col("WINDOW_START").desc())
+        (col("RESULT_DOWNLOADS") >= min_result_downloads) |
+        (col("DAY_OBJECTS") >= col("THRESHOLD_APPLIED"))
+    ).drop("DAY").orderBy(col("WINDOW_START").desc())
 
 # COMMAND ----------
 

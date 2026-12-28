@@ -106,7 +106,7 @@ SPECS: dict[str, dict] = {
                                  kind="agg", summary="Workspace downloads above baseline by {actor}"),
     "potential_data_movement_workspace_downloads": dict(
         nb="behavioral/potential_data_movement_workspace_downloads", fn="detect_data_movement_downloads",
-        kind="agg", where="foreign_homes >= 3 OR distinct_objects >= 200",
+        kind="agg", where="foreign_homes >= 3 OR day_distinct_objects >= threshold_applied",
         summary="Bulk export via {action} by {actor}"),
 }
 
