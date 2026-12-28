@@ -79,7 +79,7 @@ def uc_privilege_or_exposure_change(earliest: str = None, latest: str = None):
     audit = spark.table("system.access.audit")
 
     query = r"""
-        WITH findings AS (
+        WITH changes AS (
           SELECT a.event_time AS event_time, a.user_identity.email AS actor,
                  CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
                  a.source_ip_address AS src_ip, a.user_agent AS user_agent, CAST(a.workspace_id AS STRING) AS workspace_id,
@@ -108,7 +108,7 @@ def uc_privilege_or_exposure_change(earliest: str = None, latest: str = None):
             -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.
             AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'
                      AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'
-                     AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+                     AND coalesce(a.source_ip_address, '') RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
             -- grants on the Databricks-managed system catalog
             AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'
             AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'
@@ -121,6 +121,10 @@ def uc_privilege_or_exposure_change(earliest: str = None, latest: str = None):
                  OR (a.service_name = 'postgres' AND a.action_name IN ('createRole', 'updateRole')
                      AND (to_json(a.request_params) RLIKE 'DATABRICKS_SUPERUSER|bypassrls[^,}}]{{0,6}}true'
                           OR a.response.status_code <> 200)))
+        ),
+        -- a service principal granting ALL PRIVILEGES or MANAGE (other than to account users) is routine automation
+        findings AS (
+          SELECT * FROM changes WHERE NOT (change_kind = 'all_privileges_grant' AND actor_kind = 'sp')
         )
         SELECT * FROM findings
     """

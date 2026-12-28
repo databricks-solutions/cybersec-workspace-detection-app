@@ -104,8 +104,10 @@ def token_multi_network_rotation(earliest: str = None, latest: str = None):
                       ELSE a.user_identity.email END AS credential,
                  a.user_identity.email AS actor, a.event_time, a.user_agent, a.source_ip_address AS src_ip,
                  -- net24 is the network: the /24 of an IPv4 address, or the /64 of an IPv6 address (its first four groups).
-                 -- An IPv4-mapped address (::ffff:a.b.c.d) is its IPv4 /24. The expression is the one in cwdf_credential_new_network_and_client.
-                 CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                 -- An IPv4-mapped address (::ffff:a.b.c.d), or an IPv4 address with a port (a.b.c.d:443), is its IPv4 /24.
+                 CASE WHEN a.source_ip_address RLIKE '^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+:[0-9]+$'
+                        THEN regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                      WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
                         THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
                       WHEN a.source_ip_address LIKE '%:%'
                         THEN -- IPv6: the /64 (first four groups after expanding '::' and dropping leading zeros)

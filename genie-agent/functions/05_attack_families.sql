@@ -1610,8 +1610,10 @@ RETURN
                 ELSE a.user_identity.email END AS credential,
            a.user_identity.email AS actor, a.event_time, a.user_agent, a.source_ip_address AS src_ip,
            -- net24 is the network: the /24 of an IPv4 address, or the /64 of an IPv6 address (its first four groups).
-           -- An IPv4-mapped address (::ffff:a.b.c.d) is its IPv4 /24. The expression is the one in cwdf_credential_new_network_and_client.
-           CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+           -- An IPv4-mapped address (::ffff:a.b.c.d), or an IPv4 address with a port (a.b.c.d:443), is its IPv4 /24.
+           CASE WHEN a.source_ip_address RLIKE '^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+:[0-9]+$'
+                  THEN regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
                   THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
                 WHEN a.source_ip_address LIKE '%:%'
                   THEN -- IPv6: the /64 (first four groups after expanding '::' and dropping leading zeros)
@@ -1687,7 +1689,7 @@ RETURNS TABLE (
 )
 COMMENT 'A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal''s ALL PRIVILEGES or MANAGE grant is not reported (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals are not seen here. A user''s ALL PRIVILEGES or MANAGE grant, an SP''s or user''s EXTERNAL_USE grant, and any grant to account users still report. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser.'
 RETURN
-  WITH findings AS (
+  WITH changes AS (
     SELECT a.event_time AS event_time, a.user_identity.email AS actor,
            CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
            a.source_ip_address AS src_ip, a.user_agent AS user_agent, CAST(a.workspace_id AS STRING) AS workspace_id,
@@ -1716,7 +1718,7 @@ RETURN
       -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.
       AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'
                AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-               AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+               AND coalesce(a.source_ip_address, '') RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
       -- grants on the Databricks-managed system catalog
       AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'
       AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'
@@ -1729,6 +1731,10 @@ RETURN
            OR (a.service_name = 'postgres' AND a.action_name IN ('createRole', 'updateRole')
                AND (to_json(a.request_params) RLIKE 'DATABRICKS_SUPERUSER|bypassrls[^,}]{0,6}true'
                     OR a.response.status_code <> 200)))
+  ),
+  -- a service principal granting ALL PRIVILEGES or MANAGE (other than to account users) is routine automation
+  findings AS (
+    SELECT * FROM changes WHERE NOT (change_kind = 'all_privileges_grant' AND actor_kind = 'sp')
   )
   SELECT * FROM findings;
 
