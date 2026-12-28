@@ -37,6 +37,43 @@ def test_generated_rules_are_current():
     assert res.returncode == 0, "run `uv run lakewatch/tools/build_rules.py`:\n" + res.stdout + res.stderr
 
 
+def test_family_assets_are_current():
+    """The notebook and Genie Agent versions of the cwdf_* rules are generated from the rules; they must not drift."""
+    res = subprocess.run([sys.executable, str(ROOT / "lakewatch/tools/build_family_assets.py"), "--check"],
+                         capture_output=True, text=True)
+    assert res.returncode == 0, "run `uv run lakewatch/tools/build_family_assets.py`:\n" + res.stdout + res.stderr
+
+
+def test_family_table_rename_skips_literals_and_comments():
+    sys.path.insert(0, str(ROOT / "lakewatch" / "tools"))
+    import build_family_assets as B
+
+    sql = ("-- the rules' runner reads system.access.audit\nFROM system.access.audit AS a -- can't\n"
+           "WHERE a.t = 'system.access.audit' AND a.u LIKE '%--x%' AND a.v = 'it''s' JOIN system.access.audit")
+    assert B.sub_tables(sql, {"system.access.audit": "X"}) == (
+        "-- the rules' runner reads system.access.audit\nFROM X AS a -- can't\n"
+        "WHERE a.t = 'system.access.audit' AND a.u LIKE '%--x%' AND a.v = 'it''s' JOIN X")
+
+
+def test_family_function_body_has_no_rule_runtime_syntax():
+    sys.path.insert(0, str(ROOT / "lakewatch" / "tools"))
+    import build_family_assets as B
+
+    for rule in B.load_rules():
+        body = B.function_body(rule)
+        assert "-- Allow-list" not in body and "allowlist" not in body.lower()
+        assert body.rstrip().endswith("SELECT * FROM findings")
+        assert "window_start" in body and "window_end" in body
+
+
+def test_every_detection_notebook_is_in_a_threat_model():
+    text = (ROOT / "lib" / "threat_model_mappings.py").read_text()
+    mapped = set(re.findall(r'"((?:event-based|behavioral)/\w+)"', text))
+    notebooks = {f"{p.parent.name}/{p.stem}" for p in (ROOT / "base" / "detections").glob("*/*.py")}
+    notebooks -= {"behavioral/group_created"}  # routine admin activity, deliberately in no threat model
+    assert not notebooks - mapped, f"add to lib/threat_model_mappings.py: {sorted(notebooks - mapped)}"
+
+
 def test_rule_names_unique_and_match_file():
     names = [load(p)["rule_name"] for p in RULES]
     assert len(names) == len(set(names))

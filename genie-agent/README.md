@@ -221,7 +221,7 @@ from how you phrase the request; the two sections below are the examples for eac
 
 ### Answer mode — a specific question
 
-**34 functions covering the detections in this repo.** By theme:
+**62 functions covering the detections in this repo** (35 hand-written, 27 generated from the Lakewatch attack-family rules). By theme:
 
 **IP access & network** — who changed the IP allow list; who deleted a list;
 failed attempts to change IP rules; who was blocked and what they were reaching
@@ -237,6 +237,17 @@ scanners like TruffleHog.
 
 **Authentication** — logins that bypassed SSO; Databricks employee (support)
 access; SSO/IdP configuration changes.
+
+**Ingress** — context-based ingress (network) policy deleted or opened, IP access
+lists switched off, and a blocked source that gets in right after a change.
+
+**Attack families** — the Lakewatch attack-family rules as functions: credential
+minting, pivots and reuse from new networks, password and token sprays, secret and
+Unity Catalog enumeration, SQL credential hunting and bulk dumps, workspace export
+bursts, staged one-time code runs, offensive code in commands, privilege or
+exposure changes, and compute abuse. Their history windows end before the start
+of the window you ask about, so they answer "what was new in this window"; the
+default window is the last 24 hours (7 days for the three daily rules).
 
 **Data movement** — new storage credentials, mounts and external connections;
 `COPY INTO` with inline credentials; download and export volume per user; bulk
@@ -400,7 +411,8 @@ Layout:
 
 ```
 genie-agent/
-├── functions/     35 SQL queries in 5 files: 34 detections + 1 investigation-triage helper
+├── functions/     63 SQL queries in 6 files: 62 detections + 1 investigation-triage helper
+│                  (05_attack_families.sql is generated from lakewatch/rules/cwdf_*.yaml)
 ├── agent/         instructions, example questions, serialized_space template
 ├── deploy/        install_notebook (recommended) + install.py (CLI fallback)
 ├── tools/         metadata extractor
@@ -432,8 +444,11 @@ window — identical row sets. Every `request_params` key is verified against li
 data rather than the REST API docs — they differ, and a wrong key returns NULL
 rather than erroring. Keys are listed at the top of each SQL file.
 
-**Coverage: 34 functions.** 33 cover the 35 detections in this repo — fewer
-functions than detections because four near-identical notebooks were merged into
+**Coverage: 62 detection functions.** 27 of them (`05_attack_families.sql`) are
+generated from the Lakewatch attack-family rules by
+`lakewatch/tools/build_family_assets.py`, one per rule and notebook; do not edit
+that file by hand. Among the hand-written ones there are fewer functions than
+notebooks because four near-identical notebooks were merged into
 two: `mfa_key_added` + `mfa_key_deleted` → `detect_mfa_key_changes`, and the four
 group notebooks → `detect_group_changes`. Genie selects better from one
 well-described function than from several near-duplicates, and both directions of
