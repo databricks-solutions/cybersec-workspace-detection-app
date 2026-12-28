@@ -8,7 +8,7 @@ A collection of security detection notebooks for Databricks workspaces that anal
 
 This tool provides **64 security detections** organized by urgency and investigation approach:
 - **20 Event-based Detections** - High-confidence alerts for immediate response (24-hour default window)
-- **44 Behavioral Detections** - Pattern analysis for threat hunting (30-day default window)
+- **36 Behavioral Detections** - Pattern analysis for threat hunting (30-day default window)
 
 ### Five Ways to Use This Tool
 
@@ -32,7 +32,7 @@ On a workspace with [Lakewatch](https://docs.databricks.com/aws/en/lakewatch/int
 detections run as scheduled detection rules on `system.access.audit`. There is nothing to ingest. Alerts are
 investigated with Lakewatch's built-in Genie (*Triage this alert*).
 
-- **41 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 20
+- **41 rules** in [`lakewatch/rules/`](lakewatch/rules/): 22 generated from this repository's detections and 19
   attack-family rules (credential replay and pivoting, secret enumeration, bulk exports, privilege and exposure changes,
   and more). Every family rule ships with a synthetic test of a planted attack and near misses.
 - **[`lakewatch/SETUP.md`](lakewatch/SETUP.md)**: from a workspace without Lakewatch to running rules, step by step,
@@ -62,7 +62,7 @@ instead of opening a notebook and editing widget parameters.
 
 The last cell prints your agent's URL.
 
-That installs all 35 detections as Unity Catalog SQL functions and creates the
+That installs all 54 detections (and the investigation-triage helper) as Unity Catalog SQL functions and creates the
 agent. A CLI installer (`genie-agent/deploy/install.py`) is also provided for
 workspaces that cannot reach GitHub.
 
@@ -84,8 +84,8 @@ Full guide, limits, and troubleshooting: **[genie-agent/README.md](genie-agent/R
 cybersec-workspace-detection-app/
 ├── base/
 │   ├── detections/
-│   │   ├── event-based/     # 16 event-based detections (24-hour window)
-│   │   └── behavioral/      # 19 threat hunting detections (30-day window)
+│   │   ├── event-based/     # 20 event-based detections (24-hour window)
+│   │   └── behavioral/      # 36 threat hunting detections (30-day window)
 │   └── notebooks/
 │       ├── threat_models/   # 7 threat model notebook generators
 │       │   ├── threat_model_account_takeover.py
@@ -112,13 +112,13 @@ Generate focused investigation notebooks combining multiple detections for speci
 
 | Threat Model | Detections | Risk Description (Source: Databricks SBP) |
 |-------------|-----------|-------------------------------------------|
-| **Account Takeover or Compromise** | 17 detections | Databricks is a general-purpose compute platform that customers can set up to access critical data sources. If credentials belonging to a user were compromised by phishing, brute force, or other methods, an attacker might get access to all of the data accessible by the compromised user from the environment. |
-| **Data Exfiltration** | 9 detections | If a malicious user or an attacker is able to log into a customer's environment, they may be able to exfiltrate sensitive data and then store it, sell it, or ransom it. |
-| **Insider Threat** | 15 detections | High-performing engineers and data professionals will generally find the best or fastest way to complete their tasks, but sometimes that may do so in ways that create security impacts to their organizations. One user may think their job would be much easier if they didn't have to deal with security controls, or another might copy some data to simplify sharing of data. |
+| **Account Takeover or Compromise** | 32 detections | Databricks is a general-purpose compute platform that customers can set up to access critical data sources. If credentials belonging to a user were compromised by phishing, brute force, or other methods, an attacker might get access to all of the data accessible by the compromised user from the environment. |
+| **Data Exfiltration** | 14 detections | If a malicious user or an attacker is able to log into a customer's environment, they may be able to exfiltrate sensitive data and then store it, sell it, or ransom it. |
+| **Insider Threat** | 25 detections | High-performing engineers and data professionals will generally find the best or fastest way to complete their tasks, but sometimes that may do so in ways that create security impacts to their organizations. One user may think their job would be much easier if they didn't have to deal with security controls, or another might copy some data to simplify sharing of data. |
 | **Supply Chain Attacks** | 3 detections | Historically, supply chain attacks have relied upon injecting malicious code into software libraries. More recently, we have started to see the emergence of AI model and data supply chain attacks, whereby the model, its weights or the data itself is maliciously altered. |
-| **Potential Compromise of Databricks** | 4 detections | Security-minded customers sometimes voice a concern that Databricks itself might be compromised, which could result in the compromise of their environment. |
+| **Potential Compromise of Databricks** | 6 detections | Security-minded customers sometimes voice a concern that Databricks itself might be compromised, which could result in the compromise of their environment. |
 | **Ransomware Attacks** | 9 detections | Ransomware is a type of malware designed to deny an individual or organization access to their data, usually for the purposes of extortion. Encryption is often used as the vehicle for this attack. |
-| **Resource Abuse** | 3 detections | Databricks can deploy large amounts of compute power. As such, it could be a valuable target for crypto mining if a customer's user account were compromised. |
+| **Resource Abuse** | 4 detections | Databricks can deploy large amounts of compute power. As such, it could be a valuable target for crypto mining if a customer's user account were compromised. |
 
 ### How to Generate a Threat Model Investigation
 

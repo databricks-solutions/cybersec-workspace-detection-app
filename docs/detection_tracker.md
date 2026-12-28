@@ -149,33 +149,33 @@ These detections are planned for future implementation based on security require
 
 ## Detection Coverage by Threat Model
 
-### Account Takeover or Compromise (17 detections)
-- **Event-based (6)**: SSO Config Changed, Attempted Logon from Denied IP, User Admin Account Change, User Role Modified, Account Admin Privileged Role Assignment, Metastore Admin Privilege Granted, Workspace Admin Privileged Role Assignment
-- **Behavioral (11)**: Non-SSO Login, Session Hijacking (3), Access Token Created/Deleted, MFA Key Added/Deleted, User Password Changed, Principal Added to Group, User Account Created
+### Account Takeover or Compromise (32 detections)
+- **Event-based (10)**: Suspicious Client User Agent, Offensive Code In Commands, Ingress Control Weakened, Attempted Logon From Denied Ip, Sso Config Changed, Admin User Account Changes, User Role Modified, Account Admin Privileged Role Assignment, Metastore Admin Privilege Granted, Workspace Admin Privileged Role Assignment
+- **Behavioral (22)**: Anomalous Credential Minting, Credential New Network And Client, Credential Pivot Same Source, Dormant Credential Reactivation, One New IP Many Principals, Refused Auth Spray, Token Multi Network Rotation, Identity Provisioning Anomaly, Denied Privileged Action Burst, Command Execution API Public IP, Staged Code One Time Run, Non Sso Login Detected, Access Token Created, Access Token Deleted, Mfa Key Deleted, Mfa Key Added, User Password Changed, Session Hijacking Multi Device, Session Hijacking Frequent Logins, Session Hijacking Session Count, Principal Added To Group, User Account Created
 
-### Data Exfiltration (8 detections)
-- **Event-based (1)**: TruffleHog Scan Detected
-- **Behavioral (7)**: Potential Data Movement (3 types), Secret Scanning, Token Scanning, Access Token Created, Spike in Table Admin Activity
+### Data Exfiltration (14 detections)
+- **Event-based (3)**: UC Privilege Or Exposure Change, Offensive Code In Commands, TruffleHog Scan Detected
+- **Behavioral (11)**: Workspace Export Burst, Secret Bulk Read Burst, Potential Data Movement Commands with Explicit Credentials, Potential Data Movement Commands with SQL Queries, Potential Data Movement via Workspace Downloads, Bulk Notebook Export, Encoded Command Execution in SQL or Notebook Commands, Access Token Created, Secrets Discovery, Token Scanning Activity, Spike In Table Admin Activity
 
-### Insider Threat (17 detections)
-- **Event-based (9)**: Configuration Changes (3 types), Verbose Audit Logging Disabled, User Admin Account Change, User Account Deleted, Group Deleted, Principal Removed from Group, Account Admin Privileged Role Assignment, Metastore Admin Privilege Granted, Workspace Admin Privileged Role Assignment
-- **Behavioral (8)**: Potential Data Movement (3 types), Spike in Table Admin Activity, Secret Scanning, Access Token Created
+### Insider Threat (25 detections)
+- **Event-based (13)**: UC Privilege Or Exposure Change, Ingress Control Weakened, Admin User Account Changes, High Priority Configuration Changes, Account Level Configuration Changes, Workspace Configuration Changes, Account Admin Privileged Role Assignment, Metastore Admin Privilege Granted, Workspace Admin Privileged Role Assignment, Verbose Audit Logging Disabled, User Account Deleted, Group Deleted, Principal Removed From Group
+- **Behavioral (12)**: Workspace Export Burst, Discovery Breadth Or Novel Actions, Secret Scope Enumeration, Denied Privileged Action Burst, Potential Data Movement Commands with Explicit Credentials, Potential Data Movement Commands with SQL Queries, Potential Data Movement via Workspace Downloads, Bulk Notebook Export, Encoded Command Execution in SQL or Notebook Commands, Spike In Table Admin Activity, Secrets Discovery, Access Token Created
 
 ### Supply Chain Attacks (3 detections)
 - **Event-based (1)**: TruffleHog Scan Detected
-- **Behavioral (2)**: Token Scanning, Secret Scanning
+- **Behavioral (2)**: Token Scanning Activity, Secrets Discovery
 
 ### Potential Compromise of Databricks (6 detections)
-- **Event-based (6)**: Databricks Employee Logon, Configuration Changes (Account Level), SSO Config Changed, User Admin Account Change, Account Admin Privileged Role Assignment, Workspace Admin Privileged Role Assignment
+- **Event-based (6)**: Databricks Employee Logon, Account Level Configuration Changes, Sso Config Changed, Admin User Account Changes, Account Admin Privileged Role Assignment, Workspace Admin Privileged Role Assignment
 - **Behavioral (0)**: None
 
 ### Ransomware Attacks (9 detections)
-- **Event-based (7)**: Configuration Changes (3 types), User Account Deleted, Group Deleted, Principal Removed from Group, User Role Modified, Verbose Audit Logging Disabled
-- **Behavioral (2)**: Spike in Table Admin Activity
+- **Event-based (8)**: High Priority Configuration Changes, Account Level Configuration Changes, Workspace Configuration Changes, User Account Deleted, Group Deleted, Principal Removed From Group, User Role Modified, Verbose Audit Logging Disabled
+- **Behavioral (1)**: Spike In Table Admin Activity
 
-### Resource Abuse (3 detections)
+### Resource Abuse (4 detections)
 - **Event-based (0)**: None
-- **Behavioral (3)**: Spike in Table Admin Activity, User Account Created, Access Token Created
+- **Behavioral (4)**: API Cluster Privileged Or Ephemeral, Spike In Table Admin Activity, User Account Created, Access Token Created
 
 ---
 
@@ -190,13 +190,13 @@ These detections are planned for future implementation based on security require
   - Behavioral: 14
 
 - **Severity Distribution (Existing)**:
-  - High: 30 detections
-  - Medium: 20 detections
-  - Low: 6 detections
+  - High: 26 detections
+  - Medium: 9 detections
+  - Low: 21 detections
 
 - **Most Covered Threat Models**:
-  1. Account Takeover: 31 detections
-  2. Insider Threat: 24 detections
+  1. Account Takeover: 32 detections
+  2. Insider Threat: 25 detections
   3. Data Exfiltration: 14 detections
   4. Ransomware: 9 detections
 
