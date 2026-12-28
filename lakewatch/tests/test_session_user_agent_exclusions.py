@@ -62,6 +62,23 @@ def test_no_bare_user_agent_exclusion_in_the_session_files():
         f"{SQL_FILE.name} has a bare user-agent exclusion"
 
 
+def test_platform_join_keys_are_normalized_on_both_sides():
+    # platform_ips is keyed by the address without its port; the flow side must strip the port the same way.
+    for path in PY_NOTEBOOKS:
+        text = _read(path)
+        if "platform_ips" not in text:
+            continue
+        assert "F.col(\"source_ip_address\") == F.col(\"platform_ip\")" not in text, \
+            f"{path.name}: anti-join compares the raw source address with the stripped platform address"
+        assert "port_strip_re" in text, f"{path.name}: no port strip defined"
+        assert re.search(r'regexp_replace\(F\.col\("source_ip_address"\), port_strip_re, "\$1"\) == F\.col\("platform_ip"\)',
+                         text), f"{path.name}: anti-join does not normalize the source address"
+    text = _read(SQL_FILE)
+    assert "ON a.source_ip_address = platform.ip" not in text, "raw source address joined to the platform CTE"
+    assert text.count(f"regexp_replace(a.source_ip_address, '{PORT_STRIP}', '$1') = platform.ip") == SESSION_SQL_PRIVATE_FILTERS
+    assert text.count(f"regexp_replace(p.source_ip_address, '{PORT_STRIP}', '$1') AS ip") == SESSION_SQL_PRIVATE_FILTERS
+
+
 def test_private_regex_is_full_ipv4_and_ipv6_in_the_session_files():
     for path in PY_NOTEBOOKS + [SQL_FILE]:
         text = _read(path)

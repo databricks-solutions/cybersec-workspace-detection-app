@@ -25,6 +25,16 @@ rows:
 - {t: -298, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.63, user_agent: Databricks-Runtime/15.4}
 - {t: -297, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.64, user_agent: Databricks-Runtime/15.4}
 - {t: -296, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.65, user_agent: Databricks-Runtime/15.4}
+# Port: portfl signs in from four public addresses and from 198.51.100.201:443, which is platform egress (the bare address is
+# shared by three principals), so portfl has four addresses (miss).
+- {t: -500, service_name: accounts, action_name: login, email: portfl@corp.example, ip: 198.51.100.71, user_agent: Mozilla/5.0}
+- {t: -450, service_name: accounts, action_name: login, email: portfl@corp.example, ip: 198.51.100.72, user_agent: Mozilla/5.0}
+- {t: -400, service_name: accounts, action_name: login, email: portfl@corp.example, ip: 198.51.100.73, user_agent: Mozilla/5.0}
+- {t: -350, service_name: accounts, action_name: login, email: portfl@corp.example, ip: 198.51.100.74, user_agent: Mozilla/5.0}
+- {t: -330, service_name: accounts, action_name: login, email: portfl@corp.example, ip: "198.51.100.201:443", user_agent: Mozilla/5.0}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-r1, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-r2, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-r3, ip: 198.51.100.201, repeat: 210}
 
 expect:
   hits:
@@ -32,3 +42,4 @@ expect:
   - {actor: spoof-fl@corp.example, distinct_ips: '5'}
   misses:
   - {actor: traveller@corp.example}
+  - {actor: portfl@corp.example}

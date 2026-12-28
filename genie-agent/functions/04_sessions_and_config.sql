@@ -68,7 +68,7 @@ RETURN
              MAX(inhouse_auth) AS inhouse_peak,
              COUNT(principal) AS principals
       FROM (
-        SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
+        SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                to_date(p.event_time) AS auth_day,
                count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
                count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
@@ -76,15 +76,15 @@ RETURN
         WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
           AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
                OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-        GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+        GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
       ) AS platform_principal_days
       GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+    HAVING (ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
             AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
         OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
-  ) AS platform ON a.source_ip_address = platform.ip
+  ) AS platform ON regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') = platform.ip
   WHERE a.event_time BETWEEN start_time AND end_time
     AND a.service_name = 'accounts'
     -- Entra (aad*) and OAuth (oidc*, mintOAuthToken) logins are how service principals and
@@ -177,7 +177,7 @@ RETURN
              MAX(inhouse_auth) AS inhouse_peak,
              COUNT(principal) AS principals
       FROM (
-        SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
+        SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                to_date(p.event_time) AS auth_day,
                count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
                count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
@@ -185,15 +185,15 @@ RETURN
         WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
           AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
                OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-        GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+        GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
       ) AS platform_principal_days
       GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+    HAVING (ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
             AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
         OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
-  ) AS platform ON a.source_ip_address = platform.ip
+  ) AS platform ON regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') = platform.ip
     WHERE a.event_time BETWEEN start_time AND end_time
       AND a.service_name = 'accounts'
       AND a.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
@@ -270,7 +270,7 @@ RETURN
              MAX(inhouse_auth) AS inhouse_peak,
              COUNT(principal) AS principals
       FROM (
-        SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
+        SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                to_date(p.event_time) AS auth_day,
                count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
                count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
@@ -278,15 +278,15 @@ RETURN
         WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
           AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
                OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-        GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+        GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
       ) AS platform_principal_days
       GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+    HAVING (ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
             AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
         OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
-  ) AS platform ON a.source_ip_address = platform.ip
+  ) AS platform ON regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') = platform.ip
   WHERE a.event_time BETWEEN start_time AND end_time
     -- Sign-ins only: counting every API call let one person's CLI session read as many credentials.
     AND a.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',

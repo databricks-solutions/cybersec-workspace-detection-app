@@ -38,6 +38,13 @@ rows:
    request_params: {tokenId: tok-priv, authenticationMethod: API_EXT_PAT_TOKEN}}
 - {t: -299, service_name: accounts, action_name: tokenLogin, email: priv-rt@corp.example, ip: 10.9.9.10, user_agent: Databricks-Runtime/15.4,
    request_params: {tokenId: tok-priv, authenticationMethod: API_EXT_PAT_TOKEN}}
+# Platform egress written with a port: the shared address 198.51.100.201 (three principals at the bare address) is the same
+# platform IP as portuser's sign-in from 198.51.100.201:443, so that sign-in is not a second network (miss).
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-p1, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-p2, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-p3, ip: 198.51.100.201, repeat: 210}
+- {t: -300, service_name: accounts, action_name: login, email: portuser@corp.example, ip: "198.51.100.201:443", user_agent: Mozilla/5.0, session_id: sess-port}
+- {t: -299, service_name: accounts, action_name: login, email: portuser@corp.example, ip: 203.0.113.91, user_agent: Mozilla/5.0, session_id: sess-port}
 
 expect:
   hits:
@@ -48,3 +55,4 @@ expect:
   - {credential_id: sess-2}
   - {credential_id: pat-dana}
   - {credential_id: tok-priv}
+  - {credential_id: sess-port}

@@ -57,6 +57,8 @@ def session_hijack_high_session_count(earliest: str=None, latest: str = None, th
     # forms of those, and IPv6 unique-local (fc00::/7), link-local (fe80::/10) and loopback (::1).
     private_ip_regex = (r'^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])'
                         r'|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+    # A flow's source address may carry a port (IPv4 a.b.c.d:port); platform_ips is keyed without it, so both sides strip it.
+    port_strip_re = r'^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$'
 
     # Databricks-internal service clients only. A bare "databricks" used to be in this list; it
     # matched databricks-cli and the databricks-sdk-* clients (case-sensitive), so an actor's own
@@ -91,7 +93,7 @@ def session_hijack_high_session_count(earliest: str=None, latest: str = None, th
     # often (at most 60 a day on the reference workspace). Looks back 2 days before the window so a short window
     # still sees a full day of service traffic.
     from pyspark.sql import functions as _F
-    _ip = _F.col("source_ip_address")
+    _ip = _F.regexp_replace(_F.col("source_ip_address"), port_strip_re, '$1')
     _internal = _F.col("request_params.authenticationMethod").isin("API_INT_PAT_TOKEN", "API_INHOUSE_OAUTH_TOKEN")
     _inhouse = _F.col("action_name").isin("workspaceInHouseOAuthClientAuthentication",
                                            "accountInHouseOAuthClientAuthentication")
@@ -112,7 +114,7 @@ def session_hijack_high_session_count(earliest: str=None, latest: str = None, th
         .groupBy("_ip")
         .agg(_F.sum("_internal_day").alias("_internal"), _F.sum("_inhouse_day").alias("_inhouse"),
              _F.max(_F.col("_shared").cast("int")).alias("_shared"))
-        .filter((_F.col("_ip").rlike(r"^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])") & ((_F.col("_internal") > 0) | (_F.col("_inhouse") > 0)))
+        .filter((_F.col("_ip").rlike(private_ip_regex) & ((_F.col("_internal") > 0) | (_F.col("_inhouse") > 0)))
                 | (_F.col("_shared") == 1))
         .select(_F.col("_ip").alias("platform_ip")))
 
@@ -125,7 +127,7 @@ def session_hijack_high_session_count(earliest: str=None, latest: str = None, th
         .filter(F.col("user_identity.email").isNotNull()) \
         .filter(~(F.coalesce(F.col("user_agent"), F.lit("")).rlike(known_ua_regex)
                   & F.col("source_ip_address").rlike(private_ip_regex))) \
-        .join(platform_ips, F.col("source_ip_address") == F.col("platform_ip"), "left_anti") \
+        .join(platform_ips, F.regexp_replace(F.col("source_ip_address"), port_strip_re, "$1") == F.col("platform_ip"), "left_anti") \
         .select(
             F.col("user_identity.email").alias("email"),
             "event_time",

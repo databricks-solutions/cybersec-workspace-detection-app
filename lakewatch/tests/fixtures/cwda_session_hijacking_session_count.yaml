@@ -26,6 +26,15 @@ rows:
 - {t: -202, service_name: accounts, action_name: tokenLogin, email: svc-s3@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s3}}
 - {t: -203, service_name: accounts, action_name: tokenLogin, email: svc-s4@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s4}}
 - {t: -204, service_name: accounts, action_name: tokenLogin, email: svc-s5@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s5}}
+# Port: five credentials from 198.51.100.201:443 (the bare address is shared platform egress: three principals) are platform egress (miss).
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-q1, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-q2, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-q3, ip: 198.51.100.201, repeat: 210}
+- {t: -200, service_name: accounts, action_name: tokenLogin, email: svc-p1@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p1}}
+- {t: -201, service_name: accounts, action_name: tokenLogin, email: svc-p2@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p2}}
+- {t: -202, service_name: accounts, action_name: tokenLogin, email: svc-p3@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p3}}
+- {t: -203, service_name: accounts, action_name: tokenLogin, email: svc-p4@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p4}}
+- {t: -204, service_name: accounts, action_name: tokenLogin, email: svc-p5@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p5}}
 
 expect:
   hits:
@@ -33,3 +42,4 @@ expect:
   - {source_ip: 203.0.113.95, distinct_sessions: '5'}
   misses:
   - {source_ip: 198.51.100.200}
+  - {source_ip: '198.51.100.201:443'}
