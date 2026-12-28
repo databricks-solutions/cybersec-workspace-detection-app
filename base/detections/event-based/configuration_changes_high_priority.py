@@ -78,8 +78,11 @@ def configuration_changes_high_priority(earliest:str = None, latest: str = None)
     # the same request as another one through, so pair keys and values by position. Values are not
     # escaped (a list setting's value can contain a comma), so they are paired only when the key and
     # value token counts match; otherwise the key is still reported, with its value unknown.
-    disables_control = expr("""exists(transform(split(COALESCE(request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key IN ('enableVerboseAuditLogs', 'enableIpAccessLists')
-                                              AND lower(c.value) = 'false')""")
+    disables_control = expr("""(exists(transform(split(COALESCE(request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key IN ('enableVerboseAuditLogs', 'enableIpAccessLists')
+                                              AND lower(c.value) = 'false')
+                                              OR (size(split(COALESCE(request_params['workspaceConfKeys'], ''), ',')) <> size(split(COALESCE(request_params['workspaceConfValues'], ''), ','))
+                                                  AND exists(split(COALESCE(request_params['workspaceConfKeys'], ''), ','), k -> trim(k) IN ('enableVerboseAuditLogs', 'enableIpAccessLists'))
+                                                  AND lower(COALESCE(request_params['workspaceConfValues'], '')) RLIKE '(^|,) *false *(,|$)'))""")
     key_changed = lambda key: expr(f"""exists(transform(split(COALESCE(request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key = '{key}')""")
 
     df = spark.table("system.access.audit")

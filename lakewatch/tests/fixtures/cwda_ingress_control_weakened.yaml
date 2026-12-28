@@ -37,6 +37,15 @@ rows:
 - {t: -11, service_name: clusters, action_name: list, email: intruder@ext.example, ip: 198.51.100.88, workspace_id: '1000'}
 # miss: the denied identity was bob; a different identity later succeeds from that IP
 - {t: -14, service_name: clusters, action_name: list, email: carol@corp.example, ip: 198.51.100.99, workspace_id: '1000'}
+# hit 5: a bundled change switches the IP access lists off; another value holds a comma, so the pairing is unknown
+- {t: -45, service_name: accounts, action_name: workspaceConfEdit, email: ops2@corp.example, ip: 203.0.113.60,
+   request_params: {workspaceConfKeys: 'enableIpAccessLists,allowedRanges', workspaceConfValues: 'false,10.0.0.0/8,192.0.2.0/24'}}
+# miss: the same bundle shape with the IP access lists on
+- {t: -45, service_name: accounts, action_name: workspaceConfEdit, email: ops3@corp.example, ip: 192.0.2.30,
+   request_params: {workspaceConfKeys: 'enableIpAccessLists,allowedRanges', workspaceConfValues: 'true,10.0.0.0/8,192.0.2.0/24'}}
+# miss: counts match and the false belongs to another setting
+- {t: -45, service_name: accounts, action_name: workspaceConfEdit, email: ops4@corp.example, ip: 192.0.2.31,
+   request_params: {workspaceConfKeys: 'enableIpAccessLists,maxTokenLifetimeDays', workspaceConfValues: 'true,false'}}
 inbound_rows:
 - {t: -2000, ip: 198.51.100.66, authenticated_as: attacker@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
 - {t: -3000, ip: 198.51.100.77, authenticated_as: probe@ext.example, policy_outcome: DENIED, workspace_id: '1000'}
@@ -53,6 +62,7 @@ expect:
   - {actor: eve@corp.example, reason: first_ingress_change_by_principal}
   - {actor: netadmin@corp.example, reason: denied_source_now_allowed, denied_source_ip: 198.51.100.66}
   - {actor: netadmin@corp.example, reason: enforcement_moved_to_dry_run, denied_source_ip: 198.51.100.77}
+  - {actor: ops2@corp.example, reason: control_removed_or_disabled, change_kind: workspace_ip_access_lists_disabled}
   misses:
   - {actor: netadmin@corp.example, reason: first_ingress_change_by_principal}
   - {actor: netadmin@corp.example, reason: ingress_change_from_new_ip}
@@ -60,3 +70,5 @@ expect:
   - {denied_source_ip: 198.51.100.88}
   - {denied_source_ip: 198.51.100.99}
   - {actor: bbbbbbbb-0000-4000-8000-000000000002}
+  - {actor: ops3@corp.example}
+  - {actor: ops4@corp.example}

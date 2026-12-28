@@ -117,12 +117,20 @@ def ingress_control_weakened(earliest: str = None, latest: str = None):
                  WHEN a.action_name = 'deleteIpAccessList' THEN 'ip_access_list_deleted'
                  WHEN a.action_name IN ('createIpAccessList', 'updateIpAccessList', 'replaceIpAccessList')
                    THEN 'ip_access_list_changed'
-                 -- workspaceConfEdit bundles keys and values as comma-joined lists: pair them only when the counts match
-                 WHEN size(split(coalesce(a.request_params['workspaceConfKeys'], ''), ','))
-                        = size(split(coalesce(a.request_params['workspaceConfValues'], ''), ','))
-                      AND exists(sequence(0, size(split(coalesce(a.request_params['workspaceConfKeys'], ''), ',')) - 1),
-                                 i -> trim(split(a.request_params['workspaceConfKeys'], ',')[i]) = 'enableIpAccessLists'
-                                      AND lower(trim(split(a.request_params['workspaceConfValues'], ',')[i])) = 'false')
+                 -- workspaceConfEdit bundles keys and values as comma-joined lists. Pair them by position when the
+                 -- counts match. When they do not (a value holds a comma) the pairing is unknown, so a standalone false
+                 -- in the values counts as disabled: the conservative reading, never 'changed' (dropped by weakening).
+                 WHEN a.action_name = 'workspaceConfEdit'
+                  AND coalesce(a.request_params['workspaceConfKeys'], '') LIKE '%enableIpAccessLists%'
+                  AND (
+                    (size(split(coalesce(a.request_params['workspaceConfKeys'], ''), ','))
+                       = size(split(coalesce(a.request_params['workspaceConfValues'], ''), ','))
+                     AND exists(sequence(0, size(split(coalesce(a.request_params['workspaceConfKeys'], ''), ',')) - 1),
+                                i -> trim(split(a.request_params['workspaceConfKeys'], ',')[i]) = 'enableIpAccessLists'
+                                     AND lower(trim(split(a.request_params['workspaceConfValues'], ',')[i])) = 'false'))
+                    OR (size(split(coalesce(a.request_params['workspaceConfKeys'], ''), ','))
+                          <> size(split(coalesce(a.request_params['workspaceConfValues'], ''), ','))
+                        AND lower(coalesce(a.request_params['workspaceConfValues'], '')) RLIKE '(^|,) *false *(,|$)'))
                    THEN 'workspace_ip_access_lists_disabled'
                  ELSE 'workspace_ip_access_lists_changed'
                END AS change_kind,

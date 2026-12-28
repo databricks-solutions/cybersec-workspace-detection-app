@@ -79,7 +79,7 @@
 # MAGIC | User/SPN added to a child group of a monitored admin group | `addPrincipalToGroup` or `addPrincipalsToGroup` | Transitive child group resolution (one level) |
 # MAGIC | Any group membership change (no widget configured) | `addPrincipalToGroup` or `addPrincipalsToGroup` | All account-level group events captured for triage |
 # MAGIC
-# MAGIC **Optional:** set the `admin_groups` widget with comma-separated group names (e.g., `admins,account-administrators`) to scope group alerts. If left empty, all account-level group membership additions are captured.
+# MAGIC **Optional:** set the `admin_groups` widget with comma-separated group names (e.g., `admins,account-administrators`) to scope group alerts. If left empty, group additions are matched by name against `admin_group_pattern` (default `(?i)admin`), so only groups whose name looks like an admin group are captured, not every group add.
 # MAGIC
 # MAGIC ### ❌ Uncovered Cases (NOT Detected)
 # MAGIC

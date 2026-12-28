@@ -1,0 +1,21 @@
+# Verbose audit logging switched off. A workspaceConfEdit can bundle several settings, and the value list is
+# comma-joined too, so a value that holds a comma shifts the positions and the pairing is unknown.
+# Hits: a plain disable; a disable bundled with a comma-valued setting (the pairing is unknown, a standalone false is
+# presumed to be the disable; the old rule missed it and reported 'enabled'); the plain disable in a second position.
+# Near misses: a plain re-enable; a bundled change whose value is unknown and holds no false (never reported as enabled).
+rows:
+- {t: -60, service_name: accounts, action_name: workspaceConfEdit, email: admin@corp.example, ip: 192.0.2.10,
+   request_params: {workspaceConfKeys: 'enableVerboseAuditLogs,maxTokenLifetimeDays', workspaceConfValues: 'false,30'}}
+- {t: -50, service_name: accounts, action_name: workspaceConfEdit, email: ops@corp.example, ip: 192.0.2.11,
+   request_params: {workspaceConfKeys: 'maxTokenLifetimeDays,enableVerboseAuditLogs', workspaceConfValues: '30,true'}}
+- {t: -40, service_name: accounts, action_name: workspaceConfEdit, email: bundler@corp.example, ip: 203.0.113.20,
+   request_params: {workspaceConfKeys: 'enableVerboseAuditLogs,allowedRanges', workspaceConfValues: 'false,10.0.0.0/8,192.0.2.0/24'}}
+- {t: -30, service_name: accounts, action_name: workspaceConfEdit, email: unknown@corp.example, ip: 203.0.113.21,
+   request_params: {workspaceConfKeys: 'enableVerboseAuditLogs,allowedRanges', workspaceConfValues: 'true,10.0.0.0/8,192.0.2.0/24'}}
+expect:
+  hits:
+  - {actor: admin@corp.example, set_to: 'false', severity: 'CRITICAL - audit logging disabled, visibility gap starts here'}
+  - {actor: bundler@corp.example, set_to: 'false'}
+  misses:
+  - {actor: ops@corp.example}
+  - {actor: unknown@corp.example}

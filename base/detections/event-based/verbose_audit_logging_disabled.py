@@ -70,9 +70,10 @@ def verbose_audit_disabled(earliest:str = None, latest: str = None):
     # request changes several settings, so look for the pair anywhere in the list instead of
     # comparing the whole string (which let "...,enableVerboseAuditLogs" / "...,false" through).
     # Values are not escaped: a list setting's value can contain a comma and shift the positions.
-    # Setting names never contain a comma, so values are paired only when the token counts match;
-    # otherwise the value is unknown and configuration_changes_high_priority reports the edit by key.
-    verbose_value = expr("""try_element_at(filter(transform(split(COALESCE(request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key = 'enableVerboseAuditLogs'), 1).value""")
+    # Setting names never contain a comma, so values are paired only when the token counts match.
+    # Otherwise the value is unknown: a standalone false in the values is treated as disabled (presumed),
+    # and an unknown value is never reported as enabled.
+    verbose_value = expr("""CASE WHEN size(split(COALESCE(request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(request_params['workspaceConfValues'], ''), ',')) THEN try_element_at(filter(transform(split(COALESCE(request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', trim(try_element_at(split(COALESCE(request_params['workspaceConfValues'], ''), ','), i + 1)))), c -> c.key = 'enableVerboseAuditLogs'), 1).value WHEN exists(split(COALESCE(request_params['workspaceConfKeys'], ''), ','), k -> trim(k) = 'enableVerboseAuditLogs') AND lower(COALESCE(request_params['workspaceConfValues'], '')) RLIKE '(^|,) *false *(,|$)' THEN 'false' END""")
 
     df_filtered = df.filter(
         (col("action_name").isin("workspaceConfEdit")) &
@@ -84,7 +85,8 @@ def verbose_audit_disabled(earliest:str = None, latest: str = None):
         when(col("response.status_code") == 200, "Success").otherwise("Failure").alias("STATUS"),
         col("user_identity.email").alias("SRC_USER"),
         lit("enableVerboseAuditLogs").alias("CONF_KEY"),
-        when(lower(verbose_value) == "false", "Disabled").otherwise("Enabled").alias("CONF_VALUE"),
+        when(lower(verbose_value) == "false", "Disabled").when(lower(verbose_value) == "true", "Enabled")
+                                 .otherwise("Unknown").alias("CONF_VALUE"),
         col("audit_level").alias("AUDIT_LEVEL"),
         col("source_ip_address").alias("SRC_IP"),
         col("user_agent").alias("USER_AGENT")
