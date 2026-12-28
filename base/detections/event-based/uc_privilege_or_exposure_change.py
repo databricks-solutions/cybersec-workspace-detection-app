@@ -25,13 +25,16 @@
 # MAGIC       a Delta Sharing share or recipient created, or a Lakebase superuser role.
 # MAGIC     objective: 'Each of these is rare and change-managed in normal operation. In the run window
 # MAGIC       the rule reports updateMetastore changing external_access_enabled; updatePermissions
-# MAGIC       whose changes include EXTERNAL_USE (which lets outside engines vend credentials), ALL_PRIVILEGES
-# MAGIC       or MANAGE, or ''account users''; createShare and createRecipient (refused attempts included);
-# MAGIC       and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or
-# MAGIC       refused. Databricks-internal control-plane services (by user agent, from a private or
-# MAGIC       absent source IP) and grants on the Databricks-managed system catalog are excluded.
-# MAGIC       An event feed: escalate when temporary credential vending or new-client reads of the
-# MAGIC       securable follow. False positives: planned platform changes (match them to change tickets).'
+# MAGIC       that add an EXTERNAL_USE_* privilege (which lets outside engines vend credentials),
+# MAGIC       ALL_PRIVILEGES or MANAGE to a principal, or add any privilege to the principal ''account
+# MAGIC       users'' (privileges are matched as whole names in the add lists; a principal''s name
+# MAGIC       is never read as a privilege, and revokes do not count); createShare and createRecipient
+# MAGIC       (refused attempts included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER
+# MAGIC       or bypassrls, or refused. Databricks-internal control-plane services (by user agent,
+# MAGIC       from a private or absent source IP) and grants on the Databricks-managed system catalog
+# MAGIC       are excluded. An event feed: escalate when temporary credential vending or new-client
+# MAGIC       reads of the securable follow. False positives: planned platform changes (match them
+# MAGIC       to change tickets).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     - MITRE.T1537.Transfer_Data_to_Cloud_Account
@@ -78,11 +81,19 @@ def uc_privilege_or_exposure_change(earliest: str = None, latest: str = None):
                  CASE WHEN a.action_name = 'updateMetastore' THEN 'external_access_toggled'
                       WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'
                       WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'
-                      WHEN upper(a.request_params['changes']) LIKE '%EXTERNAL_USE%' THEN 'external_use_grant'
-                      WHEN upper(a.request_params['changes']) RLIKE 'ALL_PRIVILEGES|MANAGE' THEN 'all_privileges_grant'
+                      WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'
+                      WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'
                       ELSE 'account_users_grant' END AS change_kind,
                  coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable
-          FROM {audit} AS a
+          -- changes is parsed once: grants is [{{principal, add, remove}}]; privs is every privilege in an add list.
+          -- Privileges are matched as whole array elements, so a principal's name is never read as a privilege.
+          FROM (
+            SELECT y.*, flatten(transform(y.grants, g -> g.add)) AS privs
+            FROM (
+              SELECT x.*, from_json(x.request_params['changes'], 'ARRAY<STRUCT<principal: STRING, add: ARRAY<STRING>>>') AS grants
+              FROM {audit} AS x
+            ) AS y
+          ) AS a
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             -- Databricks-internal control-plane services (they manage default grants on their own objects). The user
             -- agent is set by the caller, so it excludes a row only when the source is also private or absent.
@@ -94,8 +105,9 @@ def uc_privilege_or_exposure_change(earliest: str = None, latest: str = None):
                   AND a.request_params['external_access_enabled'] IS NOT NULL)
                  OR (a.service_name = 'unityCatalog' AND a.action_name IN ('createShare', 'createRecipient'))
                  OR (a.service_name = 'unityCatalog' AND a.action_name = 'updatePermissions'
-                     AND (upper(coalesce(a.request_params['changes'], '')) RLIKE 'EXTERNAL_USE|ALL_PRIVILEGES|MANAGE'
-                          OR lower(coalesce(a.request_params['changes'], '')) LIKE '%account users%'))
+                     AND (exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE'))
+                          OR exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE'))
+                          OR exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0)))
                  OR (a.service_name = 'postgres' AND a.action_name IN ('createRole', 'updateRole')
                      AND (to_json(a.request_params) RLIKE 'DATABRICKS_SUPERUSER|bypassrls[^,}}]{{0,6}}true'
                           OR a.response.status_code <> 200)))

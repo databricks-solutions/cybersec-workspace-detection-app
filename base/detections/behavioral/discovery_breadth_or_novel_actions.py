@@ -104,10 +104,20 @@ def discovery_breadth_or_novel_actions(earliest: str = None, latest: str = None)
             AND l.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
                                   'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
         ),
+        -- History older than 7 days: a discovery event or a sign-in that is itself 7+ days old. (sign_in_ips reaches
+        -- back 32 days but stops 2 hours before the run, so a sign-in from yesterday must not satisfy this gate.)
+        sign_in_old AS (
+          SELECT DISTINCT l.user_identity.email AS actor
+          FROM {audit} AS l
+          WHERE l.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND l.event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 9990 MINUTES)
+            AND l.user_identity.email IN (SELECT actor FROM actors)
+            AND l.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
+                                  'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
+        ),
         old_enough AS (
           SELECT actor FROM ev WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 9990 MINUTES) GROUP BY actor
           UNION
-          SELECT actor FROM sign_in_ips
+          SELECT actor FROM sign_in_old
         ),
         base_act AS (
           SELECT DISTINCT actor, service_name, action_name FROM ev

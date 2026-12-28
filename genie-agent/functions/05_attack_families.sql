@@ -571,6 +571,10 @@ RETURN
     JOIN trig AS t ON t.src_ip = f.src_ip AND t.how <> 'revokeDbToken' AND t.trigger_actor <> f.actor
      AND t.t BETWEEN f.first_use - INTERVAL 15 MINUTES AND f.first_use
   ),
+  -- Shared NAT or egress: 5 or more principals authenticated from the IP in the history window.
+  shared_ips AS (
+    SELECT src_ip FROM auth GROUP BY src_ip HAVING count(DISTINCT actor) >= 5
+  ),
   after_revoke AS (
     SELECT min(a.event_time) AS event_time, a.actor, a.src_ip, a.credential, 'after_revokeDbToken' AS trigger_action,
            t.trigger_actor, t.t AS trigger_time
@@ -579,6 +583,13 @@ RETURN
     JOIN auth AS a ON a.src_ip = u.src_ip AND a.event_time > t.t + INTERVAL 30 SECONDS
     LEFT ANTI JOIN platform_ips AS pi ON pi.ip = a.src_ip
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
+      -- The revoked token still working is always a finding. Any other credential is one only when it has never
+      -- authenticated from this IP before the revocation (a user behind a NAT who has always logged in from it
+      -- is not), and the IP is not shared by 5 or more principals.
+      AND (a.credential = t.revoked
+           OR (NOT EXISTS (SELECT 1 FROM auth AS pre
+                           WHERE pre.src_ip = a.src_ip AND pre.credential = a.credential AND pre.event_time < t.t)
+               AND NOT EXISTS (SELECT 1 FROM shared_ips AS sh WHERE sh.src_ip = a.src_ip)))
     GROUP BY a.actor, a.src_ip, a.credential, t.trigger_actor, t.t
   ),
   findings AS (
@@ -697,10 +708,20 @@ RETURN
       AND l.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
                             'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
   ),
+  -- History older than 7 days: a discovery event or a sign-in that is itself 7+ days old. (sign_in_ips reaches
+  -- back 32 days but stops 2 hours before the run, so a sign-in from yesterday must not satisfy this gate.)
+  sign_in_old AS (
+    SELECT DISTINCT l.user_identity.email AS actor
+    FROM system.access.audit AS l
+    WHERE l.event_time >= (window_start - INTERVAL 45990 MINUTES) AND l.event_time < (window_start - INTERVAL 9990 MINUTES)
+      AND l.user_identity.email IN (SELECT actor FROM actors)
+      AND l.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
+                            'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
+  ),
   old_enough AS (
     SELECT actor FROM ev WHERE event_time < (window_start - INTERVAL 9990 MINUTES) GROUP BY actor
     UNION
-    SELECT actor FROM sign_in_ips
+    SELECT actor FROM sign_in_old
   ),
   base_act AS (
     SELECT DISTINCT actor, service_name, action_name FROM ev
@@ -1995,8 +2016,19 @@ RETURNS TABLE (
 COMMENT 'Unity Catalog metadata enumeration far above the principal''s own baseline -- list and get calls, schema breadth, or credential listings across workspaces. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_metadata_enumeration_burst. Use for: Unity Catalog enumeration, listing tables and schemas in bulk, metadata discovery spike, storage credential listing.'
 RETURN
   WITH uc AS (
-    SELECT a.user_identity.email AS actor, a.event_time, a.action_name, a.workspace_id, a.source_ip_address,
-           concat_ws('.', a.request_params['catalog_name'], a.request_params['schema_name']) AS schema_key
+    -- Account-level rows carry workspace_id '0'; the real workspace is in request_params. getTable has no
+    -- catalog_name / schema_name: its table is in full_name_arg (catalog.schema.table). Databricks-internal
+    -- temporary-table catalogs (__databricks...) are not customer schemas and do not count toward breadth.
+    SELECT a.user_identity.email AS actor, a.event_time, a.action_name,
+           coalesce(nullif(CAST(a.request_params['workspace_id'] AS STRING), '0'),
+                    nullif(CAST(a.workspace_id AS STRING), '0')) AS ws,
+           a.source_ip_address,
+           CASE WHEN startswith(coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0], ''), '__databricks')
+                THEN NULL
+                ELSE nullif(concat_ws('.',
+                                      coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0]),
+                                      coalesce(a.request_params['schema_name'], split(a.request_params['full_name_arg'], '[.]')[1])), '')
+           END AS schema_key
     FROM system.access.audit AS a
     WHERE a.service_name = 'unityCatalog'
       AND a.action_name IN ('listCatalogs', 'listSchemas', 'listTables', 'listTableSummaries', 'getTable',
@@ -2008,10 +2040,10 @@ RETURN
     SELECT actor, window(event_time, '15 minutes').start AS bucket,
            count(*) AS calls,
            count(DISTINCT schema_key) AS schemas,
-           count(DISTINCT workspace_id) AS workspaces,
+           count(DISTINCT ws) AS workspaces,
            count_if(action_name IN ('listStorageCredentials', 'listExternalLocations')) AS cred_listings,
            count(DISTINCT CASE WHEN action_name IN ('listStorageCredentials', 'listExternalLocations')
-                               THEN workspace_id END) AS cred_workspaces,
+                               THEN ws END) AS cred_workspaces,
            concat_ws(', ', slice(array_sort(collect_set(source_ip_address)), 1, 5)) AS source_ips,
            max(event_time) AS last_time
     FROM uc GROUP BY actor, window(event_time, '15 minutes').start
@@ -2070,11 +2102,19 @@ RETURN
            CASE WHEN a.action_name = 'updateMetastore' THEN 'external_access_toggled'
                 WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'
                 WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'
-                WHEN upper(a.request_params['changes']) LIKE '%EXTERNAL_USE%' THEN 'external_use_grant'
-                WHEN upper(a.request_params['changes']) RLIKE 'ALL_PRIVILEGES|MANAGE' THEN 'all_privileges_grant'
+                WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'
+                WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'
                 ELSE 'account_users_grant' END AS change_kind,
            coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable
-    FROM system.access.audit AS a
+    -- changes is parsed once: grants is [{principal, add, remove}]; privs is every privilege in an add list.
+    -- Privileges are matched as whole array elements, so a principal's name is never read as a privilege.
+    FROM (
+      SELECT y.*, flatten(transform(y.grants, g -> g.add)) AS privs
+      FROM (
+        SELECT x.*, from_json(x.request_params['changes'], 'ARRAY<STRUCT<principal: STRING, add: ARRAY<STRING>>>') AS grants
+        FROM system.access.audit AS x
+      ) AS y
+    ) AS a
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
       -- Databricks-internal control-plane services (they manage default grants on their own objects). The user
       -- agent is set by the caller, so it excludes a row only when the source is also private or absent.
@@ -2086,8 +2126,9 @@ RETURN
             AND a.request_params['external_access_enabled'] IS NOT NULL)
            OR (a.service_name = 'unityCatalog' AND a.action_name IN ('createShare', 'createRecipient'))
            OR (a.service_name = 'unityCatalog' AND a.action_name = 'updatePermissions'
-               AND (upper(coalesce(a.request_params['changes'], '')) RLIKE 'EXTERNAL_USE|ALL_PRIVILEGES|MANAGE'
-                    OR lower(coalesce(a.request_params['changes'], '')) LIKE '%account users%'))
+               AND (exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE'))
+                    OR exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE'))
+                    OR exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0)))
            OR (a.service_name = 'postgres' AND a.action_name IN ('createRole', 'updateRole')
                AND (to_json(a.request_params) RLIKE 'DATABRICKS_SUPERUSER|bypassrls[^,}]{0,6}true'
                     OR a.response.status_code <> 200)))

@@ -26,11 +26,15 @@
 # MAGIC     objective: 'Links stolen-credential use to the harvest and checks containment. In the
 # MAGIC       run window the rule reports: the first authentication (in 32 days) of a principal''s
 # MAGIC       credential from a public IP where, in the 15 minutes before, a different principal read
-# MAGIC       a secret or exported a credential-shaped file; and, after a revokeDbToken, any authentication
-# MAGIC       from an IP that had used the revoked token -- with another credential, or the revoked
-# MAGIC       token itself. Platform egress IPs are excluded (every job of a workspace shares them).
-# MAGIC       False positives: a CI host that reads a secret and then authenticates as the service
-# MAGIC       principal whose secret it holds; pipelines rotating between two tokens.'
+# MAGIC       a secret or exported a credential-shaped file; and, after a revokeDbToken, an authentication
+# MAGIC       from an IP that had used the revoked token, where the credential is the revoked token
+# MAGIC       itself, or a different credential that had not authenticated from that IP before the
+# MAGIC       revocation. The after-revoke arm skips shared NAT and egress: an IP that 5 or more principals
+# MAGIC       authenticated from in the history window is not reported there, so a user behind a corporate
+# MAGIC       NAT is not flagged. Platform egress IPs are excluded everywhere (every job of a workspace
+# MAGIC       shares them). False positives: a CI host that reads a secret and then authenticates
+# MAGIC       as the service principal whose secret it holds; pipelines rotating between two tokens;
+# MAGIC       a new hire''s first login from a small shared office IP after a revocation.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
@@ -130,6 +134,10 @@ def credential_pivot_same_source(earliest: str = None, latest: str = None):
           JOIN trig AS t ON t.src_ip = f.src_ip AND t.how <> 'revokeDbToken' AND t.trigger_actor <> f.actor
            AND t.t BETWEEN f.first_use - INTERVAL 15 MINUTES AND f.first_use
         ),
+        -- Shared NAT or egress: 5 or more principals authenticated from the IP in the history window.
+        shared_ips AS (
+          SELECT src_ip FROM auth GROUP BY src_ip HAVING count(DISTINCT actor) >= 5
+        ),
         after_revoke AS (
           SELECT min(a.event_time) AS event_time, a.actor, a.src_ip, a.credential, 'after_revokeDbToken' AS trigger_action,
                  t.trigger_actor, t.t AS trigger_time
@@ -138,6 +146,13 @@ def credential_pivot_same_source(earliest: str = None, latest: str = None):
           JOIN auth AS a ON a.src_ip = u.src_ip AND a.event_time > t.t + INTERVAL 30 SECONDS
           LEFT ANTI JOIN platform_ips AS pi ON pi.ip = a.src_ip
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
+            -- The revoked token still working is always a finding. Any other credential is one only when it has never
+            -- authenticated from this IP before the revocation (a user behind a NAT who has always logged in from it
+            -- is not), and the IP is not shared by 5 or more principals.
+            AND (a.credential = t.revoked
+                 OR (NOT EXISTS (SELECT 1 FROM auth AS pre
+                                 WHERE pre.src_ip = a.src_ip AND pre.credential = a.credential AND pre.event_time < t.t)
+                     AND NOT EXISTS (SELECT 1 FROM shared_ips AS sh WHERE sh.src_ip = a.src_ip)))
           GROUP BY a.actor, a.src_ip, a.credential, t.trigger_actor, t.t
         ),
         findings AS (
