@@ -1,7 +1,7 @@
 catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwdf_discovery_breadth_or_novel_actions
-description: One principal suddenly surveys many surfaces -- several discovery families from a new source IP, or
+description: One principal suddenly surveys many surfaces -- five or more discovery families from a new source IP, or
   several discovery actions it has never performed.
 severity: Medium
 category: Behavioral
@@ -10,7 +10,7 @@ objective: >-
   Reconnaissance after a credential is taken. An attacker with a new credential surveys every surface in minutes
   (secrets, storage credentials and external locations, connections, Unity Catalog metadata, Delta Sharing, query
   history and run output, repos and git credentials, workspace export); a person or pipeline uses a narrow,
-  repeating set. Per principal and source IP in the run window the rule reports either at least 3 discovery families
+  repeating set. Per principal and source IP in the run window the rule reports either at least 5 discovery families
   from a public IP the principal did not sign in from in the 32 days before, or -- for service principals and
   non-browser clients -- at least 3 discovery actions the principal never performed in the 32 days before.
   Principals with no history older than 7 days are skipped (everything is new to them); a sign-in older than 7 days
@@ -106,7 +106,7 @@ batch:
                actions,
                first_time
         FROM scored
-        WHERE (families >= 3 AND new_ip)
+        WHERE (families >= 5 AND new_ip)
            OR (new_action_types >= 3 AND (actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR non_browser))
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)

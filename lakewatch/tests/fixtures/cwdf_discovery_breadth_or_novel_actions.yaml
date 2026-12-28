@@ -1,7 +1,9 @@
-# Planted: alice surveys 4 families from a new public IP; an SP performs 3 discovery actions it never did.
-# Also: signedin signs in 10 days ago (sign-in history counts) and surveys 3 families from a new IP -> hit;
+# Planted: dave surveys 5 families from a new public IP in a browser -> hit (the families arm alone); an SP
+# performs 3 discovery actions it never did.
+# Also: signedin signs in 10 days ago (sign-in history counts) and surveys 5 families from a new IP -> hit;
 # shortwin signed in 3 days ago and nothing older -> no history, miss.
-# Near misses: bob surveys 4 families from his usual IP in a browser; a principal with no history.
+# Near misses: alice surveys 4 families from a new public IP (the threshold is 5 families); bob surveys 4
+# families from his usual IP in a browser; a principal with no history.
 rows:
 - t: -14400
   action_name: tokenLogin
@@ -59,25 +61,25 @@ rows:
   action_name: listScopes
   email: alice@corp.example
   ip: 203.0.113.70
-  user_agent: python-requests/2.32
+  user_agent: Mozilla/5.0
 - t: -20
   service_name: unityCatalog
   action_name: listExternalLocations
   email: alice@corp.example
   ip: 203.0.113.70
-  user_agent: python-requests/2.32
+  user_agent: Mozilla/5.0
 - t: -20
   service_name: unityCatalog
   action_name: listCatalogs
   email: alice@corp.example
   ip: 203.0.113.70
-  user_agent: python-requests/2.32
+  user_agent: Mozilla/5.0
 - t: -20
   service_name: unityCatalog
   action_name: listShares
   email: alice@corp.example
   ip: 203.0.113.70
-  user_agent: python-requests/2.32
+  user_agent: Mozilla/5.0
 - t: -20
   service_name: unityCatalog
   action_name: listStorageCredentials
@@ -151,19 +153,69 @@ rows:
   action_name: listScopes
   email: signedin@corp.example
   ip: 203.0.113.73
-  user_agent: python-requests/2.32
+  user_agent: Mozilla/5.0
 - t: -20
   service_name: unityCatalog
   action_name: listCatalogs
   email: signedin@corp.example
   ip: 203.0.113.73
-  user_agent: python-requests/2.32
+  user_agent: Mozilla/5.0
 - t: -20
   service_name: unityCatalog
   action_name: listShares
   email: signedin@corp.example
   ip: 203.0.113.73
-  user_agent: python-requests/2.32
+  user_agent: Mozilla/5.0
+- t: -20
+  service_name: unityCatalog
+  action_name: listStorageCredentials
+  email: signedin@corp.example
+  ip: 203.0.113.73
+  user_agent: Mozilla/5.0
+- t: -20
+  service_name: workspace
+  action_name: workspaceExport
+  email: signedin@corp.example
+  ip: 203.0.113.73
+  user_agent: Mozilla/5.0
+- t: -20160
+  action_name: tokenLogin
+  email: dave@corp.example
+  ip: 198.51.100.40
+  user_agent: databricks-sdk-py/0.40
+  request_params:
+    tokenId: t-dave
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -20
+  service_name: secrets
+  action_name: listScopes
+  email: dave@corp.example
+  ip: 203.0.113.74
+  user_agent: Mozilla/5.0
+- t: -20
+  service_name: unityCatalog
+  action_name: listExternalLocations
+  email: dave@corp.example
+  ip: 203.0.113.74
+  user_agent: Mozilla/5.0
+- t: -20
+  service_name: unityCatalog
+  action_name: listCatalogs
+  email: dave@corp.example
+  ip: 203.0.113.74
+  user_agent: Mozilla/5.0
+- t: -20
+  service_name: unityCatalog
+  action_name: listShares
+  email: dave@corp.example
+  ip: 203.0.113.74
+  user_agent: Mozilla/5.0
+- t: -20
+  service_name: workspace
+  action_name: listHistoryQueries
+  email: dave@corp.example
+  ip: 203.0.113.74
+  user_agent: Mozilla/5.0
 - t: -4320
   action_name: tokenLogin
   email: shortwin@corp.example
@@ -192,15 +244,16 @@ rows:
   user_agent: python-requests/2.32
 expect:
   hits:
-  - actor: alice@corp.example
+  - actor: dave@corp.example
     new_ip: 'true'
-    families: 4
+    families: 5
   - actor: 44444444-5555-6666-7777-888888888888
     new_action_types: 3
   - actor: signedin@corp.example
     new_ip: 'true'
-    families: 3
+    families: 5
   misses:
+  - actor: alice@corp.example
   - actor: bob@corp.example
   - actor: newhire@corp.example
   - actor: shortwin@corp.example
