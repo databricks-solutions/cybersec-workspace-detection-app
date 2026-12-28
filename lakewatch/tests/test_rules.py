@@ -207,14 +207,15 @@ def test_rule_applies_the_allowlist(path):
 # Rules whose principal allow-list entries are applied to the events before aggregation (a block between
 # `-- allow-list-begin` and `-- allow-list-end`, removed from the notebook and Genie versions by build_family_assets).
 # actor lists every principal of a multi-principal finding, so comparing a single principal with it never matches.
-PRE_AGGREGATION_ALLOWLIST = {"cwdf_refused_auth_spray"}
+PRE_AGGREGATION_ALLOWLIST = {"cwdf_refused_auth_spray", "cwdf_one_new_ip_many_principals"}
 
 
 @pytest.mark.parametrize("name", sorted(PRE_AGGREGATION_ALLOWLIST))
 def test_principal_allowlist_applies_before_aggregation(name):
     query = load(ROOT / "lakewatch" / "rules" / f"{name}.yaml")["batch"]["sql"]["query"]
     assert query.count("-- allow-list-begin") == 1 and query.count("-- allow-list-end") == 1
-    assert "pal.principal = coalesce(a.user_identity.email, a.request_params['user'])" in query
+    if name == "cwdf_refused_auth_spray":
+        assert "pal.principal = coalesce(a.user_identity.email, a.request_params['user'])" in query
     assert "al.principal = f.actor" not in query, "f.actor is a list of principals; compare before aggregation"
 
 

@@ -62,13 +62,82 @@ rows:
   - {t: -28, action_name: "tokenLogin", email: "s2@corp.example", ip: "203.0.120.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -117, action_name: "tokenLogin", email: "s3@corp.example", ip: "203.0.119.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -27, action_name: "tokenLogin", email: "s3@corp.example", ip: "203.0.120.10", user_agent: "curl/8.4.0", request_params: {tokenId: "s3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# round 4. Routine app users on the old network get three days of history (a single earlier day no longer makes a client known):
+  - {t: -8000, action_name: "tokenLogin", email: "r4@corp.example", ip: "198.51.100.22", user_agent: "databricks-sdk-py/0.40.0", request_params: {tokenId: "r4", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "r4@corp.example", ip: "198.51.100.22", user_agent: "databricks-sdk-py/0.40.0", request_params: {tokenId: "r4", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -8000, action_name: "tokenLogin", email: "ap1@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "ap1@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -8000, action_name: "tokenLogin", email: "ap2@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "ap2@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -8000, action_name: "tokenLogin", email: "ap3@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "ap3@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# pre-wave validation: four principals each sign in once with python-requests from 203.0.121.5 about 4 days before the wave (hit: one day of history does not make the client known)
+  - {t: -6000, action_name: "tokenLogin", email: "val1@corp.example", ip: "203.0.121.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -40, action_name: "tokenLogin", email: "val1@corp.example", ip: "203.0.122.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "val2@corp.example", ip: "203.0.121.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -40, action_name: "tokenLogin", email: "val2@corp.example", ip: "203.0.122.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "val3@corp.example", ip: "203.0.121.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -40, action_name: "tokenLogin", email: "val3@corp.example", ip: "203.0.122.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "val4@corp.example", ip: "203.0.121.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val4", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -40, action_name: "tokenLogin", email: "val4@corp.example", ip: "203.0.122.5", user_agent: "python-requests/2.32", request_params: {tokenId: "val4", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# near miss: three principals with python-requests on three distinct days before, from 198.51.100.141: known, so they do not count (miss)
+  - {t: -10000, action_name: "tokenLogin", email: "rt1@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -7000, action_name: "tokenLogin", email: "rt1@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "rt1@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -36, action_name: "tokenLogin", email: "rt1@corp.example", ip: "203.0.123.5", user_agent: "python-requests/2.32", request_params: {tokenId: "rt1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -10000, action_name: "tokenLogin", email: "rt2@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -7000, action_name: "tokenLogin", email: "rt2@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "rt2@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -37, action_name: "tokenLogin", email: "rt2@corp.example", ip: "203.0.123.5", user_agent: "python-requests/2.32", request_params: {tokenId: "rt2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -10000, action_name: "tokenLogin", email: "rt3@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -7000, action_name: "tokenLogin", email: "rt3@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "rt3@corp.example", ip: "198.51.100.141", user_agent: "python-requests/2.32", request_params: {tokenId: "rt3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -38, action_name: "tokenLogin", email: "rt3@corp.example", ip: "203.0.123.5", user_agent: "python-requests/2.32", request_params: {tokenId: "rt3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# known principal sweeping five workspaces from a new /24 (hit: the workspace arm counts every principal, known client or not)
+  - {t: -10000, action_name: "tokenLogin", email: "sw@corp.example", ip: "198.51.100.150", user_agent: "curl/8.4.0", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -7000, action_name: "tokenLogin", email: "sw@corp.example", ip: "198.51.100.150", user_agent: "curl/8.4.0", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -6000, action_name: "tokenLogin", email: "sw@corp.example", ip: "198.51.100.150", user_agent: "curl/8.4.0", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -20, action_name: "tokenLogin", email: "sw@corp.example", ip: "203.0.124.5", user_agent: "curl/8.4.0", workspace_id: "2001", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -21, action_name: "tokenLogin", email: "sw@corp.example", ip: "203.0.124.5", user_agent: "curl/8.4.0", workspace_id: "2002", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -22, action_name: "tokenLogin", email: "sw@corp.example", ip: "203.0.124.5", user_agent: "curl/8.4.0", workspace_id: "2003", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -23, action_name: "tokenLogin", email: "sw@corp.example", ip: "203.0.124.5", user_agent: "curl/8.4.0", workspace_id: "2004", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -24, action_name: "tokenLogin", email: "sw@corp.example", ip: "203.0.124.5", user_agent: "curl/8.4.0", workspace_id: "2005", request_params: {tokenId: "sw", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# allow-list: al1 is allow-listed, so the /24 has two principals left and stays quiet (miss; the old code never matched a single principal)
+  - {t: -30, action_name: "tokenLogin", email: "al1@corp.example", ip: "203.0.126.5", user_agent: "python-requests/2.32", request_params: {tokenId: "al1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "tokenLogin", email: "al2@corp.example", ip: "203.0.126.5", user_agent: "python-requests/2.32", request_params: {tokenId: "al2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "tokenLogin", email: "al3@corp.example", ip: "203.0.126.5", user_agent: "python-requests/2.32", request_params: {tokenId: "al3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# IPv6 rotation: three principals from three addresses in one /64 are one network (hit, net24 2001:db8:ee:1)
+  - {t: -30, action_name: "tokenLogin", email: "v61@corp.example", ip: "2001:db8:ee:1::10", user_agent: "python-requests/2.32", request_params: {tokenId: "v61", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -25, action_name: "tokenLogin", email: "v62@corp.example", ip: "2001:db8:ee:1::11", user_agent: "python-requests/2.32", request_params: {tokenId: "v62", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -20, action_name: "tokenLogin", email: "v63@corp.example", ip: "2001:db8:ee:1::12", user_agent: "python-requests/2.32", request_params: {tokenId: "v63", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# link-local addresses are private: never a candidate network (miss; the old code grouped fe80::1 per address and fired)
+  - {t: -30, action_name: "tokenLogin", email: "ll1@corp.example", ip: "fe80::1", user_agent: "python-requests/2.32", request_params: {tokenId: "ll1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "tokenLogin", email: "ll2@corp.example", ip: "fe80::1", user_agent: "python-requests/2.32", request_params: {tokenId: "ll2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "tokenLogin", email: "ll3@corp.example", ip: "fe80::1", user_agent: "python-requests/2.32", request_params: {tokenId: "ll3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# null user agent: nu1 has null-UA history on three days, which never makes a null UA known, so three null-UA principals count (hit)
+  - {t: -30, action_name: "tokenLogin", email: "nu1@corp.example", ip: "203.0.127.5", request_params: {tokenId: "nu1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "tokenLogin", email: "nu2@corp.example", ip: "203.0.127.5", request_params: {tokenId: "nu2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -30, action_name: "tokenLogin", email: "nu3@corp.example", ip: "203.0.127.5", request_params: {tokenId: "nu3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -10000, action_name: "tokenLogin", email: "nu1@corp.example", ip: "198.51.100.160", request_params: {tokenId: "nu1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -7000, action_name: "tokenLogin", email: "nu1@corp.example", ip: "198.51.100.160", request_params: {tokenId: "nu1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -5000, action_name: "tokenLogin", email: "nu1@corp.example", ip: "198.51.100.160", request_params: {tokenId: "nu1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+allowlist:
+  - {rule: cwdf_one_new_ip_many_principals, principal: al1@corp.example}
+
 expect:
   hits:
+    - {net24: "203.0.122", principals: 4}
+    - {net24: "203.0.124", workspaces: 5, reasons: workspaces}
+    - {net24: "2001:db8:ee:1", principals: 3}
+    - {net24: "203.0.127", principals: 3}
     - {"net24": "203.0.120", "principals": 3}
     - {"net24": "203.0.118", "principals": 3}
     - {src_ip: 203.0.113.7, principals: 4}
     - {net24: "203.0.115", principals: 4}
   misses:
+    - {net24: "203.0.123"}
+    - {net24: "203.0.126"}
+    - {src_ip: "fe80::1"}
     - {"net24": "203.0.117"}
     - {src_ip: 198.51.100.9}
     - {src_ip: 192.0.2.44}
