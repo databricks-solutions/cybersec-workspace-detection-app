@@ -92,13 +92,19 @@ def spikes_in_admin_activity(earliest: str, latest: str, threshold: float = 1.5)
         pyspark.sql.DataFrame: Filtered DataFrame with normalized ratio (RATE) and threshold applied.
     """
     from pyspark.sql.functions import (
-        col, count, countDistinct, date_format, expr, lit, lower, max, min, to_date, upper, avg
+        col, count, countDistinct, date_format, expr, lit, lower, max, min, to_date, upper, avg, coalesce, current_user
     )    
     df = spark.table("system.access.audit")
 
     # Filter relevant events
     df_filtered = df.filter(
         (~upper(col("request_params.commandText")).like("%THIS IS A SYSTEM GENERATED QUERY%")) &
+        # The Lakewatch rule runner's own runs (its generated notebook or runtime library, which name these statements)
+        # are not admin DDL. The audit text is cut at 10,000 characters, so their start and banner are checked.
+        ~((col("user_identity.email") == current_user())
+          & ((coalesce(col("request_params.commandText"), lit("")).startswith("# Databricks notebook source")
+              & col("request_params.commandText").contains("Lakewatch V2 batch SQL rule notebook"))
+             | coalesce(col("request_params.commandText"), lit("")).rlike(r"^import json\s+import math\s+import re\s+import secrets\s+import threading"))) &
         (
             upper(col("request_params.commandText")).like("%CREATE USER%") |
             upper(col("request_params.commandText")).like("%ALTER USER%") |

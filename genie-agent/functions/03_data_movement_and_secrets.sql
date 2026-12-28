@@ -450,6 +450,11 @@ RETURN
   WHERE a.event_time BETWEEN start_time AND end_time
     AND a.request_params['commandText'] IS NOT NULL
     AND upper(a.request_params['commandText']) NOT LIKE '%THIS IS A SYSTEM GENERATED QUERY%'
+    -- the Lakewatch rule runner's own runs (its generated notebook or runtime library) are not admin DDL
+    AND NOT (a.user_identity.email = current_user()
+             AND (startswith(COALESCE(a.request_params['commandText'], ''), '# Databricks notebook source')
+                  AND a.request_params['commandText'] LIKE '%Lakewatch V2 batch SQL rule notebook%'
+                  OR COALESCE(a.request_params['commandText'], '') RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
     AND (upper(a.request_params['commandText']) LIKE '%CREATE USER%'
       OR upper(a.request_params['commandText']) LIKE '%ALTER USER%'
       OR upper(a.request_params['commandText']) LIKE '%ALTER ACCOUNT%'
@@ -767,7 +772,11 @@ RETURN
         AND ((x.service_name IN ('notebook', 'jobs') AND x.action_name IN ('runCommand', 'submitCommand'))
              OR (x.service_name = 'data-plane-router' AND x.action_name = 'commandExecute'))
     ) AS a
-    WHERE NOT (COALESCE(a.user_identity.email, '') = current_user() AND lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%')
+    WHERE NOT (COALESCE(a.user_identity.email, '') = current_user()
+               AND (lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%'
+                    OR (startswith(COALESCE(a.cmd, ''), '# Databricks notebook source')
+                        AND COALESCE(a.cmd, '') LIKE '%Lakewatch V2 batch SQL rule notebook%')
+                    OR COALESCE(a.cmd, '') RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
       AND (a.cmd RLIKE '(?i)UNHEX\\s*\\('
        OR (a.cmd LIKE '%xxd%' AND a.cmd LIKE '%-r%')
        OR (a.cmd LIKE '%base64%' AND a.cmd RLIKE '(--decode|-d)\\b')

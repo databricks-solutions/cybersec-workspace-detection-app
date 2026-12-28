@@ -166,8 +166,13 @@ def encoded_command_execution(earliest: str = None, latest: str = None, target_u
              col("action_name").isin("runCommand", "submitCommand")) |
             ((col("service_name") == "data-plane-router") & (col("action_name") == "commandExecute"))
         ) &
+        # The generated rule notebook and runtime library that the Lakewatch runner logs as its own runs. The audit
+        # text is cut at 10,000 characters, so the marker is often cut off; their start and banner are not.
         ~((coalesce(col("user_identity.email"), lit("")) == current_user())
-          & lower(coalesce(cmd, lit(""))).contains(self_marker)) &
+          & (lower(coalesce(cmd, lit(""))).contains(self_marker)
+             | (coalesce(cmd, lit("")).startswith("# Databricks notebook source")
+                & cmd.contains("Lakewatch V2 batch SQL rule notebook"))
+             | coalesce(cmd, lit("")).rlike(r"^import json\s+import math\s+import re\s+import secrets\s+import threading"))) &
         (
             cmd.rlike(unhex_call) |
             (cmd.contains("xxd") & cmd.contains("-r")) |
