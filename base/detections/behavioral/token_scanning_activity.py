@@ -93,6 +93,11 @@ def token_scanning_activity(earliest: str, latest: str, threshold: float = 0.5, 
     # often it calls. A user's laptop calling a Databricks App logs the same action from its own IP, far less
     # often (at most 60 a day on the reference workspace). Looks back 2 days before the window so a short window
     # still sees a full day of service traffic.
+    from pyspark.sql import functions as _F
+    _ip = _F.regexp_replace(_F.col("source_ip_address"), r'^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):\d+$', '$1')
+    _internal = _F.col("request_params.authenticationMethod").isin("API_INT_PAT_TOKEN", "API_INHOUSE_OAUTH_TOKEN")
+    _inhouse = _F.col("action_name").isin("workspaceInHouseOAuthClientAuthentication",
+                                           "accountInHouseOAuthClientAuthentication")
     _platform_principal_days = (df
         .filter((_F.col("event_time") >= _F.lit(earliest).cast("timestamp") - _F.expr("INTERVAL 2 DAYS"))
                 & (_F.col("event_time") <= latest) & (_internal | _inhouse))
@@ -128,7 +133,7 @@ def token_scanning_activity(earliest: str, latest: str, threshold: float = 0.5, 
 
     # Add geo column if available, otherwise use null struct
     if geo_available:
-        select_cols.insert(1, geo_info(regexp_replace(col("source_ip_address"), r':\d+', '')).alias('geo'))
+        select_cols.insert(1, geo_info(regexp_replace(col("source_ip_address"), r'^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):\d+$', '$1')).alias('geo'))
     else:
         select_cols.insert(1, lit(None).cast("struct<latitude:double,longitude:double,city:string,country:string>").alias('geo'))
 
@@ -136,13 +141,13 @@ def token_scanning_activity(earliest: str, latest: str, threshold: float = 0.5, 
         col("request_params.authenticationMethod").isin(external_token_methods) & in_window
     ).join(
         platform_ips,
-        regexp_replace(col("source_ip_address"), r':\d+$', '') == col("platform_ip"),
+        regexp_replace(col("source_ip_address"), r'^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):\d+$', '$1') == col("platform_ip"),
         "left_anti"
     ).select(
         *select_cols
     ).groupBy(
         credential_id.alias("tokenId"),
-        regexp_replace(col("source_ip_address"), r':\d+', '').alias("source_ip_address")
+        regexp_replace(col("source_ip_address"), r'^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):\d+$', '$1').alias("source_ip_address")
     ).agg(
         min(col("event_time")).alias("min_event_time"),
         max(col("event_time")).alias("latest_event_time"),

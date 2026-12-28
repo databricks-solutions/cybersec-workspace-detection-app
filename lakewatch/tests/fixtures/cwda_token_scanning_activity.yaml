@@ -5,6 +5,9 @@
 # Hit: a PAT used from a public IP that a cluster-internal token was replayed from by one principal (not platform egress).
 # Near miss: a PAT used from a shared egress IP (three principals, 210 in-house calls each) and from the user's laptop; the
 # shared IP is platform egress, so the token is seen from one IP only.
+# Hit: a PAT used from two IPv6 addresses whose last hextet is all digits (2001:db8::5 and 2001:db8::6). Only a
+# trailing :port on an IPv4 address is stripped, so these are two IPs.
+# Near miss: one IPv4 address seen twice, once with a :443 port; the port is stripped, so it is one IP.
 rows:
 - {t: -600, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: attacker-sp, ip: 203.0.113.50, repeat: 250}
 - {t: -290, service_name: clusters, action_name: list, email: attacker-sp, ip: 203.0.113.50, user_agent: python-requests/2.32,
@@ -24,9 +27,19 @@ rows:
    request_params: {tokenId: pat-dana, authenticationMethod: API_EXT_PAT_TOKEN}}
 - {t: -90, service_name: clusters, action_name: list, email: dana@corp.example, ip: 203.0.113.5,
    request_params: {tokenId: pat-dana, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -120, service_name: clusters, action_name: list, email: v6-user, ip: '2001:db8::5', user_agent: curl/8.4.0,
+   request_params: {tokenId: pat-v6, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -60, service_name: clusters, action_name: list, email: v6-user, ip: '2001:db8::6', user_agent: curl/8.4.0,
+   request_params: {tokenId: pat-v6, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -100, service_name: clusters, action_name: list, email: port-user, ip: '198.51.100.44:443', user_agent: curl/8.4.0,
+   request_params: {tokenId: pat-port, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -50, service_name: clusters, action_name: list, email: port-user, ip: '198.51.100.44', user_agent: curl/8.4.0,
+   request_params: {tokenId: pat-port, authenticationMethod: API_EXT_PAT_TOKEN}}
 expect:
   hits:
   - {token_id: oidc-tok-1, distinct_ips: '2'}
   - {token_id: pat-victim, distinct_ips: '2'}
+  - {token_id: pat-v6, distinct_ips: '2'}
   misses:
   - {token_id: pat-dana}
+  - {token_id: pat-port}

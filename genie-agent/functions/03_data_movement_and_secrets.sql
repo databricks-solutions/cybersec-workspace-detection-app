@@ -364,8 +364,8 @@ RETURN
     COALESCE(a.request_params['tokenId'], a.request_params['client_id'],
              CONCAT(a.request_params['authenticationMethod'], ':', a.user_identity.email)) AS token_id,
     MAX(a.request_params['authenticationMethod']) AS credential_type,
-    COUNT(DISTINCT regexp_replace(a.source_ip_address, ':[0-9]+$', '')) AS distinct_ips,
-    CONCAT_WS(', ', COLLECT_SET(regexp_replace(a.source_ip_address, ':[0-9]+$', ''))) AS source_ips,
+    COUNT(DISTINCT regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS distinct_ips,
+    CONCAT_WS(', ', COLLECT_SET(regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'))) AS source_ips,
     MIN(a.event_time) AS first_seen,
     MAX(a.event_time) AS last_seen,
     COUNT(*) AS attempts,
@@ -388,7 +388,7 @@ RETURN
              MAX(inhouse_auth) AS inhouse_peak,
              COUNT(*) AS principals
       FROM (
-        SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
+        SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                to_date(p.event_time) AS auth_day,
                count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
                count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
@@ -396,7 +396,7 @@ RETURN
         WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
           AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
                OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-        GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+        GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
       ) AS platform_principal_days
       GROUP BY ip, auth_day
     ) AS platform_days
@@ -404,12 +404,12 @@ RETURN
     HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
             AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
         OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
-  ) AS platform ON regexp_replace(a.source_ip_address, ':[0-9]+$', '') = platform.ip
+  ) AS platform ON regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') = platform.ip
   WHERE a.request_params['authenticationMethod'] IN ('API_EXT_PAT_TOKEN', 'API_AAD_OAUTH_TOKEN', 'API_OIDC_TOKEN')
     AND a.event_time BETWEEN start_time AND end_time
   GROUP BY COALESCE(a.request_params['tokenId'], a.request_params['client_id'],
                     CONCAT(a.request_params['authenticationMethod'], ':', a.user_identity.email))
-  HAVING COUNT(DISTINCT regexp_replace(a.source_ip_address, ':[0-9]+$', '')) > 1;
+  HAVING COUNT(DISTINCT regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) > 1;
 
 -- --------------------------------------------------------------------------
 -- Spike in administrative SQL activity.
@@ -556,7 +556,7 @@ RETURN
              MAX(inhouse_auth) AS inhouse_peak,
              COUNT(*) AS principals
       FROM (
-        SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
+        SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                to_date(p.event_time) AS auth_day,
                count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
                count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
@@ -564,7 +564,7 @@ RETURN
         WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
           AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
                OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-        GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+        GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
       ) AS platform_principal_days
       GROUP BY ip, auth_day
     ) AS platform_days
@@ -579,9 +579,9 @@ RETURN
       a.user_identity.email AS actor,
       a.request_params['notebookFullPath'] AS notebook_path,
       a.request_params['workspaceExportFormat'] AS export_format,
-      regexp_replace(a.source_ip_address, ':[0-9]+$', '') AS ip,
-      COALESCE(NULLIF(regexp_extract(regexp_replace(a.source_ip_address, ':[0-9]+$', ''), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-               regexp_replace(a.source_ip_address, ':[0-9]+$', '')) AS net,
+      regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip,
+      COALESCE(NULLIF(regexp_extract(regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+               regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS net,
       contains(COALESCE(a.request_params['notebookFullPath'], ''), COALESCE(a.user_identity.email, ' ')) AS self_home
     FROM system.access.audit AS a
     WHERE a.action_name = 'workspaceExport'
@@ -589,8 +589,8 @@ RETURN
   ),
   seen_nets AS (
     SELECT DISTINCT b.user_identity.email AS actor,
-      COALESCE(NULLIF(regexp_extract(regexp_replace(b.source_ip_address, ':[0-9]+$', ''), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-               regexp_replace(b.source_ip_address, ':[0-9]+$', '')) AS net
+      COALESCE(NULLIF(regexp_extract(regexp_replace(b.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+               regexp_replace(b.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS net
     FROM system.access.audit AS b
     WHERE b.event_time >= timestampadd(DAY, -(baseline_exclude_days + baseline_days), start_time)
       AND b.event_time <  timestampadd(DAY, -baseline_exclude_days, start_time)

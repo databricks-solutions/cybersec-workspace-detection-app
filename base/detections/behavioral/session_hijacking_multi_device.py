@@ -75,6 +75,11 @@ def session_hijack_multi_session_multi_device(earliest: str, latest: str = None,
     # often it calls. A user's laptop calling a Databricks App logs the same action from its own IP, far less
     # often (at most 60 a day on the reference workspace). Looks back 2 days before the window so a short window
     # still sees a full day of service traffic.
+    from pyspark.sql import functions as _F
+    _ip = _F.regexp_replace(_F.col("source_ip_address"), r'^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):\d+$', '$1')
+    _internal = _F.col("request_params.authenticationMethod").isin("API_INT_PAT_TOKEN", "API_INHOUSE_OAUTH_TOKEN")
+    _inhouse = _F.col("action_name").isin("workspaceInHouseOAuthClientAuthentication",
+                                           "accountInHouseOAuthClientAuthentication")
     _platform_principal_days = (spark.table("system.access.audit")
         .filter((_F.col("event_time") >= _F.lit(earliest).cast("timestamp") - _F.expr("INTERVAL 2 DAYS"))
                 & (_F.col("event_time") <= latest) & (_internal | _inhouse))

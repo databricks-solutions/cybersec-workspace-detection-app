@@ -155,7 +155,7 @@ def bulk_notebook_export(
     baseline_start = baseline_end - expr(f"INTERVAL {int(baseline_days)} DAYS")
 
     df = spark.table("system.access.audit")
-    ip = regexp_replace(col("source_ip_address"), r":\d+$", "")
+    ip = regexp_replace(col("source_ip_address"), r"^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):\d+$", "$1")
     # /24 for IPv4, the full address otherwise.
     net = coalesce(nullif(regexp_extract(ip, r"^(\d+\.\d+\.\d+)\.", 1), lit("")), ip)
     self_home = contains(coalesce(col("request_params.notebookFullPath"), lit("")),
