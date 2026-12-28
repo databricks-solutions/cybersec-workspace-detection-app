@@ -26,12 +26,13 @@
 # MAGIC     objective: 'Discovery before secret theft. An attacker with a fresh credential does not
 # MAGIC       know which scopes it can read, so it walks every scope and collects ACL refusals; an
 # MAGIC       owner''s job reads the few keys it needs and rarely lists. Per principal and source
-# MAGIC       IP in the run window the rule reports any of: keys listed (listSecrets) in at least
-# MAGIC       10 distinct scopes; refusals (status other than 200 on listSecrets, getSecret or listAcls)
-# MAGIC       in at least 5 distinct scopes, from a public IP that also lists scopes or keys in the
-# MAGIC       window (a job on Databricks compute that is refused every run does not count); listScopes
-# MAGIC       calls in at least 3 workspaces; or a principal with no listScopes/listSecrets in the
-# MAGIC       32 days before that enumerates from a public IP. The first three stay quiet for a routine
+# MAGIC       IP in the run window the rule reports any of: keys listed (a successful listSecrets)
+# MAGIC       in at least 10 distinct scopes; refusals (status other than 200 on listSecrets, getSecret
+# MAGIC       or listAcls) in at least 5 distinct scopes, from a public IP that also lists scopes
+# MAGIC       or keys in the window (a job on Databricks compute that is refused every run does not
+# MAGIC       count); listScopes calls in at least 3 workspaces; or a principal with no listScopes
+# MAGIC       or listSecrets attempt in the 32 days before that makes a successful listing from a
+# MAGIC       public IP. Refused listings are not listings. The first three stay quiet for a routine
 # MAGIC       lister (listing on at least 5 of the 14 days before) from an established network: one
 # MAGIC       the principal has listed from on 3 or more distinct days in the 32 days before (an IPv4
 # MAGIC       /24, or an IPv6 /64). A single earlier listing from an address does not establish it,
@@ -80,12 +81,14 @@ def secret_scope_enumeration(earliest: str = None, latest: str = None):
         WITH w AS (
           SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip,
                  count_if(a.action_name = 'listScopes') AS list_scopes,
-                 count(DISTINCT CASE WHEN a.action_name = 'listSecrets'
+                 count(DISTINCT CASE WHEN a.action_name = 'listSecrets' AND a.response.status_code = 200
                                      THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_listed,
+                 count_if(a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200) AS listed_ok,
                  count(DISTINCT CASE WHEN a.response.status_code <> 200
                                      THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_refused,
                  count(DISTINCT CASE WHEN a.action_name IN ('listScopes', 'listSecrets') THEN a.workspace_id END) AS workspaces,
-                 min(a.event_time) AS first_time, max(a.event_time) AS event_time
+                 min(CASE WHEN a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200
+                          THEN a.event_time END) AS first_time, max(a.event_time) AS event_time
           FROM {audit} AS a
           WHERE a.service_name = 'secrets' AND a.action_name IN ('listScopes', 'listSecrets', 'getSecret', 'listAcls')
             AND (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
@@ -144,7 +147,7 @@ def secret_scope_enumeration(earliest: str = None, latest: str = None):
                  wp.scopes_listed >= 10 AS breadth_raw,
                  wp.scopes_refused >= 5 AND wp.public_src AND wp.list_scopes + wp.scopes_listed > 0 AS refusals_raw,
                  wp.list_scopes > 0 AND wp.workspaces >= 3 AS multi_workspace_raw,
-                 h.actor IS NULL AND wp.list_scopes + wp.scopes_listed > 0 AND wp.public_src AS is_first_time
+                 h.actor IS NULL AND wp.listed_ok > 0 AND wp.public_src AS is_first_time
           FROM wp
           LEFT JOIN hist AS h ON h.actor = wp.actor
           LEFT JOIN hist_net AS hn

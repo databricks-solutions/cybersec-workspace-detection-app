@@ -1983,7 +1983,7 @@
           }
         ],
         "usage_guidance": [
-          "An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. MITRE T1136.003, T1098. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_identity_provisioning_anomaly. Use for: user provisioned outside SCIM, auto-provisioned user, new admin created by an API client, account re-enabled, identity created from a new IP."
+          "An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login or as an application (an IP new to the account is a reason only alongside one of those), or added, re-enabled or made admin by an API client. MITRE T1136.003, T1098. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_identity_provisioning_anomaly. Use for: user provisioned outside SCIM, auto-provisioned user, new admin created by an API client, account re-enabled, identity created from a new IP."
         ]
       },
       {
@@ -2343,7 +2343,7 @@
           }
         ],
         "usage_guidance": [
-          "A client user agent that does not belong on the credential -- a browser on a PAT or service principal token login, a browser or curl on an OAuth client-credentials mint, or a known offensive tool. MITRE T1550.001, T1595. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_suspicious_client_user_agent. Use for: browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential."
+          "A client user agent that does not belong on the credential -- a browser on a PAT login, or a known offensive tool. MITRE T1550.001, T1595. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_suspicious_client_user_agent. Use for: browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential."
         ]
       },
       {

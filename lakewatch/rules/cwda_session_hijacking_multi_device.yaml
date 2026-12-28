@@ -7,8 +7,10 @@ description: Detects rapid user session reuse across different IP addresses or u
 severity: Low
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
-objective: Identify potential session hijacking by flagging logins that switch between IPs or devices within a short
-  timeframe, which may indicate credential theft, account compromise, or abuse of persistent sessions.
+objective: Identify potential session hijacking by flagging a login that comes from a different IP or device within
+  600 seconds (threshold_secs) of the previous login for the same session or token, which may indicate credential
+  theft, account compromise, or abuse of persistent sessions. A token replayed hours apart from a second network
+  is not flagged by this rule.
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:
@@ -62,7 +64,7 @@ batch:
                      SUM(internal_auth) AS internal_day,
                      SUM(inhouse_auth) AS inhouse_day,
                      MAX(inhouse_auth) AS inhouse_peak,
-                     COUNT(*) AS principals
+                     COUNT(principal) AS principals
               FROM (
                 SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
                        to_date(p.event_time) AS auth_day,

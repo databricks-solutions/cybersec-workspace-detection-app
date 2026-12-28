@@ -76,7 +76,7 @@ def command_execution_api_public_ip(earliest: str = None, latest: str = None):
           -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
           -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
           SELECT ip FROM (
-            SELECT ip, auth_day, count(*) AS principals, sum(internal_auth) AS internal_day,
+            SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
                    sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
             FROM (
               SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
@@ -91,7 +91,7 @@ def command_execution_api_public_ip(earliest: str = None, latest: str = None):
             GROUP BY ip, auth_day
           ) AS platform_days
           GROUP BY ip
-          HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+          HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
               -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
               OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
         ),

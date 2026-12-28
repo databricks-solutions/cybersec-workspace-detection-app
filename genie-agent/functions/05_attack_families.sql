@@ -134,10 +134,10 @@ RETURN
            -- parse, the same key names are matched in the raw text.
            coalesce(
              exists(map_entries(from_json(a.request_params['spark_conf'], 'MAP<STRING, STRING>')), kv ->
-                    kv.key RLIKE '(?i)(^|[.])(fs[.]azure[.]account[.]key|fs[.]s3a[.](secret|access)[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)'
+                    kv.key RLIKE '(?i)(^|[.])(fs[.]azure[.]account[.]key|fs[.]azure[.]sas[.]|fs[.]azure[.]account[.]oauth2[.]client[.]secret|fs[.]s3a[.](secret|access)[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)'
                     AND NOT coalesce(kv.value, '') LIKE '{{secrets/%'),
              coalesce(a.request_params['spark_conf'], '') RLIKE
-               '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key|fs[.]s3a[.]access[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)[^"]*"\\s*:\\s*"(?!\\{\\{secrets/)'
+               '(?i)(fs[.]azure[.]account[.]key|fs[.]azure[.]sas[.]|fs[.]azure[.]account[.]oauth2[.]client[.]secret|fs[.]s3a[.]secret[.]key|fs[.]s3a[.]access[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)[^"]*"\\s*:\\s*"(?!\\{\\{secrets/)'
            ) AS literal_key
     FROM system.access.audit AS a
     WHERE a.service_name = 'clusters' AND a.action_name IN ('create', 'edit') AND a.response.status_code = 200
@@ -242,7 +242,7 @@ RETURN
     -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
     -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
     SELECT ip FROM (
-      SELECT ip, auth_day, count(*) AS principals, sum(internal_auth) AS internal_day,
+      SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
              sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
       FROM (
         SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
@@ -257,7 +257,7 @@ RETURN
       GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+    HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
         -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
         OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ),
@@ -525,7 +525,7 @@ RETURN
     -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
     -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
     SELECT ip FROM (
-      SELECT ip, auth_day, count(*) AS principals, sum(internal_auth) AS internal_day,
+      SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
              sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
       FROM (
         SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
@@ -540,7 +540,7 @@ RETURN
       GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+    HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
         -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
         OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ),
@@ -578,9 +578,16 @@ RETURN
     JOIN trig AS t ON t.src_ip = f.src_ip AND t.how <> 'revokeDbToken' AND t.trigger_actor <> f.actor
      AND t.t BETWEEN f.first_use - INTERVAL 15 MINUTES AND f.first_use
   ),
-  -- Shared NAT or egress: 5 or more principals authenticated from the IP in the history window.
-  shared_ips AS (
-    SELECT src_ip FROM auth GROUP BY src_ip HAVING count(DISTINCT actor) >= 5
+  -- Shared NAT or egress, judged at each revocation: 5 or more principals other than the revoked token's owner
+  -- had authenticated from the IP at least 7 days before the revocation. Principals that began using the IP just
+  -- before the revocation do not count, so an attacker seeding 5 credentials from its own IP is not exempt.
+  shared_at_revoke AS (
+    SELECT t.t AS revoke_t, t.revoked AS revoked, s.src_ip AS src_ip, count(DISTINCT s.actor) AS principals
+    FROM trig AS t
+    JOIN auth AS s ON s.event_time < t.t - INTERVAL 7 DAYS
+    LEFT ANTI JOIN (SELECT DISTINCT credential, actor FROM auth) AS o ON o.credential = t.revoked AND o.actor = s.actor
+    WHERE t.how = 'revokeDbToken'
+    GROUP BY t.t, t.revoked, s.src_ip
   ),
   after_revoke AS (
     SELECT min(a.event_time) AS event_time, a.actor, a.src_ip, a.credential, 'after_revokeDbToken' AS trigger_action,
@@ -589,14 +596,15 @@ RETURN
     JOIN auth AS u ON t.how = 'revokeDbToken' AND u.credential = t.revoked AND u.event_time < t.t
     JOIN auth AS a ON a.src_ip = u.src_ip AND a.event_time > t.t + INTERVAL 30 SECONDS
     LEFT ANTI JOIN platform_ips AS pi ON pi.ip = a.src_ip
+    LEFT JOIN shared_at_revoke AS sh ON sh.revoke_t = t.t AND sh.revoked = t.revoked AND sh.src_ip = a.src_ip
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
       -- The revoked token still working is always a finding. Any other credential is one only when it has never
       -- authenticated from this IP before the revocation (a user behind a NAT who has always logged in from it
-      -- is not), and the IP is not shared by 5 or more principals.
+      -- is not), and the IP is not shared by 5 or more principals as of the revocation.
       AND (a.credential = t.revoked
            OR (NOT EXISTS (SELECT 1 FROM auth AS pre
                            WHERE pre.src_ip = a.src_ip AND pre.credential = a.credential AND pre.event_time < t.t)
-               AND NOT EXISTS (SELECT 1 FROM shared_ips AS sh WHERE sh.src_ip = a.src_ip)))
+               AND (sh.principals IS NULL OR sh.principals < 5)))
     GROUP BY a.actor, a.src_ip, a.credential, t.trigger_actor, t.t
   ),
   findings AS (
@@ -914,8 +922,9 @@ RETURN
 -- -----------------------------------------------------------------------------
 -- detect_identity_provisioning_anomaly: generated from lakewatch/rules/cwdf_identity_provisioning_anomaly.yaml
 -- An identity is provisioned or elevated outside the normal path --
--- auto-provisioned on a refused login, as an application, or from an IP new to
--- the account, or added, re-enabled or made admin by an API client.
+-- auto-provisioned on a refused login or as an application (an IP new to the
+-- account is a reason only alongside one of those), or added, re-enabled or
+-- made admin by an API client.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_identity_provisioning_anomaly(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -937,7 +946,7 @@ RETURNS TABLE (
   target_workspaces            INT        COMMENT 'target_workspaces (see lakewatch/rules/cwdf_identity_provisioning_anomaly.yaml output)',
   reasons                      STRING     COMMENT 'reasons (see lakewatch/rules/cwdf_identity_provisioning_anomaly.yaml output)'
 )
-COMMENT 'An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. MITRE T1136.003, T1098. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_identity_provisioning_anomaly. Use for: user provisioned outside SCIM, auto-provisioned user, new admin created by an API client, account re-enabled, identity created from a new IP.'
+COMMENT 'An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login or as an application (an IP new to the account is a reason only alongside one of those), or added, re-enabled or made admin by an API client. MITRE T1136.003, T1098. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_identity_provisioning_anomaly. Use for: user provisioned outside SCIM, auto-provisioned user, new admin created by an API client, account re-enabled, identity created from a new IP.'
 RETURN
   WITH ev AS (
     SELECT a.event_time, a.request_id, CAST(a.workspace_id AS STRING) AS workspace_id,
@@ -991,8 +1000,10 @@ RETURN
              CASE WHEN endpoint <> 'autoUserCreation' AND NOT coalesce(user_agent, '') LIKE 'Mozilla/%' THEN 'api_client' END),
              x -> x IS NOT NULL)) AS reasons
     FROM scored
+    -- A just-in-time provisioning from a new IP is reported only with another reason (refused sign-in or
+    -- application target); jit_from_new_ip still appears in reasons when it contributes.
     WHERE on_refused_login
-       OR (endpoint = 'autoUserCreation' AND (ip_new_to_account OR target_is_app))
+       OR (endpoint = 'autoUserCreation' AND target_is_app)
        OR (endpoint <> 'autoUserCreation' AND NOT coalesce(user_agent, '') LIKE 'Mozilla/%')
   )
   SELECT * FROM findings;
@@ -1370,7 +1381,7 @@ RETURN
     -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
     -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
     SELECT ip FROM (
-      SELECT ip, auth_day, count(*) AS principals, sum(internal_auth) AS internal_day,
+      SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
              sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
       FROM (
         SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
@@ -1547,12 +1558,14 @@ RETURN
   WITH w AS (
     SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip,
            count_if(a.action_name = 'listScopes') AS list_scopes,
-           count(DISTINCT CASE WHEN a.action_name = 'listSecrets'
+           count(DISTINCT CASE WHEN a.action_name = 'listSecrets' AND a.response.status_code = 200
                                THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_listed,
+           count_if(a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200) AS listed_ok,
            count(DISTINCT CASE WHEN a.response.status_code <> 200
                                THEN concat_ws(':', a.workspace_id, a.request_params['scope']) END) AS scopes_refused,
            count(DISTINCT CASE WHEN a.action_name IN ('listScopes', 'listSecrets') THEN a.workspace_id END) AS workspaces,
-           min(a.event_time) AS first_time, max(a.event_time) AS event_time
+           min(CASE WHEN a.action_name IN ('listScopes', 'listSecrets') AND a.response.status_code = 200
+                    THEN a.event_time END) AS first_time, max(a.event_time) AS event_time
     FROM system.access.audit AS a
     WHERE a.service_name = 'secrets' AND a.action_name IN ('listScopes', 'listSecrets', 'getSecret', 'listAcls')
       AND (a.event_time >= window_start AND a.event_time < window_end)
@@ -1611,7 +1624,7 @@ RETURN
            wp.scopes_listed >= 10 AS breadth_raw,
            wp.scopes_refused >= 5 AND wp.public_src AND wp.list_scopes + wp.scopes_listed > 0 AS refusals_raw,
            wp.list_scopes > 0 AND wp.workspaces >= 3 AS multi_workspace_raw,
-           h.actor IS NULL AND wp.list_scopes + wp.scopes_listed > 0 AND wp.public_src AS is_first_time
+           h.actor IS NULL AND wp.listed_ok > 0 AND wp.public_src AS is_first_time
     FROM wp
     LEFT JOIN hist AS h ON h.actor = wp.actor
     LEFT JOIN hist_net AS hn
@@ -1851,8 +1864,7 @@ RETURN
 -- -----------------------------------------------------------------------------
 -- detect_suspicious_client_user_agent: generated from lakewatch/rules/cwdf_suspicious_client_user_agent.yaml
 -- A client user agent that does not belong on the credential -- a browser on a
--- PAT or service principal token login, a browser or curl on an OAuth
--- client-credentials mint, or a known offensive tool.
+-- PAT login, or a known offensive tool.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_suspicious_client_user_agent(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -1869,21 +1881,15 @@ RETURNS TABLE (
   events                       BIGINT     COMMENT 'events (see lakewatch/rules/cwdf_suspicious_client_user_agent.yaml output)',
   workspaces                   BIGINT     COMMENT 'workspaces (see lakewatch/rules/cwdf_suspicious_client_user_agent.yaml output)'
 )
-COMMENT 'A client user agent that does not belong on the credential -- a browser on a PAT or service principal token login, a browser or curl on an OAuth client-credentials mint, or a known offensive tool. MITRE T1550.001, T1595. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_suspicious_client_user_agent. Use for: browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential.'
+COMMENT 'A client user agent that does not belong on the credential -- a browser on a PAT login, or a known offensive tool. MITRE T1550.001, T1595. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_suspicious_client_user_agent. Use for: browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential.'
 RETURN
   WITH t AS (
     SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.user_agent, a.event_time, a.workspace_id,
            CASE WHEN lower(coalesce(a.user_agent, '')) RLIKE
                      '(trufflehog|gitleaks|nuclei|sqlmap|kali|nmap|masscan|zgrab|\\brecon\\b|\\bprobe\\b)'
                   THEN 'offensive_tool'
-                WHEN a.action_name = 'mintOAuthToken' AND a.request_params['grant_type'] = 'client_credentials'
-                     AND a.user_agent RLIKE '(?i)^(Mozilla/|curl/)'
-                  THEN 'non_sdk_m2m_mint'
                 WHEN a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN'
-                     AND a.user_agent LIKE 'Mozilla/%' THEN 'browser_ua_on_pat'
-                WHEN a.action_name IN ('tokenLogin', 'aadTokenLogin', 'oidcTokenAuthorization')
-                     AND a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' AND a.user_agent LIKE 'Mozilla/%'
-                  THEN 'browser_ua_on_sp' END AS reason
+                     AND a.user_agent LIKE 'Mozilla/%' THEN 'browser_ua_on_pat' END AS reason
     FROM system.access.audit AS a
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
       AND a.service_name IN ('accounts', 'oauth2', 'workspace')
@@ -1985,7 +1991,7 @@ RETURN
     -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
     -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
     SELECT ip FROM (
-      SELECT ip, auth_day, count(*) AS principals, sum(internal_auth) AS internal_day,
+      SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
              sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
       FROM (
         SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
@@ -2000,7 +2006,7 @@ RETURN
       GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+    HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
         -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
         OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ),
@@ -2066,11 +2072,14 @@ RETURN
     -- Account-level rows carry workspace_id '0'; the real workspace is in request_params. getTable has no
     -- catalog_name / schema_name: its table is in full_name_arg (catalog.schema.table). Databricks-internal
     -- temporary-table catalogs (__databricks...) are not customer schemas and do not count toward breadth.
+    -- listSchemas carries catalog_name only: it is a listing of catalogs' schemas, so it has no schema_key and
+    -- does not count toward schema breadth (its calls still count toward volume).
     SELECT a.user_identity.email AS actor, a.event_time, a.action_name,
            coalesce(nullif(CAST(a.request_params['workspace_id'] AS STRING), '0'),
                     nullif(CAST(a.workspace_id AS STRING), '0')) AS ws,
            a.source_ip_address,
-           CASE WHEN startswith(coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0], ''), '__databricks')
+           CASE WHEN a.action_name = 'listSchemas'
+                  OR startswith(coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0], ''), '__databricks')
                 THEN NULL
                 ELSE nullif(concat_ws('.',
                                       coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0]),
@@ -2214,7 +2223,7 @@ RETURN
     -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
     -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
     SELECT ip FROM (
-      SELECT ip, auth_day, count(*) AS principals, sum(internal_auth) AS internal_day,
+      SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
              sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
       FROM (
         SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,

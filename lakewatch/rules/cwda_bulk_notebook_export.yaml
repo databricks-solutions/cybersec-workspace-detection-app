@@ -52,9 +52,9 @@ batch:
                      SUM(internal_auth) AS internal_day,
                      SUM(inhouse_auth) AS inhouse_day,
                      MAX(inhouse_auth) AS inhouse_peak,
-                     COUNT(*) AS principals
+                     COUNT(principal) AS principals
               FROM (
-                SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
+                SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                        to_date(p.event_time) AS auth_day,
                        count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
                        count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
@@ -62,7 +62,7 @@ batch:
                 WHERE p.event_time BETWEEN (TIMERANGE_NOW() - INTERVAL 24 HOURS) - INTERVAL 2 DAYS AND TIMERANGE_NOW()
                   AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
                        OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-                GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+                GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
               ) AS platform_principal_days
               GROUP BY ip, auth_day
             ) AS platform_days
@@ -77,9 +77,9 @@ batch:
               a.user_identity.email AS actor,
               a.request_params['notebookFullPath'] AS notebook_path,
               a.request_params['workspaceExportFormat'] AS export_format,
-              regexp_replace(a.source_ip_address, ':[0-9]+$', '') AS ip,
-              COALESCE(NULLIF(regexp_extract(regexp_replace(a.source_ip_address, ':[0-9]+$', ''), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                       regexp_replace(a.source_ip_address, ':[0-9]+$', '')) AS net,
+              regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip,
+              COALESCE(NULLIF(regexp_extract(regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                       regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS net,
               contains(COALESCE(a.request_params['notebookFullPath'], ''), COALESCE(a.user_identity.email, ' ')) AS self_home
             FROM {{audit_table}} AS a
             WHERE a.action_name = 'workspaceExport'
@@ -90,8 +90,8 @@ batch:
           ),
           seen_nets AS (
             SELECT DISTINCT b.user_identity.email AS actor,
-              COALESCE(NULLIF(regexp_extract(regexp_replace(b.source_ip_address, ':[0-9]+$', ''), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                       regexp_replace(b.source_ip_address, ':[0-9]+$', '')) AS net
+              COALESCE(NULLIF(regexp_extract(regexp_replace(b.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                       regexp_replace(b.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS net
             FROM {{audit_table}} AS b
             WHERE b.event_time >= timestampadd(DAY, -(2 + 30), (TIMERANGE_NOW() - INTERVAL 24 HOURS))
               AND b.event_time <  timestampadd(DAY, -2, (TIMERANGE_NOW() - INTERVAL 24 HOURS))

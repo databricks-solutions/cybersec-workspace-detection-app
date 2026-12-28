@@ -21,17 +21,15 @@
 # MAGIC   detection:
 # MAGIC     name: Suspicious Client User Agent
 # MAGIC     description: A client user agent that does not belong on the credential -- a browser on
-# MAGIC       a PAT or service principal token login, a browser or curl on an OAuth client-credentials
-# MAGIC       mint, or a known offensive tool.
-# MAGIC     objective: 'Machine credentials used by the wrong client. Browsers do not perform client_credentials
-# MAGIC       grants or carry PATs, so a browser string there is a spoof or a human holding a machine
-# MAGIC       secret; real M2M workloads use an SDK or a script. In the run window the rule reports:
+# MAGIC       a PAT login, or a known offensive tool.
+# MAGIC     objective: 'PATs are used by people and tools, not browsers, so a browser string on a
+# MAGIC       PAT login is a spoof or a human holding a token. In the run window the rule reports:
 # MAGIC       a known offensive or scanning tool user agent (trufflehog, gitleaks, nuclei, sqlmap,
-# MAGIC       kali, nmap, masscan, zgrab, a self-labelled recon/probe string); mintOAuthToken with
-# MAGIC       grant_type client_credentials from a browser or curl (scripts on python-requests or
-# MAGIC       urllib are common for M2M and are covered by cwdf_credential_new_network_and_client
-# MAGIC       when the client is new for the principal); and a browser user agent on at least 5 external
-# MAGIC       PAT logins, or on a service principal token login. False positives: a BI/ETL connector
+# MAGIC       kali, nmap, masscan, zgrab, a self-labelled recon/probe string); and a browser user
+# MAGIC       agent on at least 5 external PAT logins. Client-credentials mints and service principal
+# MAGIC       logins are not judged by user agent here: curl and browser-like strings on them are
+# MAGIC       common in ordinary tooling and are not reported (cwdf_credential_new_network_and_client
+# MAGIC       covers a machine client that is new for its principal). False positives: a BI/ETL connector
 # MAGIC       or script that copies a browser user agent; the customer''s own red team or sanctioned
 # MAGIC       scans.'
 # MAGIC     taxonomy:
@@ -77,14 +75,8 @@ def suspicious_client_user_agent(earliest: str = None, latest: str = None):
                  CASE WHEN lower(coalesce(a.user_agent, '')) RLIKE
                            '(trufflehog|gitleaks|nuclei|sqlmap|kali|nmap|masscan|zgrab|\\brecon\\b|\\bprobe\\b)'
                         THEN 'offensive_tool'
-                      WHEN a.action_name = 'mintOAuthToken' AND a.request_params['grant_type'] = 'client_credentials'
-                           AND a.user_agent RLIKE '(?i)^(Mozilla/|curl/)'
-                        THEN 'non_sdk_m2m_mint'
                       WHEN a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN'
-                           AND a.user_agent LIKE 'Mozilla/%' THEN 'browser_ua_on_pat'
-                      WHEN a.action_name IN ('tokenLogin', 'aadTokenLogin', 'oidcTokenAuthorization')
-                           AND a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' AND a.user_agent LIKE 'Mozilla/%'
-                        THEN 'browser_ua_on_sp' END AS reason
+                           AND a.user_agent LIKE 'Mozilla/%' THEN 'browser_ua_on_pat' END AS reason
           FROM {audit} AS a
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             AND a.service_name IN ('accounts', 'oauth2', 'workspace')

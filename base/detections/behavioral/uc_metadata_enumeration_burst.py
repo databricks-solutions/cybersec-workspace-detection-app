@@ -27,15 +27,16 @@
 # MAGIC       getTable, getInformationSchema, listStorageCredentials and listExternalLocations, the
 # MAGIC       rule reports: more calls than both 200 and 10 times the principal''s 99th-percentile
 # MAGIC       bucket of the 32 days before; at least 100 distinct catalog.schema (from listTables,
-# MAGIC       listSchemas, listTableSummaries and getTable''s full_name_arg; Databricks-internal temporary-table
-# MAGIC       catalogs are not counted) when the principal never touched more than 20 in a bucket
-# MAGIC       before; or storage credential / external location listings in at least 3 workspaces.
-# MAGIC       Unity Catalog account-level rows carry workspace_id ''0'', so the workspace is read
-# MAGIC       from request_params.workspace_id, and ''0'' is never counted as a workspace. The volume
-# MAGIC       and breadth arms need at least 7 days of history for the principal (a new principal''s
-# MAGIC       first run maps everything; new identities are covered by cwdf_identity_provisioning_anomaly).
-# MAGIC       Keyed on the principal only: UC rows from warehouses and clusters carry compute IPs.
-# MAGIC       False positives: a new crawler, catalog-sync or BI tool on its first runs.'
+# MAGIC       listTableSummaries and getTable''s full_name_arg; listSchemas adds to the call volume
+# MAGIC       only, since it names a catalog and no schema; Databricks-internal temporary-table catalogs
+# MAGIC       are not counted) when the principal never touched more than 20 in a bucket before; or
+# MAGIC       storage credential / external location listings in at least 3 workspaces. Unity Catalog
+# MAGIC       account-level rows carry workspace_id ''0'', so the workspace is read from request_params.workspace_id,
+# MAGIC       and ''0'' is never counted as a workspace. The volume and breadth arms need at least
+# MAGIC       7 days of history for the principal (a new principal''s first run maps everything; new
+# MAGIC       identities are covered by cwdf_identity_provisioning_anomaly). Keyed on the principal
+# MAGIC       only: UC rows from warehouses and clusters carry compute IPs. False positives: a new
+# MAGIC       crawler, catalog-sync or BI tool on its first runs.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1526.Cloud_Service_Discovery
 # MAGIC     - MITRE.T1619.Cloud_Storage_Object_Discovery
@@ -78,11 +79,14 @@ def uc_metadata_enumeration_burst(earliest: str = None, latest: str = None):
           -- Account-level rows carry workspace_id '0'; the real workspace is in request_params. getTable has no
           -- catalog_name / schema_name: its table is in full_name_arg (catalog.schema.table). Databricks-internal
           -- temporary-table catalogs (__databricks...) are not customer schemas and do not count toward breadth.
+          -- listSchemas carries catalog_name only: it is a listing of catalogs' schemas, so it has no schema_key and
+          -- does not count toward schema breadth (its calls still count toward volume).
           SELECT a.user_identity.email AS actor, a.event_time, a.action_name,
                  coalesce(nullif(CAST(a.request_params['workspace_id'] AS STRING), '0'),
                           nullif(CAST(a.workspace_id AS STRING), '0')) AS ws,
                  a.source_ip_address,
-                 CASE WHEN startswith(coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0], ''), '__databricks')
+                 CASE WHEN a.action_name = 'listSchemas'
+                        OR startswith(coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0], ''), '__databricks')
                       THEN NULL
                       ELSE nullif(concat_ws('.',
                                             coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0]),

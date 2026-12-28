@@ -30,13 +30,14 @@
 # MAGIC       from a private source with the platform user agent, are excluded; a user agent alone
 # MAGIC       never excludes), the rule reports at least 3 distinct instance profiles, any cluster
 # MAGIC       with data_security_mode NONE, a storage credential in spark_conf given as a literal
-# MAGIC       value (fs.azure.account.key.*, fs.s3a.secret.key, fs.s3a.access.key, the Google service-account
-# MAGIC       private key; each key is judged on its own, so a secret-scope reference on another key
-# MAGIC       does not hide it), or a cluster permanently deleted within 60 minutes of its creation.
-# MAGIC       Job clusters are not created this way and drop out by design. Instance profiles are
-# MAGIC       AWS; Azure and GCP equivalents are not covered. False positives: Terraform or platform
-# MAGIC       automation creating clusters (add them to the allow-list table); workspaces that still
-# MAGIC       use no-isolation clusters routinely.'
+# MAGIC       value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*,
+# MAGIC       fs.s3a.secret.key, fs.s3a.access.key, the Google service-account private key; each key
+# MAGIC       is judged on its own, so a secret-scope reference on another key does not hide it),
+# MAGIC       or a cluster permanently deleted within 60 minutes of its creation. Job clusters are
+# MAGIC       not created this way and drop out by design. Instance profiles are AWS; Azure and GCP
+# MAGIC       equivalents are not covered. False positives: Terraform or platform automation creating
+# MAGIC       clusters (add them to the allow-list table); workspaces that still use no-isolation
+# MAGIC       clusters routinely.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1578.Modify_Cloud_Compute_Infrastructure
@@ -85,10 +86,10 @@ def api_cluster_privileged_or_ephemeral(earliest: str = None, latest: str = None
                  -- parse, the same key names are matched in the raw text.
                  coalesce(
                    exists(map_entries(from_json(a.request_params['spark_conf'], 'MAP<STRING, STRING>')), kv ->
-                          kv.key RLIKE '(?i)(^|[.])(fs[.]azure[.]account[.]key|fs[.]s3a[.](secret|access)[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)'
+                          kv.key RLIKE '(?i)(^|[.])(fs[.]azure[.]account[.]key|fs[.]azure[.]sas[.]|fs[.]azure[.]account[.]oauth2[.]client[.]secret|fs[.]s3a[.](secret|access)[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)'
                           AND NOT coalesce(kv.value, '') LIKE '{{{{secrets/%'),
                    coalesce(a.request_params['spark_conf'], '') RLIKE
-                     '(?i)(fs[.]azure[.]account[.]key|fs[.]s3a[.]secret[.]key|fs[.]s3a[.]access[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)[^"]*"\\s*:\\s*"(?!\\{{\\{{secrets/)'
+                     '(?i)(fs[.]azure[.]account[.]key|fs[.]azure[.]sas[.]|fs[.]azure[.]account[.]oauth2[.]client[.]secret|fs[.]s3a[.]secret[.]key|fs[.]s3a[.]access[.]key|fs[.]gs[.]auth[.]service[.]account[.]private[.]key)[^"]*"\\s*:\\s*"(?!\\{{\\{{secrets/)'
                  ) AS literal_key
           FROM {audit} AS a
           WHERE a.service_name = 'clusters' AND a.action_name IN ('create', 'edit') AND a.response.status_code = 200

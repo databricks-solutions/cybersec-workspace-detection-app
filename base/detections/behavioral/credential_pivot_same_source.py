@@ -30,11 +30,13 @@
 # MAGIC       from an IP that had used the revoked token, where the credential is the revoked token
 # MAGIC       itself, or a different credential that had not authenticated from that IP before the
 # MAGIC       revocation. The after-revoke arm skips shared NAT and egress: an IP that 5 or more principals
-# MAGIC       authenticated from in the history window is not reported there, so a user behind a corporate
-# MAGIC       NAT is not flagged. Platform egress IPs are excluded everywhere (every job of a workspace
-# MAGIC       shares them). False positives: a CI host that reads a secret and then authenticates
-# MAGIC       as the service principal whose secret it holds; pipelines rotating between two tokens;
-# MAGIC       a new hire''s first login from a small shared office IP after a revocation.'
+# MAGIC       (other than the revoked token''s own owner) had authenticated from at least 7 days before
+# MAGIC       the revocation is not reported there, so a user behind a corporate NAT is not flagged.
+# MAGIC       Principals who only started using the IP shortly before the revocation do not make it
+# MAGIC       shared. Platform egress IPs are excluded everywhere (every job of a workspace shares
+# MAGIC       them). False positives: a CI host that reads a secret and then authenticates as the
+# MAGIC       service principal whose secret it holds; pipelines rotating between two tokens; a new
+# MAGIC       hire''s first login from a small shared office IP after a revocation.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
@@ -81,7 +83,7 @@ def credential_pivot_same_source(earliest: str = None, latest: str = None):
           -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
           -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
           SELECT ip FROM (
-            SELECT ip, auth_day, count(*) AS principals, sum(internal_auth) AS internal_day,
+            SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
                    sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
             FROM (
               SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
@@ -96,7 +98,7 @@ def credential_pivot_same_source(earliest: str = None, latest: str = None):
             GROUP BY ip, auth_day
           ) AS platform_days
           GROUP BY ip
-          HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+          HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
               -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
               OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
         ),
@@ -134,9 +136,16 @@ def credential_pivot_same_source(earliest: str = None, latest: str = None):
           JOIN trig AS t ON t.src_ip = f.src_ip AND t.how <> 'revokeDbToken' AND t.trigger_actor <> f.actor
            AND t.t BETWEEN f.first_use - INTERVAL 15 MINUTES AND f.first_use
         ),
-        -- Shared NAT or egress: 5 or more principals authenticated from the IP in the history window.
-        shared_ips AS (
-          SELECT src_ip FROM auth GROUP BY src_ip HAVING count(DISTINCT actor) >= 5
+        -- Shared NAT or egress, judged at each revocation: 5 or more principals other than the revoked token's owner
+        -- had authenticated from the IP at least 7 days before the revocation. Principals that began using the IP just
+        -- before the revocation do not count, so an attacker seeding 5 credentials from its own IP is not exempt.
+        shared_at_revoke AS (
+          SELECT t.t AS revoke_t, t.revoked AS revoked, s.src_ip AS src_ip, count(DISTINCT s.actor) AS principals
+          FROM trig AS t
+          JOIN auth AS s ON s.event_time < t.t - INTERVAL 7 DAYS
+          LEFT ANTI JOIN (SELECT DISTINCT credential, actor FROM auth) AS o ON o.credential = t.revoked AND o.actor = s.actor
+          WHERE t.how = 'revokeDbToken'
+          GROUP BY t.t, t.revoked, s.src_ip
         ),
         after_revoke AS (
           SELECT min(a.event_time) AS event_time, a.actor, a.src_ip, a.credential, 'after_revokeDbToken' AS trigger_action,
@@ -145,14 +154,15 @@ def credential_pivot_same_source(earliest: str = None, latest: str = None):
           JOIN auth AS u ON t.how = 'revokeDbToken' AND u.credential = t.revoked AND u.event_time < t.t
           JOIN auth AS a ON a.src_ip = u.src_ip AND a.event_time > t.t + INTERVAL 30 SECONDS
           LEFT ANTI JOIN platform_ips AS pi ON pi.ip = a.src_ip
+          LEFT JOIN shared_at_revoke AS sh ON sh.revoke_t = t.t AND sh.revoked = t.revoked AND sh.src_ip = a.src_ip
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             -- The revoked token still working is always a finding. Any other credential is one only when it has never
             -- authenticated from this IP before the revocation (a user behind a NAT who has always logged in from it
-            -- is not), and the IP is not shared by 5 or more principals.
+            -- is not), and the IP is not shared by 5 or more principals as of the revocation.
             AND (a.credential = t.revoked
                  OR (NOT EXISTS (SELECT 1 FROM auth AS pre
                                  WHERE pre.src_ip = a.src_ip AND pre.credential = a.credential AND pre.event_time < t.t)
-                     AND NOT EXISTS (SELECT 1 FROM shared_ips AS sh WHERE sh.src_ip = a.src_ip)))
+                     AND (sh.principals IS NULL OR sh.principals < 5)))
           GROUP BY a.actor, a.src_ip, a.credential, t.trigger_actor, t.t
         ),
         findings AS (
