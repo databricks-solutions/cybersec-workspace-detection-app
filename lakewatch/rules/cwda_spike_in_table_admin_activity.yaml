@@ -33,6 +33,11 @@ batch:
           WHERE IN_TIMERANGE(a.event_time)
             AND a.request_params['commandText'] IS NOT NULL
             AND upper(a.request_params['commandText']) NOT LIKE '%THIS IS A SYSTEM GENERATED QUERY%'
+            -- the Lakewatch rule runner's own runs (its generated notebook or runtime library) are not admin DDL
+            AND NOT (a.user_identity.email = '{{runner_principal}}'
+                     AND (startswith(COALESCE(a.request_params['commandText'], ''), '# Databricks notebook source')
+                          AND a.request_params['commandText'] LIKE '%Lakewatch V2 batch SQL rule notebook%'
+                          OR COALESCE(a.request_params['commandText'], '') RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
             AND (upper(a.request_params['commandText']) LIKE '%CREATE USER%'
               OR upper(a.request_params['commandText']) LIKE '%ALTER USER%'
               OR upper(a.request_params['commandText']) LIKE '%ALTER ACCOUNT%'

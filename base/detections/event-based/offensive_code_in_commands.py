@@ -37,7 +37,9 @@
 # MAGIC       engineering notebooks that test instance roles; a diagnostic script that connects a
 # MAGIC       socket and also runs a subprocess; a basic-auth header built by base64-encoding a bare
 # MAGIC       secret. subprocess on its own, and a socket connect on its own (a connectivity check),
-# MAGIC       are not flagged.'
+# MAGIC       are not flagged. The rule runner''s own hourly runs (its generated notebook and runtime
+# MAGIC       library, logged as commandText) are not reported; the same text from any other identity
+# MAGIC       is.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     - MITRE.T1059.Command_and_Scripting_Interpreter
@@ -111,10 +113,16 @@ def offensive_code_in_commands(earliest: str = None, latest: str = None):
                  END AS technique
           FROM c
           WHERE code IS NOT NULL
-            -- The Lakewatch rule runner's own detection code (this rule, encoded_command_execution) is not
-            -- offensive code. The marker counts only for the rules' run-as principal, so a comment can't hide code.
+            -- The Lakewatch rule runner's own runs are not offensive code: each hourly run logs a runCommand whose
+            -- commandText is the generated rule notebook (banner) or the runtime library. The audit text is cut at
+            -- 10,000 characters, so the rule text (and its self-skip markers) is often cut off; the runner's own
+            -- runs are recognised by their start and banner instead. Scoped to the run-as principal, so a comment
+            -- or the same text from anyone else still counts.
             AND NOT (coalesce(actor, '') = current_user()
-                     AND (lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))
+                     AND (lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'
+                          OR (startswith(code, '# Databricks notebook source')
+                              AND code LIKE '%Lakewatch V2 batch SQL rule notebook%')
+                          OR code RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
         ),
         findings AS (
           SELECT event_time, actor,

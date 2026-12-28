@@ -94,7 +94,11 @@ batch:
                 AND ((x.service_name IN ('notebook', 'jobs') AND x.action_name IN ('runCommand', 'submitCommand'))
                      OR (x.service_name = 'data-plane-router' AND x.action_name = 'commandExecute'))
             ) AS a
-            WHERE NOT (COALESCE(a.user_identity.email, '') = '{{runner_principal}}' AND lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%')
+            WHERE NOT (COALESCE(a.user_identity.email, '') = '{{runner_principal}}'
+                       AND (lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%'
+                            OR (startswith(COALESCE(a.cmd, ''), '# Databricks notebook source')
+                                AND COALESCE(a.cmd, '') LIKE '%Lakewatch V2 batch SQL rule notebook%')
+                            OR COALESCE(a.cmd, '') RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
               AND (a.cmd RLIKE '(?i)UNHEX\\s*\\('
                OR (a.cmd LIKE '%xxd%' AND a.cmd LIKE '%-r%')
                OR (a.cmd LIKE '%base64%' AND a.cmd RLIKE '(--decode|-d)\\b')
