@@ -3,14 +3,17 @@ schema_name: '{{schema}}'
 rule_name: cwdf_uc_privilege_or_exposure_change
 description: A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL
   PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a
-  Lakebase superuser role.
+  Lakebase superuser role. The cost of the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported
+  (routine automation), so SP-initiated ALL PRIVILEGES grants are not seen here. A user's ALL PRIVILEGES or MANAGE grant,
+  and an SP's or user's EXTERNAL_USE grant, still reports.
 severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: >-
   Each of these is rare and change-managed in normal operation. In the run window the rule reports updateMetastore
   changing external_access_enabled; updatePermissions that add an EXTERNAL_USE_* privilege (which lets outside engines
-  vend credentials), ALL_PRIVILEGES or MANAGE to a principal, or add any privilege to the principal 'account users'
+  vend credentials), ALL_PRIVILEGES or MANAGE to a principal (ALL_PRIVILEGES or MANAGE granted by a service principal is
+  not reported: service principals grant it routinely in automation), or add any privilege to the principal 'account users'
   (privileges are matched as whole names in the add lists; a principal's name is never read as a privilege, and
   revokes do not count); createShare and createRecipient (refused attempts
   included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or refused.
@@ -70,7 +73,8 @@ batch:
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)
       SELECT f.* FROM findings AS f
-      WHERE NOT EXISTS (
+      WHERE NOT (f.change_kind = 'all_privileges_grant' AND f.actor_kind = 'sp')
+        AND NOT EXISTS (
         SELECT 1 FROM {{allowlist_table}} AS al
         WHERE al.rule IN ('*', 'cwdf_uc_privilege_or_exposure_change')
           AND (al.expires_at IS NULL OR al.expires_at > TIMERANGE_NOW())

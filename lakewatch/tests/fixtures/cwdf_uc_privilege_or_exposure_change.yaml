@@ -1,6 +1,8 @@
 # Planted: an EXTERNAL_USE self-grant; a Delta Sharing recipient; a Lakebase role with bypassrls.
 # MANAGE and ALL_PRIVILEGES granted as privileges; account users granted SELECT -> hits.
 # Near misses: SELECT granted to a group; a group whose name contains MANAGE or EXTERNAL_USE; a revoke of account users.
+# A service principal granting ALL_PRIVILEGES is routine automation and is not reported (miss); the same principal
+# granting EXTERNAL_USE_SCHEMA is still reported (hit); a user granting ALL_PRIVILEGES is still reported.
 rows:
 - t: -20
   service_name: unityCatalog
@@ -84,6 +86,24 @@ rows:
 - t: -20
   service_name: unityCatalog
   action_name: updatePermissions
+  email: aaaaaaaa-1111-2222-3333-444444444444
+  ip: 203.0.113.240
+  user_agent: databricks-sdk-py/0.40
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"etl-writers","add":["ALL_PRIVILEGES"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: bbbbbbbb-1111-2222-3333-444444444444
+  ip: 203.0.113.241
+  user_agent: databricks-sdk-py/0.40
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"share-bridge","add":["EXTERNAL_USE_SCHEMA"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
   email: cleanup@corp.example
   ip: 198.51.100.186
   request_params:
@@ -100,7 +120,10 @@ expect:
     change_kind: all_privileges_grant
   - actor: publisher@corp.example
     change_kind: account_users_grant
+  - actor: bbbbbbbb-1111-2222-3333-444444444444
+    change_kind: external_use_grant
   misses:
+  - actor: aaaaaaaa-1111-2222-3333-444444444444
   - actor: dba@corp.example
   - actor: grantor@corp.example
   - actor: ops@corp.example
