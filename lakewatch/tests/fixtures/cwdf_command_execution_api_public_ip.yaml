@@ -7,6 +7,8 @@
 # The NULL is not a second principal, so 192.0.2.60 is not shared egress and the SP's commands fire.
 # Planted: a cluster-internal token used only from a private IPv6 unique-local address (fd00:1::5) by one principal; the
 # address is platform egress (private, cluster-internal), so the user's command there is not reported.
+# Near misses: a user's commands from fd00:2::7 (unique-local) and fe80::1 (link-local) with no platform token are private,
+# so they are not reported. The old IPv4-only filter counted both as public.
 rows:
 - t: -14400
   service_name: data-plane-router
@@ -150,6 +152,24 @@ rows:
   request_params:
     cluster_id: c7
     language: python
+- t: -12
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: fdnet@corp.example
+  ip: 'fd00:2::7'
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c8
+    language: python
+- t: -12
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: linklocal@corp.example
+  ip: 'fe80::1'
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c9
+    language: python
 expect:
   hits:
   - actor: 55555555-6666-7777-8888-999999999999
@@ -167,3 +187,5 @@ expect:
   - actor: ops@corp.example
   - actor: job@corp.example
   - actor: 11111111-2222-3333-4444-555555555555
+  - actor: fdnet@corp.example
+  - actor: linklocal@corp.example
