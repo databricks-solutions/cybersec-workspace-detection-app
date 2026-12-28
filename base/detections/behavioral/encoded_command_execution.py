@@ -16,8 +16,8 @@
 # MAGIC     description: Detects SQL statements or notebook commands that use encoding/decoding
 # MAGIC       functions (UNHEX, xxd, base64) to obfuscate and execute arbitrary commands.
 # MAGIC       Attackers embed hex- or base64-encoded payloads inside SQL or shell expressions
-# MAGIC       to evade content-based controls. Secret encoding or decoding through
-# MAGIC       a variable or across cells, where no single statement or command holds the payload.
+# MAGIC       to evade content-based controls. It does not see encoding or decoding done
+# MAGIC       through a variable or across cells, where no single statement or command holds the payload.
 # MAGIC     objective: 'Identify SQL or notebook commands that contain encoded payloads
 # MAGIC       decoded at runtime — a classic command-injection obfuscation technique observed
 # MAGIC       in Databricks pen tests and red-team exercises. Encoded commands are used to
