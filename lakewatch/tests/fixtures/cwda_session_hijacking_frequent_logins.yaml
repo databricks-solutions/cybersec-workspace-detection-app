@@ -1,0 +1,22 @@
+# One identity logging in from several public IPs. Platform egress is excluded only when it is shared.
+# Hit: a user signs in from five public addresses. Near miss: the same user, but one of the five addresses is shared
+# platform egress (three principals, 210 in-house calls each), so the user has four public addresses and is not reported.
+rows:
+- {t: -500, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 198.51.100.1, user_agent: Mozilla/5.0}
+- {t: -450, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 198.51.100.2, user_agent: Mozilla/5.0}
+- {t: -400, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 198.51.100.3, user_agent: Mozilla/5.0}
+- {t: -350, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 203.0.113.11, user_agent: Mozilla/5.0}
+- {t: -300, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 203.0.113.12, user_agent: Mozilla/5.0}
+- {t: -500, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 198.51.100.1, user_agent: Mozilla/5.0}
+- {t: -450, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 198.51.100.2, user_agent: Mozilla/5.0}
+- {t: -400, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 198.51.100.3, user_agent: Mozilla/5.0}
+- {t: -350, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 198.51.100.200, user_agent: Mozilla/5.0}
+- {t: -300, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 203.0.113.12, user_agent: Mozilla/5.0}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-a, ip: 198.51.100.200, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-b, ip: 198.51.100.200, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-c, ip: 198.51.100.200, repeat: 210}
+expect:
+  hits:
+  - {actor: roamer@corp.example, distinct_ips: '5'}
+  misses:
+  - {actor: traveller@corp.example}

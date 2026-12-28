@@ -39,7 +39,7 @@ RETURNS TABLE (
   first_seen   TIMESTAMP COMMENT 'First login (UTC)',
   last_seen    TIMESTAMP COMMENT 'Last login (UTC)'
 )
-COMMENT 'Identities that logged in from several distinct PUBLIC IP addresses within the window. MITRE T1078 Valid Accounts, T1550 Use Alternate Authentication Material. Private (RFC1918) IPs and known Databricks service user agents are excluded, because both legitimately appear from many hosts. Travel, VPN switching and mobile networks are common benign explanations -- geographic impossibility is the discriminator, and that needs IP geolocation this function does not do. Use for: session hijacking, logins from multiple IPs, impossible travel, account sharing, suspicious login locations, compromised credentials, one user many locations.'
+COMMENT 'Identities that logged in from several distinct PUBLIC IP addresses within the window. MITRE T1078 Valid Accounts, T1550 Use Alternate Authentication Material. Private (RFC1918) IPs, known Databricks service user agents and Databricks platform egress (shared public IPs that carry service traffic) are excluded, because they legitimately appear from many hosts. Travel, VPN switching and mobile networks are common benign explanations -- geographic impossibility is the discriminator, and that needs IP geolocation this function does not do. Use for: session hijacking, logins from multiple IPs, impossible travel, account sharing, suspicious login locations, compromised credentials, one user many locations.'
 RETURN
   SELECT
     a.user_identity.email AS actor,
@@ -50,6 +50,39 @@ RETURN
     MIN(a.event_time) AS first_seen,
     MAX(a.event_time) AS last_seen
   FROM system.access.audit AS a
+  LEFT ANTI JOIN (
+    -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+    -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+    -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+    -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+    -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+    -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
+    -- window so a short window still sees a full day of service traffic.
+    SELECT ip FROM (
+      SELECT ip, auth_day,
+             SUM(internal_auth) AS internal_day,
+             SUM(inhouse_auth) AS inhouse_day,
+             MAX(inhouse_auth) AS inhouse_peak,
+             COUNT(*) AS principals
+      FROM (
+        SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
+               to_date(p.event_time) AS auth_day,
+               count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+               count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+        FROM system.access.audit AS p
+        WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
+          AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+               OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+        GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+      ) AS platform_principal_days
+      GROUP BY ip, auth_day
+    ) AS platform_days
+    GROUP BY ip
+    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+        OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
+  ) AS platform ON a.source_ip_address = platform.ip
   WHERE a.event_time BETWEEN start_time AND end_time
     AND a.service_name = 'accounts'
     -- Entra (aad*) and OAuth (oidc*, mintOAuthToken) logins are how service principals and
@@ -97,57 +130,88 @@ RETURNS TABLE (
   last_seen       TIMESTAMP COMMENT 'Last activity (UTC)',
   events          BIGINT    COMMENT 'Logins with this credential'
 )
-COMMENT 'A single credential -- a browser session, or a personal access token / OAuth token / OAuth client -- used from more than one public IP (or, for a browser session, more than one user agent). MITRE T1550 Use Alternate Authentication Material, T1539 Steal Web Session Cookie. One session belongs to one browser on one machine, and one token replayed from a second network is the PAT/OAuth replay pattern. Token and OAuth login rows carry no session_id, so they are keyed by request_params tokenId / client_id. A token seen with two user agents from the same IP is normal (CLI plus a script) and is not reported. Private IPs, Databricks service agents and Databricks platform egress (IPs that carry cluster-internal or in-house OAuth tokens, or in-house OAuth client sign-ins from a private IP or at service volume (one principal at least 200 times a day), e.g. a Databricks App relaying the user token) are excluded. Use for: session hijacking, stolen session, session cookie theft, token replay, PAT used from two IPs, same token from different networks, hijacked session, session anomaly.'
+COMMENT 'A single credential -- a browser session, or a personal access token / OAuth token / OAuth client -- used from more than one public IP (or, for a browser session, more than one user agent). MITRE T1550 Use Alternate Authentication Material, T1539 Steal Web Session Cookie. One session belongs to one browser on one machine, and one token replayed from a second network is the PAT/OAuth replay pattern. Token and OAuth login rows carry no session_id, so they are keyed by request_params tokenId / client_id. A token seen with two user agents from the same IP is normal (CLI plus a script) and is not reported. A credential is reported only when one of its logins came within 600 seconds of the previous login from another IP (the notebook threshold_secs), so a session seen from two places hours apart is not reported. Private IPs, Databricks service agents and Databricks platform egress (IPs that carry cluster-internal or in-house OAuth tokens, or in-house OAuth client sign-ins from a private IP or at service volume (shared by at least two principals on one day, one of them at least 200 times that day), e.g. a Databricks App relaying the user token) are excluded. Use for: session hijacking, stolen session, session cookie theft, token replay, PAT used from two IPs, same token from different networks, hijacked session, session anomaly.'
 RETURN
   SELECT
-    COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) AS credential_id,
-    CASE WHEN a.session_id IS NOT NULL THEN 'session' ELSE 'token' END AS credential_type,
-    MAX(a.user_identity.email) AS actor,
-    COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
-    COUNT(DISTINCT a.user_agent) AS distinct_agents,
-    CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
-    CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
-    MIN(a.event_time) AS first_seen,
-    MAX(a.event_time) AS last_seen,
+    l.credential_id AS credential_id,
+    l.credential_type AS credential_type,
+    MAX(l.email) AS actor,
+    COUNT(DISTINCT l.source_ip_address) AS distinct_ips,
+    COUNT(DISTINCT l.user_agent) AS distinct_agents,
+    CONCAT_WS(', ', COLLECT_SET(l.source_ip_address)) AS source_ips,
+    CONCAT_WS(', ', COLLECT_SET(l.user_agent)) AS user_agents,
+    MIN(l.event_time) AS first_seen,
+    MAX(l.event_time) AS last_seen,
     COUNT(*) AS events
-  FROM system.access.audit AS a
+  FROM (
+    SELECT
+      a.event_time,
+      a.user_identity.email AS email,
+      a.session_id,
+      a.source_ip_address,
+      a.user_agent,
+      COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) AS credential_id,
+      CASE WHEN a.session_id IS NOT NULL THEN 'session' ELSE 'token' END AS credential_type,
+      LAG(a.source_ip_address) OVER (PARTITION BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id'])
+                                    ORDER BY a.event_time) AS prev_ip,
+      LAG(a.user_agent) OVER (PARTITION BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id'])
+                              ORDER BY a.event_time) AS prev_agent,
+      LAG(a.event_time) OVER (PARTITION BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id'])
+                              ORDER BY a.event_time) AS prev_time
+    FROM system.access.audit AS a
   LEFT ANTI JOIN (
-    -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it
-    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client
-    -- action (Apps, serverless) from a private address, or that action from a public address
-    -- at service volume: one principal at least 200 times in a day. A laptop calling a
-    -- Databricks App logs the same action from its own IP, far less often (at most 60 a
-    -- day on the reference workspace), so it stays in scope. Looks back 2 days before the
+    -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+    -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+    -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+    -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+    -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+    -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
     -- window so a short window still sees a full day of service traffic.
     SELECT ip FROM (
-      SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
-             to_date(p.event_time) AS auth_day,
-             count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-             count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-      FROM system.access.audit AS p
-      WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
-        AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-             OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-      GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+      SELECT ip, auth_day,
+             SUM(internal_auth) AS internal_day,
+             SUM(inhouse_auth) AS inhouse_day,
+             MAX(inhouse_auth) AS inhouse_peak,
+             COUNT(*) AS principals
+      FROM (
+        SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
+               to_date(p.event_time) AS auth_day,
+               count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+               count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+        FROM system.access.audit AS p
+        WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
+          AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+               OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+        GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+      ) AS platform_principal_days
+      GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-        OR max(inhouse_auth) >= 200
+    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+        OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ) AS platform ON a.source_ip_address = platform.ip
-  WHERE a.event_time BETWEEN start_time AND end_time
-    AND a.service_name = 'accounts'
-    AND a.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
-                          'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
-    AND COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) IS NOT NULL
-    AND NOT a.source_ip_address RLIKE
-        '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.|(?i)f[cd][0-9a-f]{2}:)'
-    AND NOT COALESCE(a.user_agent, '') RLIKE
-        'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming'
-  GROUP BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']),
-           CASE WHEN a.session_id IS NOT NULL THEN 'session' ELSE 'token' END
-  HAVING COUNT(DISTINCT a.source_ip_address) > 1
-      OR (MAX(CASE WHEN a.session_id IS NOT NULL THEN 1 ELSE 0 END) = 1 AND COUNT(DISTINCT a.user_agent) > 1);
+    WHERE a.event_time BETWEEN start_time AND end_time
+      AND a.service_name = 'accounts'
+      AND a.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
+                            'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
+      AND COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) IS NOT NULL
+      AND NOT a.source_ip_address RLIKE
+          '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.|(?i)f[cd][0-9a-f]{2}:)'
+      AND NOT COALESCE(a.user_agent, '') RLIKE
+          'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming'
+  ) AS l
+  -- Pacing, as the notebook threshold_secs: a credential is reported only when one of its logins came
+  -- within 600 seconds of the previous login from another IP (or, for a browser session, another user agent).
+  GROUP BY l.credential_id, l.credential_type
+  HAVING (COUNT(DISTINCT l.source_ip_address) > 1
+          OR (MAX(CASE WHEN l.session_id IS NOT NULL THEN 1 ELSE 0 END) = 1 AND COUNT(DISTINCT l.user_agent) > 1))
+     AND MAX(CASE WHEN l.prev_ip IS NOT NULL
+                       AND unix_timestamp(l.event_time) - unix_timestamp(l.prev_time) < 600
+                       AND (l.prev_ip <> l.source_ip_address
+                            OR (l.session_id IS NOT NULL AND l.prev_agent <> l.user_agent))
+                  THEN 1 ELSE 0 END) = 1;
 
 -- --------------------------------------------------------------------------
 -- Many sessions from one source IP.
@@ -189,28 +253,37 @@ RETURN
     COUNT(*) AS events
   FROM system.access.audit AS a
   LEFT ANTI JOIN (
-    -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it
-    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client
-    -- action (Apps, serverless) from a private address, or that action from a public address
-    -- at service volume: one principal at least 200 times in a day. A laptop calling a
-    -- Databricks App logs the same action from its own IP, far less often (at most 60 a
-    -- day on the reference workspace), so it stays in scope. Looks back 2 days before the
+    -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+    -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+    -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+    -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+    -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+    -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
     -- window so a short window still sees a full day of service traffic.
     SELECT ip FROM (
-      SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
-             to_date(p.event_time) AS auth_day,
-             count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-             count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-      FROM system.access.audit AS p
-      WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
-        AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-             OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-      GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+      SELECT ip, auth_day,
+             SUM(internal_auth) AS internal_day,
+             SUM(inhouse_auth) AS inhouse_day,
+             MAX(inhouse_auth) AS inhouse_peak,
+             COUNT(*) AS principals
+      FROM (
+        SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
+               to_date(p.event_time) AS auth_day,
+               count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+               count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+        FROM system.access.audit AS p
+        WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
+          AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+               OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+        GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+      ) AS platform_principal_days
+      GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-        OR max(inhouse_auth) >= 200
+    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+        OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ) AS platform ON a.source_ip_address = platform.ip
   WHERE a.event_time BETWEEN start_time AND end_time
     -- Sign-ins only: counting every API call let one person's CLI session read as many credentials.

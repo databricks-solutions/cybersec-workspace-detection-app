@@ -1,0 +1,33 @@
+# One credential from more than one public IP, within the 600-second pacing of the notebook threshold_secs.
+# Hit: a browser session seen from two IPs 5 minutes apart. Hit: an OAuth token replayed from a second network within seconds,
+# where the attacker's own IP also made 250 in-house OAuth calls (that IP is not shared, so it is not platform egress).
+# Near miss: the same session from two IPs 5 hours apart (the time bound; the old rule reported it).
+# Near miss: a PAT used from a shared egress IP (three principals, 210 in-house calls each) and the laptop.
+rows:
+- {t: -400, service_name: accounts, action_name: login, email: alice@corp.example, ip: 198.51.100.7, user_agent: Mozilla/5.0,
+   session_id: sess-1}
+- {t: -395, service_name: accounts, action_name: login, email: alice@corp.example, ip: 203.0.113.9, user_agent: curl/8.4.0,
+   session_id: sess-1}
+- {t: -600, service_name: accounts, action_name: login, email: bob@corp.example, ip: 198.51.100.8, user_agent: Mozilla/5.0,
+   session_id: sess-2}
+- {t: -100, service_name: accounts, action_name: login, email: bob@corp.example, ip: 203.0.113.10, user_agent: Mozilla/5.0,
+   session_id: sess-2}
+- {t: -600, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: attacker-sp, ip: 203.0.113.50, repeat: 250}
+- {t: -300, service_name: accounts, action_name: tokenLogin, email: attacker-sp, ip: 203.0.113.50, user_agent: python-requests/2.32,
+   request_params: {tokenId: oidc-2, authenticationMethod: API_OIDC_TOKEN}}
+- {t: -299, service_name: accounts, action_name: tokenLogin, email: attacker-sp, ip: 198.51.100.7, user_agent: python-requests/2.32,
+   request_params: {tokenId: oidc-2, authenticationMethod: API_OIDC_TOKEN}}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-a, ip: 198.51.100.200, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-b, ip: 198.51.100.200, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-c, ip: 198.51.100.200, repeat: 210}
+- {t: -120, service_name: accounts, action_name: tokenLogin, email: dana@corp.example, ip: 198.51.100.200, user_agent: Databricks App,
+   request_params: {tokenId: pat-dana, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -110, service_name: accounts, action_name: tokenLogin, email: dana@corp.example, ip: 203.0.113.5,
+   request_params: {tokenId: pat-dana, authenticationMethod: API_EXT_PAT_TOKEN}}
+expect:
+  hits:
+  - {credential_id: sess-1, credential_type: session, distinct_ips: '2'}
+  - {credential_id: oidc-2, credential_type: token, distinct_ips: '2'}
+  misses:
+  - {credential_id: sess-2}
+  - {credential_id: pat-dana}

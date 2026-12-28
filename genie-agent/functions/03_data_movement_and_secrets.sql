@@ -305,28 +305,37 @@ RETURN
     CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents
   FROM system.access.audit AS a
   LEFT ANTI JOIN (
-    -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it
-    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client
-    -- action (Apps, serverless) from a private address, or that action from a public address
-    -- at service volume: one principal at least 200 times in a day. A laptop calling a
-    -- Databricks App logs the same action from its own IP, far less often (at most 60 a
-    -- day on the reference workspace), so it stays in scope. Looks back 2 days before the
+    -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+    -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+    -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+    -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+    -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+    -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
     -- window so a short window still sees a full day of service traffic.
     SELECT ip FROM (
-      SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
-             to_date(p.event_time) AS auth_day,
-             count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-             count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-      FROM system.access.audit AS p
-      WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
-        AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-             OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-      GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+      SELECT ip, auth_day,
+             SUM(internal_auth) AS internal_day,
+             SUM(inhouse_auth) AS inhouse_day,
+             MAX(inhouse_auth) AS inhouse_peak,
+             COUNT(*) AS principals
+      FROM (
+        SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
+               to_date(p.event_time) AS auth_day,
+               count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+               count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+        FROM system.access.audit AS p
+        WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
+          AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+               OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+        GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+      ) AS platform_principal_days
+      GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-        OR max(inhouse_auth) >= 200
+    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+        OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ) AS platform ON regexp_replace(a.source_ip_address, ':[0-9]+$', '') = platform.ip
   WHERE a.request_params['authenticationMethod'] IN ('API_EXT_PAT_TOKEN', 'API_AAD_OAUTH_TOKEN', 'API_OIDC_TOKEN')
     AND a.event_time BETWEEN start_time AND end_time
@@ -459,28 +468,37 @@ RETURN
   -- is rejected until the WITH sits inside SELECT * FROM ( ... ).
   SELECT * FROM (
   WITH platform_ips AS (
-    -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it
-    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client
-    -- action (Apps, serverless) from a private address, or that action from a public address
-    -- at service volume: one principal at least 200 times in a day. A laptop calling a
-    -- Databricks App logs the same action from its own IP, far less often (at most 60 a
-    -- day on the reference workspace), so it stays in scope. Looks back 2 days before the
+    -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+    -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+    -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+    -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+    -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+    -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
     -- window so a short window still sees a full day of service traffic.
     SELECT ip FROM (
-      SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
-             to_date(p.event_time) AS auth_day,
-             count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-             count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-      FROM system.access.audit AS p
-      WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
-        AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-             OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-      GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+      SELECT ip, auth_day,
+             SUM(internal_auth) AS internal_day,
+             SUM(inhouse_auth) AS inhouse_day,
+             MAX(inhouse_auth) AS inhouse_peak,
+             COUNT(*) AS principals
+      FROM (
+        SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
+               to_date(p.event_time) AS auth_day,
+               count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+               count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+        FROM system.access.audit AS p
+        WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
+          AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+               OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+        GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+      ) AS platform_principal_days
+      GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-        OR max(inhouse_auth) >= 200
+    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+        OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ),
   scan AS (
     SELECT
