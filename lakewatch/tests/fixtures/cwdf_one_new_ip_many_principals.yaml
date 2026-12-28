@@ -121,6 +121,10 @@ rows:
   - {t: -10000, action_name: "tokenLogin", email: "nu1@corp.example", ip: "198.51.100.160", request_params: {tokenId: "nu1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -7000, action_name: "tokenLogin", email: "nu1@corp.example", ip: "198.51.100.160", request_params: {tokenId: "nu1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -5000, action_name: "tokenLogin", email: "nu1@corp.example", ip: "198.51.100.160", request_params: {tokenId: "nu1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+# IPv6 written three ways (compressed, zero-padded, full): the same /64 2001:db8:ff:0, so one network (hit)
+  - {t: -30, action_name: "tokenLogin", email: "v6a@corp.example", ip: "2001:db8:ff::10", user_agent: "python-requests/2.32", request_params: {tokenId: "v6a", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -25, action_name: "tokenLogin", email: "v6b@corp.example", ip: "2001:0db8:00ff:0000::11", user_agent: "python-requests/2.32", request_params: {tokenId: "v6b", authenticationMethod: "API_EXT_PAT_TOKEN"}}
+  - {t: -20, action_name: "tokenLogin", email: "v6c@corp.example", ip: "2001:db8:ff:0:0:0:0:12", user_agent: "python-requests/2.32", request_params: {tokenId: "v6c", authenticationMethod: "API_EXT_PAT_TOKEN"}}
 allowlist:
   - {rule: cwdf_one_new_ip_many_principals, principal: al1@corp.example}
 
@@ -129,6 +133,7 @@ expect:
     - {net24: "203.0.122", principals: 4}
     - {net24: "203.0.124", workspaces: 5, reasons: workspaces}
     - {net24: "2001:db8:ee:1", principals: 3}
+    - {net24: "2001:db8:ff:0", principals: 3}
     - {net24: "203.0.127", principals: 3}
     - {"net24": "203.0.120", "principals": 3}
     - {"net24": "203.0.118", "principals": 3}
