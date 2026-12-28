@@ -14,8 +14,12 @@ only one side returns (EXCEPT ALL over to_json of each row):
   - fixtures: the rule's tests/fixtures/<rule>.yaml rows, run at the fixture anchor (ids made deterministic)
   - --real-windows N: N windows on the real tables, ending at the current hour and every --step-hours before
 
-Read-only: nothing is created or written. The runner-marker exclusion is compared in its agent form on both
-sides (build_family_assets documents why the two differ).
+Read-only: nothing is created or written. The runner-marker exclusion is compared as the same identity on both
+sides: the rule's '{{runner_principal}}' and the function's current_user() are both replaced by one identity
+expression, so a divergence in either form (for example a generator that drops the identity condition) shows up
+as rows only one side returns. Real windows use current_user() itself (the warehouse user). Fixture windows use
+the fixture's runner name as a literal, so a fixture row from that runner is skipped on both sides and a row
+from anyone else is not.
 """
 from __future__ import annotations
 
@@ -65,8 +69,10 @@ def fixture_ctes(fixture: dict, anchor: datetime) -> tuple[list[str], set[str]]:
     return ctes, present
 
 
-def rule_query(rule: dict, anchor: datetime, tables: dict[str, str]) -> str:
-    q = B._RUNNER.sub("NOT (", rule["batch"]["sql"]["query"])
+def rule_query(rule: dict, anchor: datetime, tables: dict[str, str], identity: str) -> str:
+    q = rule["batch"]["sql"]["query"].replace(B.RUNNER_LITERAL, identity)
+    if "runner_principal" in q:
+        raise ValueError(f"{rule['rule_name']}: unreplaced runner_principal in the rule query")
     q = q.replace("{{audit_table}}", tables.get("system.access.audit", "system.access.audit"))
     q = q.replace("{{allowlist_table}}", "empty_allowlist")
     q = B.sub_tables(q, tables)
@@ -74,18 +80,18 @@ def rule_query(rule: dict, anchor: datetime, tables: dict[str, str]) -> str:
     return TF.rewrite(q, anchor, window).strip().rstrip(";")
 
 
-def genie_query(rule: dict, anchor: datetime, tables: dict[str, str]) -> str:
+def genie_query(rule: dict, anchor: datetime, tables: dict[str, str], identity: str) -> str:
     w = timedelta(minutes=B.window_minutes(rule))
-    q = B.function_body(rule)
+    q = B.function_body(rule).replace(B.INVOKER, identity)
     q = re.sub(r"\bwindow_start\b", TF.ts(anchor - w), q)
     q = re.sub(r"\bwindow_end\b", TF.ts(anchor), q)
     return B.sub_tables(q, tables)
 
 
-def statement(rule: dict, anchor: datetime, ctes: list[str], tables: dict[str, str]) -> str:
+def statement(rule: dict, anchor: datetime, ctes: list[str], tables: dict[str, str], identity: str) -> str:
     parts = ctes + [f"empty_allowlist AS ({EMPTY_ALLOWLIST})",
-                    f"r AS (SELECT to_json(struct(*)) AS j FROM (\n{rule_query(rule, anchor, tables)}\n) AS x)",
-                    f"g AS (SELECT to_json(struct(*)) AS j FROM (\n{genie_query(rule, anchor, tables)}\n) AS y)"]
+                    f"r AS (SELECT to_json(struct(*)) AS j FROM (\n{rule_query(rule, anchor, tables, identity)}\n) AS x)",
+                    f"g AS (SELECT to_json(struct(*)) AS j FROM (\n{genie_query(rule, anchor, tables, identity)}\n) AS y)"]
     return ("WITH " + ",\n".join(parts) +
             "\nSELECT (SELECT count(*) FROM r) AS rule_rows, (SELECT count(*) FROM g) AS genie_rows,"
             " (SELECT count(*) FROM (SELECT j FROM r EXCEPT ALL SELECT j FROM g)) AS rule_only,"
@@ -124,10 +130,12 @@ def main() -> int:
         if fx.is_file():
             fixture = yaml.safe_load(fx.read_text())
             ctes, present = fixture_ctes(fixture, TF.ANCHOR)
-            checks.append(("fixture", statement(rule, TF.ANCHOR, ctes, {t: TABLES[t] for t in present})))
+            identity = "'" + TF.RUNNER + "'"  # the fixture's runner, as a literal, on both sides
+            checks.append(("fixture", statement(rule, TF.ANCHOR, ctes, {t: TABLES[t] for t in present}, identity)))
         for k in range(a.real_windows):
             anchor = now - timedelta(hours=k * a.step_hours)
-            checks.append((f"real@{anchor:%m-%d %H:00}", statement(rule, anchor, [], {})))
+            checks.append((f"real@{anchor:%m-%d %H:00}",
+                           statement(rule, anchor, [], {}, B.INVOKER)))  # the warehouse user, on both sides
         for label, sql in checks:
             try:
                 rr, gr, ro, go = run(w, a.warehouse_id, sql)

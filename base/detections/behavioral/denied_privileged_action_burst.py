@@ -76,7 +76,7 @@ def denied_privileged_action_burst(earliest: str = None, latest: str = None):
                  count(DISTINCT a.service_name || '/' || a.action_name) AS refused_actions,
                  count(DISTINCT a.workspace_id) AS workspaces,
                  count_if(a.action_name = 'updatePermissions'
-                          AND coalesce(a.request_params['changes'], '') LIKE concat('%', a.user_identity.email, '%')) AS self_grant_attempts,
+                          AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) AS self_grant_attempts,
                  concat_ws(', ', slice(array_sort(collect_set(a.service_name || '/' || a.action_name)), 1, 15)) AS actions,
                  min(a.event_time) AS first_time
           FROM {audit} AS a
@@ -91,7 +91,7 @@ def denied_privileged_action_burst(earliest: str = None, latest: str = None):
           GROUP BY a.user_identity.email, a.source_ip_address
           HAVING count(DISTINCT a.service_name || '/' || a.action_name) >= 4
               OR count_if(a.action_name = 'updatePermissions'
-                          AND coalesce(a.request_params['changes'], '') LIKE concat('%', a.user_identity.email, '%')) > 0
+                          AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) > 0
               OR (count(DISTINCT a.workspace_id) >= 3
                   AND count_if(a.action_name IN ('create', 'createWarehouse', 'createCatalog', 'put')) >= 3)
         )

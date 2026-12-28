@@ -17,14 +17,18 @@ generated file is out of date.
 Transform of the rule query into the function body:
   - the allow-list step at the end becomes `SELECT * FROM findings` (the agent and notebooks have no
     allow-list table)
+  - a principal allow-list step applied to the events before aggregation sits between a
+    `-- allow-list-begin` line and a `-- allow-list-end` line; the block is removed (the same reason)
   - `IN_TIMERANGE(x)` -> `(x >= window_start AND x < window_end)`, the run window, half-open like Lakewatch
   - `TIMERANGE_NOW()` -> `window_end`, and `TIMERANGE_NOW() - INTERVAL k` -> `window_start - INTERVAL (k - W)`
     where W is the rule's run window (schedule + extend_lookback). History windows therefore end before
     window_start for a window of any length, and a window of exactly W gives the rule's own result.
   - `{{audit_table}}` -> system.access.audit
-  - `NOT (<who> = '{{runner_principal}}' AND <marker>)` -> `NOT (<marker>)`: the rule skips only its own
-    runner's SQL; the agent's inlined SQL carries the same marker text under the analyst's identity, so the
-    agent skips the marker for everyone (the same split build_rules.RUNNER_MARKERS makes for cwda_* rules).
+  - `'{{runner_principal}}'` -> `current_user()`: a marker exclusion stays scoped to one identity. The rule
+    skips its own runner's SQL (its run-as principal). The function and notebook skip SQL run by whoever invokes
+    them (current_user(): the analyst who asks the agent, or the notebook runner), which is where the same
+    marker text from the function's own run appears. The identity condition is never dropped, so a marker in a
+    comment does not hide an attacker's statement. build_rules.py maps current_user() back for cwda_* rules.
 
 The parameters are window_start / window_end, not start_time / end_time: system.query.history has a
 start_time column that parameter substitution would rewrite.
@@ -68,36 +72,34 @@ FIDELITY = {"FIDELITY_HIGH": "high", "FIDELITY_MEDIUM": "medium", "FIDELITY_INVE
 USE_FOR = {
     "anomalous_credential_minting": "new PAT created from a new IP, service principal minted its own token, token with no expiry, long-lived token created, OAuth secret created, suspicious token creation, credential minting",
     "api_cluster_privileged_or_ephemeral": "cluster created over the API with an instance profile, cluster with no isolation, storage keys in cluster config, cluster created and deleted quickly, ephemeral cluster, privileged cluster",
-    "audit_log_self_read": "who started reading the audit log, attacker reading system.access.audit, first read of audit logs, reconnaissance of logging",
     "command_execution_api_public_ip": "remote command execution, Command Execution API from a public IP, commands run over the API, new IP running commands",
-    "compute_serving_resource_abuse": "GPU cluster created, cryptomining, resource abuse, model serving abuse, serving requests spike, first GPU endpoint",
     "credential_new_network_and_client": "token used from a new network, PAT used from a new client, stolen token, credential used from an unusual place, OAuth secret used from new IP",
     "credential_pivot_same_source": "credential pivot, token used from the IP that read secrets, revoked token still used, attacker switched credentials, harvested credentials used",
     "denied_privileged_action_burst": "many permission denied errors, refused admin actions, privilege escalation attempts, self-grant attempt, failed creates across workspaces",
     "discovery_breadth_or_novel_actions": "discovery activity, reconnaissance, user enumerating many services, new kinds of actions, account survey",
     "dormant_credential_reactivation": "dormant token used again, idle service principal reactivated, old PAT came back, stale credential use",
-    "foreign_catalog_federation_abuse": "Lakehouse Federation abuse, foreign catalog created and deleted, federated query of credentials, first foreign catalog",
     "identity_provisioning_anomaly": "user provisioned outside SCIM, auto-provisioned user, new admin created by an API client, account re-enabled, identity created from a new IP",
     "offensive_code_in_commands": "instance metadata credential theft, reverse shell in a notebook, socket in a command, secret redaction bypass, offensive code, malicious notebook command",
     "one_new_ip_many_principals": "one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces",
     "refused_auth_spray": "failed logins across workspaces, token spray, IP access list denials from one source, brute force then success",
-    "run_output_and_query_history_harvest": "query history harvesting, job run output read in bulk, reading other users queries, run output scraping",
     "secret_bulk_read_burst": "bulk secret reads, secrets read in one hour, secret exfiltration, secrets read from outside Databricks",
     "secret_scope_enumeration": "secret scope enumeration, listing secrets across scopes, secret ACL listing, first time listing secrets",
-    "sql_burst_new_client_or_volume": "SQL from a new client, unusual query volume, bulk data dump by SQL, rows read spike, hash sharded reads",
-    "sql_credential_hunting": "searching tables for passwords, information_schema credential search, SELECT of credential columns, read_files grep for keys, secret() calls in SQL",
     "staged_code_one_time_run": "code uploaded and run once, one-time job run, create and run job then delete, staged payload, run output fetched",
     "suspicious_client_user_agent": "browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential",
-    "temp_credential_vending_new_source": "temporary credentials vended, presigned download URLs, credential vending to a new IP, bulk temporary credential requests",
     "token_multi_network_rotation": "token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s",
-    "uc_metadata_enumeration_burst": "Unity Catalog enumeration, listing tables and schemas in bulk, metadata discovery spike, storage credential listing",
     "uc_privilege_or_exposure_change": "ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser",
     "workspace_export_burst": "workspace export burst, exporting other users notebooks, exporting credential files, bulk notebook download",
 }
 
 _INTERVAL = re.compile(r"TIMERANGE_NOW\(\)\s*-\s*INTERVAL\s+(\d+)\s+(MINUTES?|HOURS?|DAYS?)\b", re.I)
-_RUNNER = re.compile(r"NOT \(\s*(?:coalesce\([\w.]+,\s*''\)|[\w.]+)\s*=\s*'\{\{runner_principal\}\}'\s+AND\s+", re.I)
+# The run-as identity of a Lakewatch rule, and the identity of the analyst (or notebook runner) of a function.
+RUNNER_LITERAL = "'{{runner_principal}}'"
+INVOKER = "current_user()"
 _MINUTES = {"MINUTE": 1, "HOUR": 60, "DAY": 1440}
+# A pre-aggregation allow-list block (see cwdf_refused_auth_spray.yaml): the agent and notebooks have no
+# allow-list table, so the block is dropped with the trailing allow-list step.
+_PRE_AGG_ALLOWLIST = re.compile(r"^[ \t]*-- allow-list-begin\b[^\n]*\n.*?^[ \t]*-- allow-list-end[^\n]*\n",
+                                re.M | re.S)
 
 
 def _dur_minutes(text: str) -> int:
@@ -173,7 +175,8 @@ def function_body(rule: dict) -> str:
     q = rule["batch"]["sql"]["query"]
     cut = q.index("-- Allow-list")
     q = q[:cut].rstrip() + "\nSELECT * FROM findings"
-    q = _RUNNER.sub("NOT (", q)
+    q = _PRE_AGG_ALLOWLIST.sub("", q)
+    q = q.replace(RUNNER_LITERAL, INVOKER)
     q = q.replace("{{audit_table}}", "system.access.audit")
     q = _in_timerange(q)
     w = window_minutes(rule)
@@ -217,10 +220,10 @@ def function_sql(rule: dict, columns: list[list[str]]) -> str:
                       for c, t in columns)
     indented = "\n".join("  " + ln if ln.strip() else ln for ln in body.splitlines())
     head = "\n".join("-- " + ln for ln in _wrap(rule["description"], 76))
-    if _RUNNER.search(rule["batch"]["sql"]["query"]):
-        head += ("\n-- Agent version: the marker exclusion below applies to every identity, because the\n"
-                 "-- agent's own inlined SQL carries the marker under the analyst's identity. The\n"
-                 "-- Lakewatch rule applies it only to its run-as principal.")
+    if RUNNER_LITERAL in rule["batch"]["sql"]["query"]:
+        head += ("\n-- Marker exclusion: the exclusion below applies only to the identity that runs the function\n"
+                 "-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its\n"
+                 "-- run-as principal. A marker in a statement from anyone else does not hide it.")
     return (f"-- -----------------------------------------------------------------------------\n"
             f"-- detect_{name}: generated from lakewatch/rules/{rule['rule_name']}.yaml\n{head}\n"
             f"-- -----------------------------------------------------------------------------\n"
@@ -378,8 +381,7 @@ def build(root: Path = ROOT) -> dict[Path, str]:
               "-- Lakewatch run (90 minutes for hourly rules, 25 hours for daily ones) is the\n"
               "-- rule's own result before its allow-list.\n"
               "--\n"
-              "-- Reads system.access.audit, and for some functions system.query.history,\n"
-              "-- system.serving.endpoint_usage or system.access.table_lineage.\n"
+              "-- Reads system.access.audit.\n"
               "-- =============================================================================\n\n")
     sql = header + "\n".join(function_sql(r, columns[r["rule_name"]]) for r in rules)
     out = {root / FUNCTIONS_SQL.relative_to(ROOT): sql,

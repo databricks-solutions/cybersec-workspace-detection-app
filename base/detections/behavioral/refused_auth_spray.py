@@ -21,14 +21,20 @@
 # MAGIC   detection:
 # MAGIC     name: Refused Auth Spray
 # MAGIC     description: Refused token logins or IP access list denials across workspaces from one
-# MAGIC       source, with any later success from the same source.
+# MAGIC       source, with a success from the same source in the same run window.
 # MAGIC     objective: 'Testing a stolen credential everywhere it might work. Per source IP in the
 # MAGIC       run window, over refused token logins (tokenLogin, aadTokenLogin, oidcTokenLogin, oidcTokenAuthorization,
-# MAGIC       jwtLogin with 401/403) and IpAccessDenied, the rule reports refusals in at least 3 workspaces
-# MAGIC       or at least 5 refusals, and how many principals then signed in successfully from the
-# MAGIC       same IP (succeeded_after, in the alert context: triage those first). Refused Entra logins
-# MAGIC       carry the object ID in request_params.user with no email; both count. False positives:
-# MAGIC       an expired CI credential replayed by a job at a steady rate (baseline it by IP).'
+# MAGIC       jwtLogin with 401/403) and IpAccessDenied, the rule reports refusals in at least 3 workspaces,
+# MAGIC       or in at least 2 workspaces with at least 5 refusals. A burst of refusals confined to
+# MAGIC       one workspace is not reported (the spray must cross workspaces). The alert context also
+# MAGIC       counts how many principals signed in successfully from the same IP after the first refusal
+# MAGIC       in the same run window (succeeded_after; triage those first). A success outside the
+# MAGIC       run window is not seen by this rule. Refused Entra logins carry the object ID in request_params.user
+# MAGIC       with no email; both count. An allow-listed principal (allow-list row with a principal,
+# MAGIC       optionally with a source IP) is removed from the events before counting, so its refusals
+# MAGIC       and successes count for nothing; a source-IP-only allow-list row drops the source. False
+# MAGIC       positives: an expired CI credential replayed by a job at a steady rate (baseline it
+# MAGIC       by IP, or allow-list the principal).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1110.Brute_Force
 # MAGIC     - MITRE.T1078.Valid_Accounts
@@ -89,7 +95,7 @@ def refused_auth_spray(earliest: str = None, latest: str = None):
                  concat_ws(', ', slice(array_sort(collect_set(principal)), 1, 10)) AS principal_list,
                  max_by(user_agent, event_time) AS user_agent
           FROM refused GROUP BY src_ip
-          HAVING count(DISTINCT workspace_id) >= 3 OR count(*) >= 5
+          HAVING count(DISTINCT workspace_id) >= 3 OR (count(DISTINCT workspace_id) >= 2 AND count(*) >= 5)
         ),
         findings AS (
           SELECT s.last_refused AS event_time, s.principal_list AS actor,

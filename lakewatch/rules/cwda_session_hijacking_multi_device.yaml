@@ -7,8 +7,10 @@ description: Detects rapid user session reuse across different IP addresses or u
 severity: Low
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
-objective: Identify potential session hijacking by flagging logins that switch between IPs or devices within a short
-  timeframe, which may indicate credential theft, account compromise, or abuse of persistent sessions.
+objective: Identify potential session hijacking by flagging a login that comes from a different IP or device within
+  600 seconds (threshold_secs) of the previous login for the same session or token, which may indicate credential
+  theft, account compromise, or abuse of persistent sessions. A token replayed hours apart from a second network
+  is not flagged by this rule.
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:
@@ -22,54 +24,85 @@ batch:
     query: |
       WITH findings AS (
         SELECT
-            COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) AS credential_id,
-            CASE WHEN a.session_id IS NOT NULL THEN 'session' ELSE 'token' END AS credential_type,
-            MAX(a.user_identity.email) AS actor,
-            COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
-            COUNT(DISTINCT a.user_agent) AS distinct_agents,
-            CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
-            CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
-            MIN(a.event_time) AS first_seen,
-            MAX(a.event_time) AS last_seen,
+            l.credential_id AS credential_id,
+            l.credential_type AS credential_type,
+            MAX(l.email) AS actor,
+            COUNT(DISTINCT l.source_ip_address) AS distinct_ips,
+            COUNT(DISTINCT l.user_agent) AS distinct_agents,
+            CONCAT_WS(', ', COLLECT_SET(l.source_ip_address)) AS source_ips,
+            CONCAT_WS(', ', COLLECT_SET(l.user_agent)) AS user_agents,
+            MIN(l.event_time) AS first_seen,
+            MAX(l.event_time) AS last_seen,
             COUNT(*) AS events
-          FROM {{audit_table}} AS a
+          FROM (
+            SELECT
+              a.event_time,
+              a.user_identity.email AS email,
+              a.session_id,
+              a.source_ip_address,
+              a.user_agent,
+              COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) AS credential_id,
+              CASE WHEN a.session_id IS NOT NULL THEN 'session' ELSE 'token' END AS credential_type,
+              LAG(a.source_ip_address) OVER (PARTITION BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id'])
+                                            ORDER BY a.event_time) AS prev_ip,
+              LAG(a.user_agent) OVER (PARTITION BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id'])
+                                      ORDER BY a.event_time) AS prev_agent,
+              LAG(a.event_time) OVER (PARTITION BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id'])
+                                      ORDER BY a.event_time) AS prev_time
+            FROM {{audit_table}} AS a
           LEFT ANTI JOIN (
-            -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it
-            -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client
-            -- action (Apps, serverless) from a private address, or that action from a public address
-            -- at service volume: one principal at least 200 times in a day. A laptop calling a
-            -- Databricks App logs the same action from its own IP, far less often (at most 60 a
-            -- day on the reference workspace), so it stays in scope. Looks back 2 days before the
+            -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+            -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+            -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+            -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+            -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+            -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+            -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
             -- window so a short window still sees a full day of service traffic.
             SELECT ip FROM (
-              SELECT p.source_ip_address AS ip, p.user_identity.email AS principal,
-                     to_date(p.event_time) AS auth_day,
-                     count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-                     count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-              FROM {{audit_table}} AS p
-              WHERE p.event_time BETWEEN (TIMERANGE_NOW() - INTERVAL 24 HOURS) - INTERVAL 2 DAYS AND TIMERANGE_NOW()
-                AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-                     OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-              GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+              SELECT ip, auth_day,
+                     SUM(internal_auth) AS internal_day,
+                     SUM(inhouse_auth) AS inhouse_day,
+                     MAX(inhouse_auth) AS inhouse_peak,
+                     COUNT(principal) AS principals
+              FROM (
+                SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
+                       to_date(p.event_time) AS auth_day,
+                       count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+                       count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+                FROM {{audit_table}} AS p
+                WHERE p.event_time BETWEEN (TIMERANGE_NOW() - INTERVAL 24 HOURS) - INTERVAL 2 DAYS AND TIMERANGE_NOW()
+                  AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+                       OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+                GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
+              ) AS platform_principal_days
+              GROUP BY ip, auth_day
             ) AS platform_days
             GROUP BY ip
-            HAVING sum(internal_auth) > 0
-                OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-                OR max(inhouse_auth) >= 200
-          ) AS platform ON a.source_ip_address = platform.ip
-          WHERE IN_TIMERANGE(a.event_time)
-            AND a.service_name = 'accounts'
-            AND a.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
-                                  'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
-            AND COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) IS NOT NULL
-            AND NOT a.source_ip_address RLIKE
-                '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.|(?i)f[cd][0-9a-f]{2}:)'
-            AND NOT COALESCE(a.user_agent, '') RLIKE
-                'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming'
-          GROUP BY COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']),
-                   CASE WHEN a.session_id IS NOT NULL THEN 'session' ELSE 'token' END
-          HAVING COUNT(DISTINCT a.source_ip_address) > 1
-              OR (MAX(CASE WHEN a.session_id IS NOT NULL THEN 1 ELSE 0 END) = 1 AND COUNT(DISTINCT a.user_agent) > 1)
+            HAVING (ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
+                    AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+                OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
+          ) AS platform ON regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') = platform.ip
+            WHERE IN_TIMERANGE(a.event_time)
+              AND a.service_name = 'accounts'
+              AND a.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
+                                    'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
+              AND COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) IS NOT NULL
+              AND NOT a.source_ip_address RLIKE
+                  '^(::ffff:)?(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.)|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
+              AND NOT (COALESCE(a.user_agent, '') RLIKE 'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming'
+                  AND a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+          ) AS l
+          -- Pacing, as the notebook threshold_secs: a credential is reported only when one of its logins came
+          -- within 600 seconds of the previous login from another IP (or, for a browser session, another user agent).
+          GROUP BY l.credential_id, l.credential_type
+          HAVING (COUNT(DISTINCT l.source_ip_address) > 1
+                  OR (MAX(CASE WHEN l.session_id IS NOT NULL THEN 1 ELSE 0 END) = 1 AND COUNT(DISTINCT l.user_agent) > 1))
+             AND MAX(CASE WHEN l.prev_ip IS NOT NULL
+                               AND unix_timestamp(l.event_time) - unix_timestamp(l.prev_time) < 600
+                               AND (l.prev_ip <> l.source_ip_address
+                                    OR (l.session_id IS NOT NULL AND l.prev_agent <> l.user_agent))
+                          THEN 1 ELSE 0 END) = 1
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)
       SELECT f.* FROM findings AS f

@@ -1,0 +1,18 @@
+# One workspaceConfEdit that bundles settings. Keys and values are comma-joined in matching positions; when a value
+# holds a comma the counts differ, the value is unknown, and the security setting must still be caught.
+# Hit: IP access lists disabled in a bundle whose other value holds commas (old rule: MEDIUM, value shown as enabled
+# by absence of a pair); the key's value is reported N/A, never as enabled.
+# Hit: the plain disable (regression). Near miss: the same bundle shape with the IP access lists on.
+rows:
+- {t: -60, service_name: accounts, action_name: workspaceConfEdit, email: bundler@corp.example, ip: 203.0.113.20,
+   request_params: {workspaceConfKeys: 'enableIpAccessLists,allowedRanges', workspaceConfValues: 'false,10.0.0.0/8,192.0.2.0/24'}}
+- {t: -50, service_name: accounts, action_name: workspaceConfEdit, email: admin2@corp.example, ip: 192.0.2.11,
+   request_params: {workspaceConfKeys: 'enableIpAccessLists', workspaceConfValues: 'false'}}
+- {t: -40, service_name: accounts, action_name: workspaceConfEdit, email: ops@corp.example, ip: 192.0.2.10,
+   request_params: {workspaceConfKeys: 'enableIpAccessLists,allowedRanges', workspaceConfValues: 'true,10.0.0.0/8,192.0.2.0/24'}}
+expect:
+  hits:
+  - {actor: bundler@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled', config_change: 'enableIpAccessLists: N/A'}
+  - {actor: admin2@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled', config_change: 'enableIpAccessLists: false'}
+  misses:
+  - {actor: ops@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled'}

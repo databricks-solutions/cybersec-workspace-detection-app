@@ -23,25 +23,42 @@ batch:
       WITH findings AS (
         SELECT *
         FROM (
-        SELECT
-            a.event_time AS event_time,
-            try_element_at(filter(transform(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(a.request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key = 'enableVerboseAuditLogs'), 1).value AS set_to,
-            CASE WHEN lower(COALESCE(try_element_at(filter(transform(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(a.request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key = 'enableVerboseAuditLogs'), 1).value, '')) = 'false'
-                 THEN 'CRITICAL - audit logging disabled, visibility gap starts here'
-                 ELSE 'INFO - audit logging enabled' END AS severity,
-            CASE WHEN a.response.status_code = 200 THEN 'Success' ELSE 'Failure' END AS status,
-            a.user_identity.email AS actor,
-            CAST(a.workspace_id AS STRING) AS workspace_id,
-            a.source_ip_address AS source_ip,
-            a.user_agent AS user_agent
-          FROM {{audit_table}} AS a
-          WHERE a.action_name = 'workspaceConfEdit'
-            -- Keys and values are comma-joined in matching positions when one request changes
-            -- several settings; match the key anywhere in the list, not the whole string.
-            -- Values are not escaped (a list value can contain a comma), so a value is paired with its
-            -- key only when the token counts match; otherwise it is reported as unknown (NULL).
-            AND exists(transform(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', CASE WHEN size(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(a.request_params['workspaceConfValues'], ''), ',')) THEN trim(try_element_at(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','), i + 1)) END)), c -> c.key = 'enableVerboseAuditLogs')
-            AND IN_TIMERANGE(a.event_time)
+        -- Outer SELECT names every output column (the Lakewatch rule runtime drops an unnamed derived column).
+          SELECT
+            x.event_time AS event_time,
+            x.set_to AS set_to,
+            CASE WHEN lower(x.set_to) = 'false' THEN 'CRITICAL - audit logging disabled, visibility gap starts here'
+                 WHEN lower(x.set_to) = 'true' THEN 'INFO - audit logging enabled'
+                 ELSE 'REVIEW - audit logging value unknown: the bundled change could not be paired with its values' END AS severity,
+            x.status AS status,
+            x.actor AS actor,
+            x.workspace_id AS workspace_id,
+            x.source_ip AS source_ip,
+            x.user_agent AS user_agent
+          FROM (
+            SELECT
+              a.event_time,
+              -- Keys and values are comma-joined in matching positions. Paired by position only when the token counts match.
+              -- When they do not (a value holds a comma) the value is unknown: a standalone false in the values is reported as
+              -- presumed false (disabled), anything else is unknown and never reported as true.
+              CASE
+                WHEN size(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ',')) = size(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','))
+                  THEN COALESCE(try_element_at(filter(transform(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), (k, i) -> named_struct('key', trim(k), 'value', trim(try_element_at(split(COALESCE(a.request_params['workspaceConfValues'], ''), ','), i + 1)))), c -> c.key = 'enableVerboseAuditLogs'), 1).value, 'unknown')
+                WHEN lower(COALESCE(a.request_params['workspaceConfValues'], '')) RLIKE '(^|,) *false *(,|$)' THEN 'false'
+                ELSE 'unknown'
+              END AS set_to,
+              CASE WHEN a.response.status_code = 200 THEN 'Success' ELSE 'Failure' END AS status,
+              a.user_identity.email AS actor,
+              CAST(a.workspace_id AS STRING) AS workspace_id,
+              a.source_ip_address AS source_ip,
+              a.user_agent AS user_agent
+            FROM {{audit_table}} AS a
+            WHERE a.action_name = 'workspaceConfEdit'
+              -- Keys and values are comma-joined in matching positions when one request changes several settings,
+              -- so match the key anywhere in the list, not the whole string.
+              AND exists(split(COALESCE(a.request_params['workspaceConfKeys'], ''), ','), k -> trim(k) = 'enableVerboseAuditLogs')
+              AND IN_TIMERANGE(a.event_time)
+          ) AS x
         ) AS r
         WHERE lower(set_to) = 'false'
       )

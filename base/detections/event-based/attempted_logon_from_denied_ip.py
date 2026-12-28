@@ -64,9 +64,16 @@ def attempted_logon_from_denied_ip(earliest:str = None, latest: str = None, igno
     earliest = earliest or current_timestamp() - expr("INTERVAL 24 hours")
     latest = latest or current_timestamp()
 
+    # Private: RFC 1918, CGNAT, loopback and link-local, IPv4-mapped (::ffff:) forms of those, and IPv6 unique-local,
+    # link-local and loopback.
+    private_ip_regex = (r'^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])'
+                        r'|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+
     # Databricks-internal service clients only (case-sensitive). A bare "databricks"
     # pattern also dropped databricks-cli, databricks-sdk-*, the Terraform provider and
-    # SAT -- exactly the clients a stolen token or SP secret is used with.
+    # SAT -- exactly the clients a stolen token or SP secret is used with. A user agent is
+    # set by the caller, so it excludes a row only from a private source: a stolen token
+    # replayed from a public IP with a runtime user agent is still reported.
     known_user_agents = [
         "Databricks-Service/driver",
         "Databricks-Runtime",
@@ -97,7 +104,8 @@ def attempted_logon_from_denied_ip(earliest:str = None, latest: str = None, igno
     df_filtered = df.filter(
         (col("service_name") == "accounts") &
         (col("action_name").isin("IpAccessDenied")) &
-        (~F.coalesce(F.col("user_agent"), F.lit("")).rlike(known_ua_regex)) &
+        (~(F.coalesce(F.col("user_agent"), F.lit("")).rlike(known_ua_regex)
+           & col("source_ip_address").rlike(private_ip_regex))) &
         (~F.coalesce(col("request_params.path"), F.lit("")).rlike(excluded_paths_regex)) &
         (col("event_time") >= earliest) & (col("event_time") <= latest)
     ).select(

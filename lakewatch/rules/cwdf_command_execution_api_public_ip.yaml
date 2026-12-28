@@ -28,24 +28,29 @@ batch:
       WITH platform_ips AS (
         -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it carries a
         -- cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action (Apps,
-        -- serverless) from a private address, or that action from a public address at service volume:
-        -- one principal at least 200 times in a day. A laptop calling a Databricks App logs the same
-        -- action from its own IP, far less often, so it stays in scope. Two days back, so a full day
-        -- of service traffic is always in view.
+        -- serverless), from a private address. A public address must be shared on one day: at least 2
+        -- principals, with a cluster-internal token or one principal at service volume (200 in-house calls).
+        -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
+        -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
         SELECT ip FROM (
-          SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
-                 count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-                 count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-          FROM {{audit_table}} AS p
-          WHERE p.event_time >= TIMERANGE_NOW() - INTERVAL 2 DAYS AND p.event_time < TIMERANGE_NOW()
-            AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-                 OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-          GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+          SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
+                 sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
+          FROM (
+            SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
+                   count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+                   count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+            FROM {{audit_table}} AS p
+            WHERE p.event_time >= TIMERANGE_NOW() - INTERVAL 2 DAYS AND p.event_time < TIMERANGE_NOW()
+              AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+                   OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+            GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+          ) AS platform_principal_days
+          GROUP BY ip, auth_day
         ) AS platform_days
         GROUP BY ip
-        HAVING sum(internal_auth) > 0
-            OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-            OR max(inhouse_auth) >= 200
+        HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+            -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
+            OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
       ),
       ce AS (
         SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.user_agent, a.event_time,
@@ -73,7 +78,8 @@ batch:
         LEFT ANTI JOIN hist AS h ON h.actor = c.actor AND h.src_ip = c.src_ip
         LEFT ANTI JOIN platform_ips AS pi ON pi.ip = c.src_ip
         WHERE IN_TIMERANGE(c.event_time)
-          AND c.src_ip IS NOT NULL AND NOT c.src_ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+          -- private IPv4 and IPv6 (unique-local, link-local, loopback) is not public
+          AND c.src_ip IS NOT NULL AND NOT (c.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
         GROUP BY c.actor, c.src_ip
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)

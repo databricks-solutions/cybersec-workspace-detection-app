@@ -110,58 +110,126 @@ RETURN
 -- principals, SAT) exported a single home folder.
 -- --------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_data_movement_downloads(
-  start_time TIMESTAMP COMMENT 'Start of the search window (inclusive)',
-  end_time   TIMESTAMP COMMENT 'End of the search window (inclusive)'
+  start_time            TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  end_time              TIMESTAMP COMMENT 'End of the search window (inclusive)',
+  baseline_exclude_days INT       COMMENT 'Gap in days between the baseline window and start_time, so a live bulk download cannot inflate its own fence. Source notebook default: 2',
+  iqr_multiplier        DOUBLE    COMMENT 'Multiplier on the floored IQR when building the fence. Source notebook default: 5.0',
+  iqr_floor             INT       COMMENT 'Minimum IQR term in objects, guaranteeing a minimum absolute rise over normal. Source notebook default: 40',
+  no_baseline_threshold INT       COMMENT 'Flat distinct-object threshold for a principal with no baseline. Source notebook default: 200',
+  baseline_days         INT       COMMENT 'Length in days of the baseline window that ends baseline_exclude_days before start_time. Source notebook default: 30'
 )
 RETURNS TABLE (
-  event_date       DATE      COMMENT 'Day of activity (UTC)',
-  actor            STRING    COMMENT 'Identity that downloaded',
-  action           STRING    COMMENT 'Download/export action',
-  downloads        BIGINT    COMMENT 'Download events by this actor+action that day -- the volume signal',
-  distinct_objects BIGINT    COMMENT 'Distinct notebooks, files, artifacts or model versions',
-  foreign_homes    BIGINT    COMMENT 'Distinct OTHER users home folders exported from -- >1 suggests a sweep',
-  export_formats   STRING    COMMENT 'workspaceExport formats used (SOURCE, AUTO, JUPYTER, DBC, HTML)',
-  distinct_ips     BIGINT    COMMENT 'Distinct source IPs used',
-  source_ips       STRING    COMMENT 'The IPs, comma separated',
-  user_agents      STRING    COMMENT 'Distinct clients used',
-  first_seen       TIMESTAMP COMMENT 'First download that day (UTC)',
-  last_seen        TIMESTAMP COMMENT 'Last download that day (UTC)'
+  event_date           DATE      COMMENT 'Day of activity (UTC)',
+  actor                STRING    COMMENT 'Identity that downloaded',
+  action               STRING    COMMENT 'Download/export action',
+  downloads            BIGINT    COMMENT 'Download events by this actor+action that day',
+  distinct_objects     BIGINT    COMMENT 'Distinct notebooks, files, artifacts or model versions for this actor+action that day (events with no object key are not counted)',
+  foreign_homes        BIGINT    COMMENT 'Distinct OTHER users home folders exported from -- >1 suggests a sweep',
+  export_formats       STRING    COMMENT 'workspaceExport formats used (SOURCE, AUTO, JUPYTER, DBC, HTML)',
+  distinct_ips         BIGINT    COMMENT 'Distinct source IPs used',
+  source_ips           STRING    COMMENT 'The IPs, comma separated',
+  user_agents          STRING    COMMENT 'Distinct clients used',
+  first_seen           TIMESTAMP COMMENT 'First download that day (UTC)',
+  last_seen            TIMESTAMP COMMENT 'Last download that day (UTC)',
+  day_distinct_objects BIGINT    COMMENT 'Distinct objects this actor downloaded that day across all download actions: the number the fence applies to',
+  threshold_applied    DOUBLE    COMMENT 'This principal own fence on distinct objects per day, or no_baseline_threshold when it has no baseline'
 )
-COMMENT 'Data leaving the workspace via download or export, AGGREGATED per actor, action and day: workspaceExport in every format (SOURCE included -- it is what the REST API, CLI and scripted dumps use), filesGet, createDownloadUrl, downloadPreviewResults, downloadLargeResults, downloadQueryResult (excluding arrows, which is UI rendering), getModelVersionDownloadUri, getModelVersionSignedDownloadUri, MLflow readArtifact and readTraceData, and UC model-version read credentials. MITRE T1567, TA0010 Exfiltration. distinct_objects counts distinct notebooks, files, artifacts or model versions; foreign_homes counts OTHER users home folders (/Users/<x>, /Repos/<x>) exported from. Heavy legitimate exporters (CLI sync, CI, scanners) export one home folder; a sweep across several users homes is the exfiltration shape, so sort by foreign_homes, then distinct_objects. Deliberately aggregated, not row-per-event, because this is the highest-volume detection. Look for an actor whose daily volume is out of character, or an identity that should not be downloading at all. Use for: data downloads, who exported data, workspace exports, bulk downloads, notebook export sweep, exported other users notebooks, result downloads, artifact downloads, data leaving the workspace, exfiltration via download, download volume by user.'
+COMMENT 'Data leaving the workspace via download or export, AGGREGATED per actor, action and day: workspaceExport in every format (SOURCE included -- it is what the REST API, CLI and scripted dumps use), filesGet, createDownloadUrl, downloadPreviewResults, downloadLargeResults, downloadQueryResult (excluding arrows, which is UI rendering), getModelVersionDownloadUri, getModelVersionSignedDownloadUri, MLflow readArtifact and readTraceData, and UC model-version read credentials. MITRE T1567, TA0010 Exfiltration. A principal is judged against its OWN history: day_distinct_objects (distinct objects across all its download actions that day) is compared with threshold_applied, a Tukey fence (Q3 + multiplier * max(IQR, floor)) over the same principal distinct objects per day in its baseline window of baseline_days ending baseline_exclude_days before start_time. A first-seen principal with no baseline is compared with the flat no_baseline_threshold. Every action row of a flagged principal day is returned, so filter on threshold_applied and day_distinct_objects, or on foreign_homes. distinct_objects counts real object keys only (notebooks, files, artifacts, model versions). foreign_homes counts OTHER users home folders (/Users/<x>, /Repos/<x>) exported from. Heavy legitimate exporters (CLI sync, CI, scanners) export one home folder; a sweep across several users homes is the exfiltration shape. Look for an actor whose daily volume is out of character, or an identity that should not be downloading at all. Use for: data downloads, who exported data, workspace exports, bulk downloads, notebook export sweep, exported other users notebooks, result downloads, artifact downloads, data leaving the workspace, exfiltration via download, download volume by user.'
 RETURN
+  -- Every output column is named here (the Lakewatch rule runtime drops an unnamed derived column).
   SELECT
-    to_date(a.event_time) AS event_date,
-    a.user_identity.email AS actor,
-    a.action_name AS action,
-    COUNT(*) AS downloads,
-    COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
-                            a.request_params['filePath'], a.request_params['artifactLocation'],
-                            a.request_params['request_id'],
-                            CONCAT(a.request_params['model_name'], '/', a.request_params['version']),
-                            a.event_id)) AS distinct_objects,
-    COUNT(DISTINCT CASE
-      WHEN lower(regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
-                                '^(/Workspace)?/(Users|Repos)/([^/]+)', 3)) NOT IN ('', lower(a.user_identity.email))
-      THEN regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
-                          '^(/Workspace)?/(Users|Repos)/([^/]+)', 3) END) AS foreign_homes,
-    CONCAT_WS(', ', COLLECT_SET(a.request_params['workspaceExportFormat'])) AS export_formats,
-    COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
-    CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
-    CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
-    MIN(a.event_time) AS first_seen,
-    MAX(a.event_time) AS last_seen
-  FROM system.access.audit AS a
-  WHERE a.event_time BETWEEN start_time AND end_time
-    AND (
-      a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
-                        'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
-                        'readArtifact', 'readTraceData', 'workspaceExport')
-      OR (a.action_name = 'downloadQueryResult'
-          AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
-      OR (a.action_name = 'generateTemporaryModelVersionCredential'
-          AND a.request_params['operation'] = 'READ_MODEL_VERSION')
-    )
-  GROUP BY to_date(a.event_time), a.user_identity.email, a.action_name;
+    d.event_date, d.actor, d.action, d.downloads, d.distinct_objects, d.foreign_homes, d.export_formats,
+    d.distinct_ips, d.source_ips, d.user_agents, d.first_seen, d.last_seen,
+    dd.day_distinct_objects,
+    ROUND(COALESCE(t.user_threshold, CAST(no_baseline_threshold AS DOUBLE)), 1) AS threshold_applied
+  FROM (
+    SELECT
+      to_date(a.event_time) AS event_date,
+      a.user_identity.email AS actor,
+      a.action_name AS action,
+      COUNT(*) AS downloads,
+      COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
+                              a.request_params['filePath'], a.request_params['artifactLocation'],
+                              a.request_params['request_id'],
+                              CONCAT(a.request_params['model_name'], '/', a.request_params['version']))) AS distinct_objects,
+      COUNT(DISTINCT CASE
+        WHEN lower(regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
+                                  '^(/Workspace)?/(Users|Repos)/([^/]+)', 3)) NOT IN ('', lower(a.user_identity.email))
+        THEN regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
+                            '^(/Workspace)?/(Users|Repos)/([^/]+)', 3) END) AS foreign_homes,
+      CONCAT_WS(', ', COLLECT_SET(a.request_params['workspaceExportFormat'])) AS export_formats,
+      COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
+      CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
+      CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
+      MIN(a.event_time) AS first_seen,
+      MAX(a.event_time) AS last_seen
+    FROM system.access.audit AS a
+    WHERE a.event_time BETWEEN start_time AND end_time
+      AND (
+        a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                          'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                          'readArtifact', 'readTraceData', 'workspaceExport')
+        OR (a.action_name = 'downloadQueryResult'
+            AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
+        OR (a.action_name = 'generateTemporaryModelVersionCredential'
+            AND a.request_params['operation'] = 'READ_MODEL_VERSION')
+      )
+    GROUP BY to_date(a.event_time), a.user_identity.email, a.action_name
+  ) AS d
+  LEFT JOIN (
+    -- All download actions together: the principal distinct objects that day, which the fence applies to
+    SELECT
+      to_date(a.event_time) AS event_date,
+      a.user_identity.email AS actor,
+      COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
+                              a.request_params['filePath'], a.request_params['artifactLocation'],
+                              a.request_params['request_id'],
+                              CONCAT(a.request_params['model_name'], '/', a.request_params['version']))) AS day_distinct_objects
+    FROM system.access.audit AS a
+    WHERE a.event_time BETWEEN start_time AND end_time
+      AND (
+        a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                          'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                          'readArtifact', 'readTraceData', 'workspaceExport')
+        OR (a.action_name = 'downloadQueryResult'
+            AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
+        OR (a.action_name = 'generateTemporaryModelVersionCredential'
+            AND a.request_params['operation'] = 'READ_MODEL_VERSION')
+      )
+    GROUP BY to_date(a.event_time), a.user_identity.email
+  ) AS dd ON d.event_date = dd.event_date AND d.actor = dd.actor
+  LEFT JOIN (
+    -- Each principal own fence from its baseline window: the same method as detect_bulk_notebook_export
+    SELECT
+      base.actor,
+      percentile_approx(base.objects, 0.5) AS median,
+      (percentile_approx(base.objects, 0.75) + iqr_multiplier * GREATEST(
+           percentile_approx(base.objects, 0.75) - percentile_approx(base.objects, 0.25),
+           CAST(iqr_floor AS DOUBLE))) AS user_threshold
+    FROM (
+      SELECT
+        to_date(b.event_time) AS event_date,
+        b.user_identity.email AS actor,
+        COUNT(DISTINCT COALESCE(b.request_params['notebookFullPath'], b.request_params['path'],
+                                b.request_params['filePath'], b.request_params['artifactLocation'],
+                                b.request_params['request_id'],
+                                CONCAT(b.request_params['model_name'], '/', b.request_params['version']))) AS objects
+      FROM system.access.audit AS b
+      WHERE b.event_time >= timestampadd(DAY, -(baseline_exclude_days + baseline_days), start_time)
+        AND b.event_time <  timestampadd(DAY, -baseline_exclude_days, start_time)
+        AND (
+          b.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                            'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                            'readArtifact', 'readTraceData', 'workspaceExport')
+          OR (b.action_name = 'downloadQueryResult'
+              AND COALESCE(b.request_params['fileType'], '') <> 'arrows')
+          OR (b.action_name = 'generateTemporaryModelVersionCredential'
+              AND b.request_params['operation'] = 'READ_MODEL_VERSION')
+        )
+      GROUP BY to_date(b.event_time), b.user_identity.email
+    ) AS base
+    GROUP BY base.actor
+  ) AS t ON d.actor = t.actor;
 
 -- --------------------------------------------------------------------------
 -- Secrets discovery -- enumerate scopes, then read secrets.
@@ -296,8 +364,8 @@ RETURN
     COALESCE(a.request_params['tokenId'], a.request_params['client_id'],
              CONCAT(a.request_params['authenticationMethod'], ':', a.user_identity.email)) AS token_id,
     MAX(a.request_params['authenticationMethod']) AS credential_type,
-    COUNT(DISTINCT regexp_replace(a.source_ip_address, ':[0-9]+$', '')) AS distinct_ips,
-    CONCAT_WS(', ', COLLECT_SET(regexp_replace(a.source_ip_address, ':[0-9]+$', ''))) AS source_ips,
+    COUNT(DISTINCT regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS distinct_ips,
+    CONCAT_WS(', ', COLLECT_SET(regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'))) AS source_ips,
     MIN(a.event_time) AS first_seen,
     MAX(a.event_time) AS last_seen,
     COUNT(*) AS attempts,
@@ -305,34 +373,43 @@ RETURN
     CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents
   FROM system.access.audit AS a
   LEFT ANTI JOIN (
-    -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it
-    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client
-    -- action (Apps, serverless) from a private address, or that action from a public address
-    -- at service volume: one principal at least 200 times in a day. A laptop calling a
-    -- Databricks App logs the same action from its own IP, far less often (at most 60 a
-    -- day on the reference workspace), so it stays in scope. Looks back 2 days before the
+    -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+    -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+    -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+    -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+    -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+    -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
     -- window so a short window still sees a full day of service traffic.
     SELECT ip FROM (
-      SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
-             to_date(p.event_time) AS auth_day,
-             count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-             count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-      FROM system.access.audit AS p
-      WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
-        AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-             OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-      GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+      SELECT ip, auth_day,
+             SUM(internal_auth) AS internal_day,
+             SUM(inhouse_auth) AS inhouse_day,
+             MAX(inhouse_auth) AS inhouse_peak,
+             COUNT(principal) AS principals
+      FROM (
+        SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
+               to_date(p.event_time) AS auth_day,
+               count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+               count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+        FROM system.access.audit AS p
+        WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
+          AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+               OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+        GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
+      ) AS platform_principal_days
+      GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-        OR max(inhouse_auth) >= 200
-  ) AS platform ON regexp_replace(a.source_ip_address, ':[0-9]+$', '') = platform.ip
+    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+        OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
+  ) AS platform ON regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') = platform.ip
   WHERE a.request_params['authenticationMethod'] IN ('API_EXT_PAT_TOKEN', 'API_AAD_OAUTH_TOKEN', 'API_OIDC_TOKEN')
     AND a.event_time BETWEEN start_time AND end_time
   GROUP BY COALESCE(a.request_params['tokenId'], a.request_params['client_id'],
                     CONCAT(a.request_params['authenticationMethod'], ':', a.user_identity.email))
-  HAVING COUNT(DISTINCT regexp_replace(a.source_ip_address, ':[0-9]+$', '')) > 1;
+  HAVING COUNT(DISTINCT regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) > 1;
 
 -- --------------------------------------------------------------------------
 -- Spike in administrative SQL activity.
@@ -373,6 +450,11 @@ RETURN
   WHERE a.event_time BETWEEN start_time AND end_time
     AND a.request_params['commandText'] IS NOT NULL
     AND upper(a.request_params['commandText']) NOT LIKE '%THIS IS A SYSTEM GENERATED QUERY%'
+    -- the Lakewatch rule runner's own runs (its generated notebook or runtime library) are not admin DDL
+    AND NOT (a.user_identity.email = current_user()
+             AND (startswith(COALESCE(a.request_params['commandText'], ''), '# Databricks notebook source')
+                  AND a.request_params['commandText'] LIKE '%Lakewatch V2 batch SQL rule notebook%'
+                  OR COALESCE(a.request_params['commandText'], '') RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
     AND (upper(a.request_params['commandText']) LIKE '%CREATE USER%'
       OR upper(a.request_params['commandText']) LIKE '%ALTER USER%'
       OR upper(a.request_params['commandText']) LIKE '%ALTER ACCOUNT%'
@@ -459,28 +541,37 @@ RETURN
   -- is rejected until the WITH sits inside SELECT * FROM ( ... ).
   SELECT * FROM (
   WITH platform_ips AS (
-    -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it
-    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client
-    -- action (Apps, serverless) from a private address, or that action from a public address
-    -- at service volume: one principal at least 200 times in a day. A laptop calling a
-    -- Databricks App logs the same action from its own IP, far less often (at most 60 a
-    -- day on the reference workspace), so it stays in scope. Looks back 2 days before the
+    -- Platform egress: IPs Databricks itself authenticates from. An IP is platform egress when it
+    -- carries a cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action
+    -- (Apps, serverless), from a private address. From a public address it must be SHARED: on one day
+    -- at least 2 principals authenticate from it, and either the address carries a cluster-internal
+    -- token or one of those principals makes the in-house OAuth client action at least 200 times that
+    -- day. An attacker replaying one stolen OAuth or service-principal token from their own public IP
+    -- is one principal, so that IP stays in scope however often it calls. Looks back 2 days before the
     -- window so a short window still sees a full day of service traffic.
     SELECT ip FROM (
-      SELECT regexp_replace(p.source_ip_address, ':[0-9]+$', '') AS ip, p.user_identity.email AS principal,
-             to_date(p.event_time) AS auth_day,
-             count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-             count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-      FROM system.access.audit AS p
-      WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
-        AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-             OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-      GROUP BY regexp_replace(p.source_ip_address, ':[0-9]+$', ''), p.user_identity.email, to_date(p.event_time)
+      SELECT ip, auth_day,
+             SUM(internal_auth) AS internal_day,
+             SUM(inhouse_auth) AS inhouse_day,
+             MAX(inhouse_auth) AS inhouse_peak,
+             COUNT(principal) AS principals
+      FROM (
+        SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
+               to_date(p.event_time) AS auth_day,
+               count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+               count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+        FROM system.access.audit AS p
+        WHERE p.event_time BETWEEN start_time - INTERVAL 2 DAYS AND end_time
+          AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+               OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+        GROUP BY regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), p.user_identity.email, to_date(p.event_time)
+      ) AS platform_principal_days
+      GROUP BY ip, auth_day
     ) AS platform_days
     GROUP BY ip
-    HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-        OR max(inhouse_auth) >= 200
+    HAVING (ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND (sum(internal_day) > 0 OR sum(inhouse_day) > 0))
+        OR MAX(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
   ),
   scan AS (
     SELECT
@@ -488,9 +579,9 @@ RETURN
       a.user_identity.email AS actor,
       a.request_params['notebookFullPath'] AS notebook_path,
       a.request_params['workspaceExportFormat'] AS export_format,
-      regexp_replace(a.source_ip_address, ':[0-9]+$', '') AS ip,
-      COALESCE(NULLIF(regexp_extract(regexp_replace(a.source_ip_address, ':[0-9]+$', ''), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-               regexp_replace(a.source_ip_address, ':[0-9]+$', '')) AS net,
+      regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip,
+      COALESCE(NULLIF(regexp_extract(regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+               regexp_replace(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS net,
       contains(COALESCE(a.request_params['notebookFullPath'], ''), COALESCE(a.user_identity.email, ' ')) AS self_home
     FROM system.access.audit AS a
     WHERE a.action_name = 'workspaceExport'
@@ -498,8 +589,8 @@ RETURN
   ),
   seen_nets AS (
     SELECT DISTINCT b.user_identity.email AS actor,
-      COALESCE(NULLIF(regexp_extract(regexp_replace(b.source_ip_address, ':[0-9]+$', ''), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-               regexp_replace(b.source_ip_address, ':[0-9]+$', '')) AS net
+      COALESCE(NULLIF(regexp_extract(regexp_replace(b.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1'), '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+               regexp_replace(b.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1')) AS net
     FROM system.access.audit AS b
     WHERE b.event_time >= timestampadd(DAY, -(baseline_exclude_days + baseline_days), start_time)
       AND b.event_time <  timestampadd(DAY, -baseline_exclude_days, start_time)
@@ -621,7 +712,7 @@ RETURNS TABLE (
   statement_id       STRING    COMMENT 'statement_id (query history) or commandId (audit), for pivoting',
   statement_text     STRING    COMMENT 'SENSITIVE: the full statement/command carrying the encoded payload. Redact before sharing.'
 )
-COMMENT 'SQL statements, notebook/job commands and Command Execution API calls that decode a hex or base64 payload at runtime (UNHEX of a hex string literal, xxd -r, base64 -d | bash, printf hex | bash) to obfuscate an executed command, or that ENCODE secret values (base64/hex of dbutils.secrets.get or SQL secret(), or a list-read-encode dump of scopes) to get past output redaction. MITRE T1027 Obfuscated Files or Information, T1059 Command and Scripting Interpreter, TA0005 Defense Evasion. Observed in Databricks pen tests to hide curl exfiltration, reverse shells and credential harvesting from plain-text keyword detections. Reads BOTH system.query.history AND system.access.audit (notebook + job command events, and data-plane-router commandExecute when verbose audit logging is on) -- requires SELECT on system.query.history. statement_text is the payload itself: SENSITIVE, redact before sharing. Legitimate UNHEX/base64 data engineering is the expected false positive. Statements that contain the own text of this function (its encoding_technique column) are excluded, so Genie, Lakewatch or a test running it do not report themselves. Use for: encoded command execution, obfuscated commands, hex encoded payload, base64 decode and execute, UNHEX, xxd, obfuscation, defense evasion, hidden shell command, encoded reverse shell, command injection obfuscation, secret redaction bypass, secrets printed encoded, remote command execution API.'
+COMMENT 'SQL statements, notebook/job commands and Command Execution API calls that decode a hex or base64 payload at runtime (UNHEX( calls, xxd -r, base64 -d | bash, printf hex | bash) to obfuscate an executed command, or that ENCODE secret values (base64/hex of dbutils.secrets.get or SQL secret(), or a list-read-encode dump of scopes) to get past output redaction. MITRE T1027 Obfuscated Files or Information, T1059 Command and Scripting Interpreter, TA0005 Defense Evasion. Observed in Databricks pen tests to hide curl exfiltration, reverse shells and credential harvesting from plain-text keyword detections. Reads BOTH system.query.history AND system.access.audit (notebook + job command events, and data-plane-router commandExecute when verbose audit logging is on) -- requires SELECT on system.query.history. statement_text is the payload itself: SENSITIVE, redact before sharing. Legitimate UNHEX/base64 data engineering is the expected false positive. Statements that carry the marker of this function (its encoding_technique column) are excluded only when the identity that runs the function wrote them (current_user(): the analyst, or the notebook runner; the Lakewatch rule uses its run-as principal), so a marker in a comment from anyone else does not hide a payload. Not matched: secret encoding or decoding through a variable or across cells. Use for: encoded command execution, obfuscated commands, hex encoded payload, base64 decode and execute, UNHEX, xxd, obfuscation, defense evasion, hidden shell command, encoded reverse shell, command injection obfuscation, secret redaction bypass, secrets printed encoded, remote command execution API.'
 RETURN
   SELECT * FROM (
     SELECT
@@ -630,7 +721,7 @@ RETURN
       'sql_warehouse'            AS surface,
       CASE
         WHEN upper(q.statement_text) RLIKE '(BASE64|HEX|ENCODE|REVERSE)\\s*\\(\\s*SECRET\\s*\\(' THEN 'secret encode (redaction bypass)'
-        WHEN q.statement_text RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}' THEN 'UNHEX'
+        WHEN q.statement_text RLIKE '(?i)UNHEX\\s*\\(' THEN 'UNHEX'
         WHEN q.statement_text LIKE '%xxd%' AND q.statement_text LIKE '%-r%' THEN 'xxd decode'
         WHEN q.statement_text LIKE '%base64%'                               THEN 'base64 decode'
         WHEN q.statement_text LIKE '%printf%'                               THEN 'printf hex'
@@ -641,10 +732,10 @@ RETURN
       q.statement_text           AS statement_text
     FROM system.query.history AS q
     WHERE q.start_time BETWEEN start_time AND end_time
-      -- this function's own text (Genie, Lakewatch or a test running it) is not a payload
-      AND lower(q.statement_text) NOT LIKE '%encoding_technique%'
+      -- this function's own text, run by the identity running the function, is not a payload (marker scoped to that identity)
+      AND NOT (q.executed_by = current_user() AND lower(q.statement_text) LIKE '%encoding_technique%')
       AND (
-        q.statement_text RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}'
+        q.statement_text RLIKE '(?i)UNHEX\\s*\\('
         OR (q.statement_text LIKE '%xxd%' AND q.statement_text LIKE '%-r%')
         OR (q.statement_text LIKE '%base64%' AND q.statement_text RLIKE '(--decode|-d)\\b')
         OR (q.statement_text LIKE '%printf%' AND q.statement_text RLIKE '[0-9a-fA-F]{20,}'
@@ -658,7 +749,7 @@ RETURN
       CASE WHEN a.action_name = 'commandExecute' THEN 'command_execution_api' ELSE a.service_name END AS surface,
       CASE
         WHEN a.secret_encode                                                THEN 'secret encode (redaction bypass)'
-        WHEN a.cmd RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}' THEN 'UNHEX'
+        WHEN a.cmd RLIKE '(?i)UNHEX\\s*\\(' THEN 'UNHEX'
         WHEN a.cmd LIKE '%xxd%' AND a.cmd LIKE '%-r%'                       THEN 'xxd decode'
         WHEN a.cmd LIKE '%base64%'                                          THEN 'base64 decode'
         WHEN a.cmd LIKE '%printf%'                                          THEN 'printf hex'
@@ -681,8 +772,12 @@ RETURN
         AND ((x.service_name IN ('notebook', 'jobs') AND x.action_name IN ('runCommand', 'submitCommand'))
              OR (x.service_name = 'data-plane-router' AND x.action_name = 'commandExecute'))
     ) AS a
-    WHERE lower(COALESCE(a.cmd, '')) NOT LIKE '%encoding_technique%'
-      AND (a.cmd RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}'
+    WHERE NOT (COALESCE(a.user_identity.email, '') = current_user()
+               AND (lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%'
+                    OR (startswith(COALESCE(a.cmd, ''), '# Databricks notebook source')
+                        AND COALESCE(a.cmd, '') LIKE '%Lakewatch V2 batch SQL rule notebook%')
+                    OR COALESCE(a.cmd, '') RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
+      AND (a.cmd RLIKE '(?i)UNHEX\\s*\\('
        OR (a.cmd LIKE '%xxd%' AND a.cmd LIKE '%-r%')
        OR (a.cmd LIKE '%base64%' AND a.cmd RLIKE '(--decode|-d)\\b')
        OR (a.cmd LIKE '%printf%' AND a.cmd RLIKE '[0-9a-fA-F]{20,}'

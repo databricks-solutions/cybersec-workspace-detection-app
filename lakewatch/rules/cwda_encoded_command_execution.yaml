@@ -5,7 +5,8 @@ schema_name: '{{schema}}'
 rule_name: cwda_encoded_command_execution
 description: Detects SQL statements or notebook commands that use encoding/decoding functions (UNHEX, xxd, base64)
   to obfuscate and execute arbitrary commands. Attackers embed hex- or base64-encoded payloads inside SQL or shell
-  expressions to evade content-based controls.
+  expressions to evade content-based controls. It does not see encoding or decoding done through a variable or across
+  cells, where no single statement or command holds the payload.
 severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
@@ -42,7 +43,7 @@ batch:
               'sql_warehouse'            AS surface,
               CASE
                 WHEN upper(q.statement_text) RLIKE '(BASE64|HEX|ENCODE|REVERSE)\\s*\\(\\s*SECRET\\s*\\(' THEN 'secret encode (redaction bypass)'
-                WHEN q.statement_text RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}' THEN 'UNHEX'
+                WHEN q.statement_text RLIKE '(?i)UNHEX\\s*\\(' THEN 'UNHEX'
                 WHEN q.statement_text LIKE '%xxd%' AND q.statement_text LIKE '%-r%' THEN 'xxd decode'
                 WHEN q.statement_text LIKE '%base64%'                               THEN 'base64 decode'
                 WHEN q.statement_text LIKE '%printf%'                               THEN 'printf hex'
@@ -53,10 +54,10 @@ batch:
               q.statement_text           AS statement_text
             FROM system.query.history AS q
             WHERE IN_TIMERANGE(q.start_time)
-              -- this function's own text (Genie, Lakewatch or a test running it) is not a payload
+              -- this function's own text, run by the identity running the function, is not a payload (marker scoped to that identity)
               AND NOT (q.executed_by = '{{runner_principal}}' AND lower(q.statement_text) LIKE '%encoding_technique%')
               AND (
-                q.statement_text RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}'
+                q.statement_text RLIKE '(?i)UNHEX\\s*\\('
                 OR (q.statement_text LIKE '%xxd%' AND q.statement_text LIKE '%-r%')
                 OR (q.statement_text LIKE '%base64%' AND q.statement_text RLIKE '(--decode|-d)\\b')
                 OR (q.statement_text LIKE '%printf%' AND q.statement_text RLIKE '[0-9a-fA-F]{20,}'
@@ -70,7 +71,7 @@ batch:
               CASE WHEN a.action_name = 'commandExecute' THEN 'command_execution_api' ELSE a.service_name END AS surface,
               CASE
                 WHEN a.secret_encode                                                THEN 'secret encode (redaction bypass)'
-                WHEN a.cmd RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}' THEN 'UNHEX'
+                WHEN a.cmd RLIKE '(?i)UNHEX\\s*\\(' THEN 'UNHEX'
                 WHEN a.cmd LIKE '%xxd%' AND a.cmd LIKE '%-r%'                       THEN 'xxd decode'
                 WHEN a.cmd LIKE '%base64%'                                          THEN 'base64 decode'
                 WHEN a.cmd LIKE '%printf%'                                          THEN 'printf hex'
@@ -94,8 +95,11 @@ batch:
                      OR (x.service_name = 'data-plane-router' AND x.action_name = 'commandExecute'))
             ) AS a
             WHERE NOT (COALESCE(a.user_identity.email, '') = '{{runner_principal}}'
-                           AND lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%')
-              AND (a.cmd RLIKE '(?i)UNHEX\\s*\\(\\s*[\'"][0-9a-fA-F]{16,}'
+                       AND (lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%'
+                            OR (startswith(COALESCE(a.cmd, ''), '# Databricks notebook source')
+                                AND COALESCE(a.cmd, '') LIKE '%Lakewatch V2 batch SQL rule notebook%')
+                            OR COALESCE(a.cmd, '') RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
+              AND (a.cmd RLIKE '(?i)UNHEX\\s*\\('
                OR (a.cmd LIKE '%xxd%' AND a.cmd LIKE '%-r%')
                OR (a.cmd LIKE '%base64%' AND a.cmd RLIKE '(--decode|-d)\\b')
                OR (a.cmd LIKE '%printf%' AND a.cmd RLIKE '[0-9a-fA-F]{20,}'

@@ -221,7 +221,7 @@ from how you phrase the request; the two sections below are the examples for eac
 
 ### Answer mode — a specific question
 
-**62 functions covering the detections in this repo** (35 hand-written, 27 generated from the Lakewatch attack-family rules). By theme:
+**54 functions covering the detections in this repo** (35 hand-written, 19 generated from the Lakewatch attack-family rules). By theme:
 
 **IP access & network** — who changed the IP allow list; who deleted a list;
 failed attempts to change IP rules; who was blocked and what they were reaching
@@ -411,7 +411,7 @@ Layout:
 
 ```
 genie-agent/
-├── functions/     63 SQL queries in 6 files: 62 detections + 1 investigation-triage helper
+├── functions/     55 SQL queries in 6 files: 54 detections + 1 investigation-triage helper
 │                  (05_attack_families.sql is generated from lakewatch/rules/cwdf_*.yaml)
 ├── agent/         instructions, example questions, serialized_space template
 ├── deploy/        install_notebook (recommended) + install.py (CLI fallback)
@@ -444,7 +444,7 @@ window — identical row sets. Every `request_params` key is verified against li
 data rather than the REST API docs — they differ, and a wrong key returns NULL
 rather than erroring. Keys are listed at the top of each SQL file.
 
-**Coverage: 62 detection functions.** 27 of them (`05_attack_families.sql`) are
+**Coverage: 54 detection functions.** 19 of them (`05_attack_families.sql`) are
 generated from the Lakewatch attack-family rules by
 `lakewatch/tools/build_family_assets.py`, one per rule and notebook; do not edit
 that file by hand. Among the hand-written ones there are fewer functions than

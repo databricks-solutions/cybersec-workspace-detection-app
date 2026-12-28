@@ -32,41 +32,112 @@ batch:
       WITH findings AS (
         SELECT *
         FROM (
-        SELECT
-            to_date(a.event_time) AS event_date,
-            a.user_identity.email AS actor,
-            a.action_name AS action,
-            COUNT(*) AS downloads,
-            COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
-                                    a.request_params['filePath'], a.request_params['artifactLocation'],
-                                    a.request_params['request_id'],
-                                    CONCAT(a.request_params['model_name'], '/', a.request_params['version']),
-                                    a.event_id)) AS distinct_objects,
-            COUNT(DISTINCT CASE
-              WHEN lower(regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
-                                        '^(/Workspace)?/(Users|Repos)/([^/]+)', 3)) NOT IN ('', lower(a.user_identity.email))
-              THEN regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
-                                  '^(/Workspace)?/(Users|Repos)/([^/]+)', 3) END) AS foreign_homes,
-            CONCAT_WS(', ', COLLECT_SET(a.request_params['workspaceExportFormat'])) AS export_formats,
-            COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
-            CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
-            CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
-            MIN(a.event_time) AS first_seen,
-            MAX(a.event_time) AS last_seen
-          FROM {{audit_table}} AS a
-          WHERE IN_TIMERANGE(a.event_time)
-            AND (
-              a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
-                                'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
-                                'readArtifact', 'readTraceData', 'workspaceExport')
-              OR (a.action_name = 'downloadQueryResult'
-                  AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
-              OR (a.action_name = 'generateTemporaryModelVersionCredential'
-                  AND a.request_params['operation'] = 'READ_MODEL_VERSION')
-            )
-          GROUP BY to_date(a.event_time), a.user_identity.email, a.action_name
+        -- Every output column is named here (the Lakewatch rule runtime drops an unnamed derived column).
+          SELECT
+            d.event_date AS event_date,
+            d.actor AS actor,
+            d.action AS action,
+            d.downloads AS downloads,
+            d.distinct_objects AS distinct_objects,
+            d.foreign_homes AS foreign_homes,
+            d.export_formats AS export_formats,
+            d.distinct_ips AS distinct_ips,
+            d.source_ips AS source_ips,
+            d.user_agents AS user_agents,
+            d.first_seen AS first_seen,
+            d.last_seen AS last_seen,
+            dd.day_distinct_objects AS day_distinct_objects,
+            ROUND(COALESCE(t.user_threshold, CAST(200 AS DOUBLE)), 1) AS threshold_applied
+          FROM (
+            SELECT
+              to_date(a.event_time) AS event_date,
+              a.user_identity.email AS actor,
+              a.action_name AS action,
+              COUNT(*) AS downloads,
+              COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
+                                      a.request_params['filePath'], a.request_params['artifactLocation'],
+                                      a.request_params['request_id'],
+                                      CONCAT(a.request_params['model_name'], '/', a.request_params['version']))) AS distinct_objects,
+              COUNT(DISTINCT CASE
+                WHEN lower(regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
+                                          '^(/Workspace)?/(Users|Repos)/([^/]+)', 3)) NOT IN ('', lower(a.user_identity.email))
+                THEN regexp_extract(COALESCE(a.request_params['notebookFullPath'], a.request_params['path'], ''),
+                                    '^(/Workspace)?/(Users|Repos)/([^/]+)', 3) END) AS foreign_homes,
+              CONCAT_WS(', ', COLLECT_SET(a.request_params['workspaceExportFormat'])) AS export_formats,
+              COUNT(DISTINCT a.source_ip_address) AS distinct_ips,
+              CONCAT_WS(', ', COLLECT_SET(a.source_ip_address)) AS source_ips,
+              CONCAT_WS(', ', COLLECT_SET(a.user_agent)) AS user_agents,
+              MIN(a.event_time) AS first_seen,
+              MAX(a.event_time) AS last_seen
+            FROM {{audit_table}} AS a
+            WHERE IN_TIMERANGE(a.event_time)
+              AND (
+                a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                                  'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                                  'readArtifact', 'readTraceData', 'workspaceExport')
+                OR (a.action_name = 'downloadQueryResult'
+                    AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
+                OR (a.action_name = 'generateTemporaryModelVersionCredential'
+                    AND a.request_params['operation'] = 'READ_MODEL_VERSION')
+              )
+            GROUP BY to_date(a.event_time), a.user_identity.email, a.action_name
+          ) AS d
+          LEFT JOIN (
+            -- All download actions together: the principal distinct objects that day, which the fence applies to
+            SELECT
+              to_date(a.event_time) AS event_date,
+              a.user_identity.email AS actor,
+              COUNT(DISTINCT COALESCE(a.request_params['notebookFullPath'], a.request_params['path'],
+                                      a.request_params['filePath'], a.request_params['artifactLocation'],
+                                      a.request_params['request_id'],
+                                      CONCAT(a.request_params['model_name'], '/', a.request_params['version']))) AS day_distinct_objects
+            FROM {{audit_table}} AS a
+            WHERE IN_TIMERANGE(a.event_time)
+              AND (
+                a.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                                  'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                                  'readArtifact', 'readTraceData', 'workspaceExport')
+                OR (a.action_name = 'downloadQueryResult'
+                    AND COALESCE(a.request_params['fileType'], '') <> 'arrows')
+                OR (a.action_name = 'generateTemporaryModelVersionCredential'
+                    AND a.request_params['operation'] = 'READ_MODEL_VERSION')
+              )
+            GROUP BY to_date(a.event_time), a.user_identity.email
+          ) AS dd ON d.event_date = dd.event_date AND d.actor = dd.actor
+          LEFT JOIN (
+            -- Each principal own fence from its baseline window: the same method as detect_bulk_notebook_export
+            SELECT
+              base.actor,
+              percentile_approx(base.objects, 0.5) AS median,
+              (percentile_approx(base.objects, 0.75) + 5.0 * GREATEST(
+                   percentile_approx(base.objects, 0.75) - percentile_approx(base.objects, 0.25),
+                   CAST(40 AS DOUBLE))) AS user_threshold
+            FROM (
+              SELECT
+                to_date(b.event_time) AS event_date,
+                b.user_identity.email AS actor,
+                COUNT(DISTINCT COALESCE(b.request_params['notebookFullPath'], b.request_params['path'],
+                                        b.request_params['filePath'], b.request_params['artifactLocation'],
+                                        b.request_params['request_id'],
+                                        CONCAT(b.request_params['model_name'], '/', b.request_params['version']))) AS objects
+              FROM {{audit_table}} AS b
+              WHERE b.event_time >= timestampadd(DAY, -(2 + 30), (TIMERANGE_NOW() - INTERVAL 24 HOURS))
+                AND b.event_time <  timestampadd(DAY, -2, (TIMERANGE_NOW() - INTERVAL 24 HOURS))
+                AND (
+                  b.action_name IN ('downloadPreviewResults', 'downloadLargeResults', 'filesGet', 'createDownloadUrl',
+                                    'getModelVersionDownloadUri', 'getModelVersionSignedDownloadUri',
+                                    'readArtifact', 'readTraceData', 'workspaceExport')
+                  OR (b.action_name = 'downloadQueryResult'
+                      AND COALESCE(b.request_params['fileType'], '') <> 'arrows')
+                  OR (b.action_name = 'generateTemporaryModelVersionCredential'
+                      AND b.request_params['operation'] = 'READ_MODEL_VERSION')
+                )
+              GROUP BY to_date(b.event_time), b.user_identity.email
+            ) AS base
+            GROUP BY base.actor
+          ) AS t ON d.actor = t.actor
         ) AS r
-        WHERE foreign_homes >= 3 OR distinct_objects >= 200
+        WHERE foreign_homes >= 3 OR day_distinct_objects >= threshold_applied
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)
       SELECT f.* FROM findings AS f
@@ -93,6 +164,8 @@ output:
     user_agents: '{user_agents}'
     first_seen: '{first_seen}'
     last_seen: '{last_seen}'
+    day_distinct_objects: '{day_distinct_objects}'
+    threshold_applied: '{threshold_applied}'
     src_ip: '{source_ips}'
   default_context: false
 annotations:

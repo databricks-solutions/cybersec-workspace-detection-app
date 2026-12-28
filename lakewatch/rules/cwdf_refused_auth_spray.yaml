@@ -1,18 +1,22 @@
 catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwdf_refused_auth_spray
-description: Refused token logins or IP access list denials across workspaces from one source, with any later success
-  from the same source.
+description: Refused token logins or IP access list denials across workspaces from one source, with a success from the
+  same source in the same run window.
 severity: High
 category: Behavioral
 fidelity: FIDELITY_HIGH
 objective: >-
   Testing a stolen credential everywhere it might work. Per source IP in the run window, over refused token logins
   (tokenLogin, aadTokenLogin, oidcTokenLogin, oidcTokenAuthorization, jwtLogin with 401/403) and IpAccessDenied,
-  the rule reports refusals in at least 3 workspaces or at least 5 refusals, and how many principals then signed in
-  successfully from the same IP (succeeded_after, in the alert context: triage those first). Refused Entra logins carry the object ID in
-  request_params.user with no email; both count. False positives: an expired CI credential replayed by a job at a
-  steady rate (baseline it by IP).
+  the rule reports refusals in at least 3 workspaces, or in at least 2 workspaces with at least 5 refusals. A burst of
+  refusals confined to one workspace is not reported (the spray must cross workspaces). The alert context also counts
+  how many principals signed in successfully from the same IP after the first refusal in the same run window
+  (succeeded_after; triage those first). A success outside the run window is not seen by this rule. Refused Entra logins carry the object ID in
+  request_params.user with no email; both count. An allow-listed principal (allow-list row with a principal, optionally
+  with a source IP) is removed from the events before counting, so its refusals and successes count for nothing;
+  a source-IP-only allow-list row drops the source. False positives: an expired CI credential replayed by a job at a
+  steady rate (baseline it by IP, or allow-list the principal).
 mitre:
 - {taxonomy: Enterprise, tactic: Credential Access, technique_id: T1110, technique: Brute Force}
 - {taxonomy: Enterprise, tactic: Initial Access, technique_id: T1078, technique: Valid Accounts,
@@ -33,6 +37,15 @@ batch:
           AND a.action_name IN ('tokenLogin', 'aadTokenLogin', 'oidcTokenLogin', 'oidcTokenAuthorization', 'jwtLogin',
                                 'samlLogin', 'login', 'IpAccessDenied')
           AND a.source_ip_address IS NOT NULL
+          -- allow-list-begin: a principal entry removes that principal's rows before any count (refusals, successes
+          -- and the succeeded_after join). actor lists every principal of a finding, so a comparison with it never matched.
+          AND NOT EXISTS (SELECT 1 FROM {{allowlist_table}} AS pal
+                          WHERE pal.rule IN ('*', 'cwdf_refused_auth_spray')
+                            AND (pal.expires_at IS NULL OR pal.expires_at > TIMERANGE_NOW())
+                            AND pal.principal IS NOT NULL
+                            AND pal.principal = coalesce(a.user_identity.email, a.request_params['user'])
+                            AND (pal.src_ip IS NULL OR pal.src_ip = a.source_ip_address))
+          -- allow-list-end
       ),
       refused AS (
         SELECT * FROM ev
@@ -47,7 +60,7 @@ batch:
                concat_ws(', ', slice(array_sort(collect_set(principal)), 1, 10)) AS principal_list,
                max_by(user_agent, event_time) AS user_agent
         FROM refused GROUP BY src_ip
-        HAVING count(DISTINCT workspace_id) >= 3 OR count(*) >= 5
+        HAVING count(DISTINCT workspace_id) >= 3 OR (count(DISTINCT workspace_id) >= 2 AND count(*) >= 5)
       ),
       findings AS (
         SELECT s.last_refused AS event_time, s.principal_list AS actor,
@@ -61,15 +74,14 @@ batch:
         GROUP BY s.last_refused, s.principal_list, s.principals, s.src_ip, s.refused, s.workspaces, s.ip_acl_denials,
                  s.first_refused, s.user_agent
       )
-      -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)
+      -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here). Principal rows
+      -- were applied to the events above; this step takes the source-IP rows.
       SELECT f.* FROM findings AS f
       WHERE NOT EXISTS (
         SELECT 1 FROM {{allowlist_table}} AS al
         WHERE al.rule IN ('*', 'cwdf_refused_auth_spray')
           AND (al.expires_at IS NULL OR al.expires_at > TIMERANGE_NOW())
-          AND (al.principal IS NOT NULL OR al.src_ip IS NOT NULL)
-          AND (al.principal IS NULL OR al.principal = f.actor)
-          AND (al.src_ip IS NULL OR al.src_ip = f.src_ip))
+          AND al.principal IS NULL AND al.src_ip = f.src_ip)
 output:
   summary: 'Refused sign-in spray from {src_ip}'
   event_time_column: event_time

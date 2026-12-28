@@ -2,7 +2,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwdf_token_multi_network_rotation
 description: One PAT or service principal credential authenticates from many networks in one run -- at least 10
-  public /24s, or at least 3 /24s new for that credential.
+  public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential.
 severity: Medium
 category: Behavioral
 fidelity: FIDELITY_MEDIUM
@@ -10,8 +10,9 @@ objective: >-
   A token lives in one place; a leaked one is replayed through proxy pools, Tor, rotating hosting exits or several
   actors at once. Per credential (an external PAT's tokenId, or a service principal -- its short-lived OAuth tokens
   count as the principal) over successful authentications from public IPs in the run window, the rule reports at
-  least 10 distinct /24 networks, or at least 3 /24s the credential did not use in the 32 days before. Databricks
-  platform egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart of the session
+  least 10 distinct networks (an IPv4 /24, or an IPv6 /64), or at least 3 networks the credential did not use in the 32
+  days before. Private addresses (IPv4 RFC 1918 and CGNAT, IPv6 unique-local fc00::/7, link-local, loopback) do not count.
+  Databricks platform egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart of the session
   rules, which see browser sessions. False positives: a credential shared across CI runners in several clouds; a
   corporate egress pool spanning several /24s on its first use.
 mitre:
@@ -30,38 +31,61 @@ batch:
       WITH platform_ips AS (
         -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it carries a
         -- cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action (Apps,
-        -- serverless) from a private address, or that action from a public address at service volume:
-        -- one principal at least 200 times in a day. A laptop calling a Databricks App logs the same
-        -- action from its own IP, far less often, so it stays in scope. Two days back, so a full day
-        -- of service traffic is always in view.
+        -- serverless), from a private address. A public address must be shared on one day: at least 2
+        -- principals, with a cluster-internal token or one principal at service volume (200 in-house calls).
+        -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
+        -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
         SELECT ip FROM (
-          SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
-                 count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
-                 count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
-          FROM {{audit_table}} AS p
-          WHERE p.event_time >= TIMERANGE_NOW() - INTERVAL 2 DAYS AND p.event_time < TIMERANGE_NOW()
-            AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
-                 OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
-          GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+          SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
+                 sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
+          FROM (
+            SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
+                   count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+                   count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+            FROM {{audit_table}} AS p
+            WHERE p.event_time >= TIMERANGE_NOW() - INTERVAL 2 DAYS AND p.event_time < TIMERANGE_NOW()
+              AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+                   OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+            GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+          ) AS platform_principal_days
+          GROUP BY ip, auth_day
         ) AS platform_days
         GROUP BY ip
-        HAVING sum(internal_auth) > 0
-            OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
-            OR max(inhouse_auth) >= 200
+        HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+            -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
+            OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
       ),
       l AS (
         SELECT CASE WHEN a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN' THEN a.request_params['tokenId']
                     ELSE a.user_identity.email END AS credential,
                a.user_identity.email AS actor, a.event_time, a.user_agent, a.source_ip_address AS src_ip,
-               coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                        a.source_ip_address) AS net24,
-               substring_index(a.source_ip_address, '.', 2) AS net16
+               -- net24 is the network: the /24 of an IPv4 address, or the /64 of an IPv6 address (its first four groups).
+               -- An IPv4-mapped address (::ffff:a.b.c.d), or an IPv4 address with a port (a.b.c.d:443), is its IPv4 /24.
+               CASE WHEN a.source_ip_address RLIKE '^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+:[0-9]+$'
+                      THEN regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                    WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                      THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                    WHEN a.source_ip_address LIKE '%:%'
+                      THEN -- IPv6: the /64 (first four groups after expanding '::' and dropping leading zeros)
+                                    concat_ws(':', slice(transform(
+                                      CASE WHEN lower(a.source_ip_address) LIKE '%::%' THEN concat(
+                                          CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[0], ':') END,
+                                          array_repeat('0', 8 - (CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[0], ':')) END)
+                                                              - (CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[1], ':')) END)),
+                                          CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[1], ':') END)
+                                      ELSE split(lower(a.source_ip_address), ':') END,
+                                      g -> regexp_replace(g, '^0+(?=.)', '')), 1, 4))
+                    ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                                  a.source_ip_address)
+               END AS net24
         FROM {{audit_table}} AS a
         WHERE a.response.status_code = 200
           AND a.event_time >= TIMERANGE_NOW() - INTERVAL 32 DAYS AND a.event_time < TIMERANGE_NOW()
           AND ((a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN')
                OR (a.action_name IN ('oidcTokenAuthorization', 'mintOAuthToken') AND a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
-          AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+          AND a.source_ip_address IS NOT NULL
+          -- private IPv4 and IPv6 (ULA fc00::/7, link-local fe80::/10, loopback ::1) are platform or internal, not public
+          AND NOT (a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
       ),
       hist AS (SELECT DISTINCT credential, net24 FROM l WHERE event_time < TIMERANGE_NOW() - INTERVAL 2 HOURS),
       findings AS (
@@ -69,7 +93,10 @@ batch:
                CASE WHEN max(w.actor) RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
                concat_ws(', ', slice(array_sort(collect_set(w.src_ip)), 1, 10)) AS src_ip,
                w.credential AS credential,
-               count(DISTINCT w.net24) AS nets24, count(DISTINCT w.net16) AS nets16,
+               count(DISTINCT w.net24) AS nets24,
+               -- context only: the /16 of an IPv4 address, or the /48 of an IPv6 address (its first three groups)
+               count(DISTINCT CASE WHEN w.net24 LIKE '%:%' THEN concat_ws(':', slice(split(w.net24, ':'), 1, 3))
+                                   ELSE substring_index(w.net24, '.', 2) END) AS nets16,
                count(DISTINCT CASE WHEN h.net24 IS NULL THEN w.net24 END) AS new_nets24,
                concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
                min(w.event_time) AS first_time

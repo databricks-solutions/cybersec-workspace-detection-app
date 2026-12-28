@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 import subprocess
 import sys
@@ -204,6 +205,21 @@ def test_rule_applies_the_allowlist(path):
         "every rule drops findings that match the allow-list table, keyed by its own name"
 
 
+# Rules whose principal allow-list entries are applied to the events before aggregation (a block between
+# `-- allow-list-begin` and `-- allow-list-end`, removed from the notebook and Genie versions by build_family_assets).
+# actor lists every principal of a multi-principal finding, so comparing a single principal with it never matches.
+PRE_AGGREGATION_ALLOWLIST = {"cwdf_refused_auth_spray", "cwdf_one_new_ip_many_principals"}
+
+
+@pytest.mark.parametrize("name", sorted(PRE_AGGREGATION_ALLOWLIST))
+def test_principal_allowlist_applies_before_aggregation(name):
+    query = load(ROOT / "lakewatch" / "rules" / f"{name}.yaml")["batch"]["sql"]["query"]
+    assert query.count("-- allow-list-begin") == 1 and query.count("-- allow-list-end") == 1
+    if name == "cwdf_refused_auth_spray":
+        assert "pal.principal = coalesce(a.user_identity.email, a.request_params['user'])" in query
+    assert "al.principal = f.actor" not in query, "f.actor is a list of principals; compare before aggregation"
+
+
 @pytest.mark.parametrize("path", RULES, ids=lambda p: p.stem)
 def test_no_text_marker_switches_a_rule_off(path):
     # A marker in command or query text excludes only the rule runner's own SQL (actor = {{runner_principal}}).
@@ -217,6 +233,90 @@ def test_no_text_marker_switches_a_rule_off(path):
             assert "{{runner_principal}}" in window, f"marker {marker!r} must be tied to the runner principal"
 
 
+# Marker words that a detection skips on (a statement or command containing one is not reported). Each skip must be
+# scoped to the identity that runs the SQL: '{{runner_principal}}' in a Lakewatch rule, current_user() in a Genie
+# function or notebook (its analyst, or the notebook runner). Anyone can put a marker in a comment.
+SKIP_MARKERS = ("encoding_technique", "schema_searches", "secret_redaction_bypass", "PROVIDER_METADATA_QUERY",
+                "hash_shards", "self_marker")
+SKIP_IDENTITIES = ("current_user()", "{{runner_principal}}")
+
+
+def _operand(text: str, start: int) -> str:
+    """What a NOT or ~ applies to: the balanced (...) group that follows, or the rest of the line. Parentheses inside
+    quoted literals (regexes) are ignored."""
+    m = re.compile(r"\s*\(").match(text, start)
+    if not m:
+        return text[start:].split("\n", 1)[0]
+    depth, quote = 0, None
+    for i in range(m.end() - 1, len(text)):
+        c = text[i]
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return text[m.end() - 1:i + 1]
+    return text[m.end() - 1:]
+
+
+def unscoped_marker_skips(text: str) -> list[str]:
+    """Negated marker predicates whose negated expression names no identity. Comment lines are not code."""
+    code = "\n".join(line for line in text.splitlines() if not re.match(r"\s*(--|#)", line))
+    found = []
+    for m in re.finditer(r"(?i)\bnot\b|~", code):
+        op = _operand(code, m.end())
+        if any(k.lower() in op.lower() for k in SKIP_MARKERS) and not any(i in op for i in SKIP_IDENTITIES):
+            found.append(" ".join(op.split())[:160])
+    return found
+
+
+def test_marker_skip_scanner_catches_unscoped_and_passes_scoped():
+    bad = [
+        "AND lower(q.statement_text) NOT LIKE '%encoding_technique%'",
+        "WHERE lower(COALESCE(a.cmd, '')) NOT LIKE '%encoding_technique%'",
+        "AND NOT ((lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))",
+        "~lower(col('statement_text')).contains(self_marker) &",
+        "AND NOT (lower(statement_text) LIKE '%schema_searches%')",
+    ]
+    good = [
+        "AND NOT (q.executed_by = current_user() AND lower(q.statement_text) LIKE '%encoding_technique%')",
+        "~((col('executed_by') == current_user()) & lower(col('statement_text')).contains(self_marker)) &",
+        "AND NOT (executed_by = '{{runner_principal}}' AND lower(statement_text) LIKE '%schema_searches%')",
+        "AND NOT (COALESCE(a.user_identity.email, '') = current_user() AND lower(a.cmd) LIKE '%encoding_technique%')",
+        "-- a comment that says NOT LIKE '%encoding_technique%' is not code",
+        "WHERE x IS NOT NULL AND y <> 'System-User'",
+    ]
+    assert all(unscoped_marker_skips(t) for t in bad), [t for t in bad if not unscoped_marker_skips(t)]
+    assert [t for t in good if unscoped_marker_skips(t)] == []
+
+
+@pytest.mark.parametrize("path", sorted(
+    [*(ROOT / "genie-agent" / "functions").glob("*.sql"),
+     *(ROOT / "base" / "detections").rglob("*.py")]), ids=lambda p: p.name)
+def test_generated_and_notebook_marker_skips_name_the_invoker(path):
+    # Genie functions and notebooks run as whoever invokes them: the skip must name current_user().
+    assert unscoped_marker_skips(path.read_text()) == []
+
+
+@pytest.mark.parametrize("path", RULES, ids=lambda p: p.stem)
+def test_rule_marker_skips_name_the_runner(path):
+    assert unscoped_marker_skips(load(path)["batch"]["sql"]["query"]) == []
+
+
+def test_family_skips_are_scoped_not_removed():
+    # The generator must keep the identity condition (it used to drop it): each family rule that skips on a marker
+    # keeps a runner-scoped skip in its function and in its notebook.
+    sql = (ROOT / "genie-agent" / "functions" / "05_attack_families.sql").read_text()
+    for name in ("cwdf_offensive_code_in_commands",):
+        rule = load(RULES[[p.stem for p in RULES].index(name)])
+        assert "'{{runner_principal}}'" in rule["batch"]["sql"]["query"], name
+    assert sql.count("= current_user()") >= 1, "every family marker skip names current_user()"
+
+
 def test_bulk_export_skips_only_the_runners_own_rule_notebooks():
     # Lakewatch exports each generated rule notebook from the run-as identity's home on every run. Skip those
     # exports only: the actor must be the runner AND the path its rules folder, so other exports by it still count.
@@ -226,6 +326,13 @@ def test_bulk_export_skips_only_the_runners_own_rule_notebooks():
                   r"'/Workspace/Users/\{\{runner_principal\}\}/notebooks/rules/lakewatch-rule-'\)\)", query)
     assert m, "runner exclusion must pair the runner identity with its rules folder"
     assert query.count("notebooks/rules/lakewatch-rule-") == 1
+
+
+def test_storage_keys_are_judged_per_key():
+    # A secret reference on one spark_conf key must not hide a literal storage key on another.
+    query = load(ROOT / "lakewatch" / "rules" / "cwdf_api_cluster_privileged_or_ephemeral.yaml")["batch"]["sql"]["query"]
+    assert "LIKE '%{{secrets/%'" not in query, "whole-string secret check: judge each key's value instead"
+    assert "from_json(" in query and "map_entries(" in query
 
 
 # The user agent is set by the caller. In these rules it may add evidence for a finding but never drops one.
@@ -271,3 +378,63 @@ def test_deploy_renders_allowlist_and_runner():
     assert "`c`.`s`.`cwd_allowlist`" in query and "'o''brien@x.com'" in query and "{{" not in query.replace("{{secrets/", "")
     empty = deploy.render(path, "c", "s", "w", "system.access.audit")["batch"]["sql"]["query"]
     assert "WHERE 1 = 0" in empty, "without a table (dry run before it exists) the allow-list is empty"
+
+
+def test_multi_device_objective_states_the_pacing():
+    # The notebook reports a credential only when a login from another IP comes within threshold_secs (600 s) of the
+    # previous login. A token replayed hours apart is not reported, so the Genie description must not promise it.
+    nb = (ROOT / "base" / "detections" / "behavioral" / "session_hijacking_multi_device.py").read_text()
+    assert "within 600 seconds (threshold_secs)" in nb
+    genie = (ROOT / "genie-agent" / "functions" / "04_sessions_and_config.sql").read_text()
+    assert "PAT used from two IPs within minutes" in genie
+    assert "PAT used from two IPs," not in genie
+
+
+_DOC_OR_PRIVATE = [ipaddress.ip_network(n) for n in (
+    "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32",
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "100.64.0.0/10",
+    "169.254.0.0/16", "fc00::/7", "fe80::/10", "::1/128")]
+FIXTURES = sorted((ROOT / "lakewatch" / "tests" / "fixtures").glob("*.yaml"))
+
+
+def _fixture_addresses(node):
+    # Source addresses only: the value of any key named ip or src_ip, at any depth of a fixture.
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("ip", "src_ip") and isinstance(value, str):
+                yield value
+            else:
+                yield from _fixture_addresses(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _fixture_addresses(item)
+
+
+@pytest.mark.parametrize("path", FIXTURES, ids=lambda p: p.stem)
+def test_fixture_addresses_are_documentation_or_private(path):
+    # Fixtures use documentation (RFC 5737, RFC 3849) and private addresses only; a real-looking address is not
+    # an example for a public repository, and the rule's /24 and /64 keys are kept by those ranges.
+    outside = []
+    for value in _fixture_addresses(load(path)):
+        try:
+            address = ipaddress.ip_address(value.split("%")[0])
+        except ValueError:
+            continue
+        if not any(address in net for net in _DOC_OR_PRIVATE):
+            outside.append(value)
+    assert not outside, f"move these addresses into documentation ranges: {sorted(set(outside))}"
+
+
+def test_nothing_but_the_allow_list_follows_the_allow_list_marker():
+    """The family generator cuts every cwdf query at "-- Allow-list" (the Genie and notebook forms have no allow-list
+    table), so any other filter placed after the marker is silently lost from those forms."""
+    import re
+    bad = []
+    for path in [r for r in RULES if r.name.startswith("cwdf_")]:
+        q = yaml.safe_load(path.read_text())["batch"]["sql"]["query"]
+        tail = q[q.index("-- Allow-list"):]
+        body = re.sub(r"NOT EXISTS \(.*\)\s*$", "NOT EXISTS (...)", tail, flags=re.S)
+        lines = [l.strip() for l in body.splitlines()[1:] if l.strip() and not l.strip().startswith("--")]
+        if lines != ["SELECT f.* FROM findings AS f", "WHERE NOT EXISTS (...)"]:
+            bad.append((path.name, lines))
+    assert not bad, bad

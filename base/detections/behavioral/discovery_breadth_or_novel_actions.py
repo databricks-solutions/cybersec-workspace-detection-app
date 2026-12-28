@@ -20,14 +20,14 @@
 # MAGIC   content_type: detection
 # MAGIC   detection:
 # MAGIC     name: Discovery Breadth Or Novel Actions
-# MAGIC     description: One principal suddenly surveys many surfaces -- several discovery families
+# MAGIC     description: One principal suddenly surveys many surfaces -- five or more discovery families
 # MAGIC       from a new source IP, or several discovery actions it has never performed.
 # MAGIC     objective: 'Reconnaissance after a credential is taken. An attacker with a new credential
 # MAGIC       surveys every surface in minutes (secrets, storage credentials and external locations,
 # MAGIC       connections, Unity Catalog metadata, Delta Sharing, query history and run output, repos
 # MAGIC       and git credentials, workspace export); a person or pipeline uses a narrow, repeating
 # MAGIC       set. Per principal and source IP in the run window the rule reports either at least
-# MAGIC       3 discovery families from a public IP the principal did not sign in from in the 32 days
+# MAGIC       5 discovery families from a public IP the principal did not sign in from in the 32 days
 # MAGIC       before, or -- for service principals and non-browser clients -- at least 3 discovery
 # MAGIC       actions the principal never performed in the 32 days before. Principals with no history
 # MAGIC       older than 7 days are skipped (everything is new to them); a sign-in older than 7 days
@@ -104,10 +104,20 @@ def discovery_breadth_or_novel_actions(earliest: str = None, latest: str = None)
             AND l.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
                                   'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
         ),
+        -- History older than 7 days: a discovery event or a sign-in that is itself 7+ days old. (sign_in_ips reaches
+        -- back 32 days but stops 2 hours before the run, so a sign-in from yesterday must not satisfy this gate.)
+        sign_in_old AS (
+          SELECT DISTINCT l.user_identity.email AS actor
+          FROM {audit} AS l
+          WHERE l.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND l.event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 9990 MINUTES)
+            AND l.user_identity.email IN (SELECT actor FROM actors)
+            AND l.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
+                                  'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
+        ),
         old_enough AS (
           SELECT actor FROM ev WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 9990 MINUTES) GROUP BY actor
           UNION
-          SELECT actor FROM sign_in_ips
+          SELECT actor FROM sign_in_old
         ),
         base_act AS (
           SELECT DISTINCT actor, service_name, action_name FROM ev
@@ -140,7 +150,7 @@ def discovery_breadth_or_novel_actions(earliest: str = None, latest: str = None)
                  actions,
                  first_time
           FROM scored
-          WHERE (families >= 3 AND new_ip)
+          WHERE (families >= 5 AND new_ip)
              OR (new_action_types >= 3 AND (actor RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' OR non_browser))
         )
         SELECT * FROM findings

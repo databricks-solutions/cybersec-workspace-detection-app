@@ -8,11 +8,11 @@ A collection of security detection notebooks for Databricks workspaces that anal
 
 This tool provides **64 security detections** organized by urgency and investigation approach:
 - **20 Event-based Detections** - High-confidence alerts for immediate response (24-hour default window)
-- **44 Behavioral Detections** - Pattern analysis for threat hunting (30-day default window)
+- **36 Behavioral Detections** - Pattern analysis for threat hunting (30-day default window)
 
 ### Five Ways to Use This Tool
 
-1. **🛡️ Lakewatch Rules** - Run the detections, plus 27 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
+1. **🛡️ Lakewatch Rules** - Run the detections, plus 19 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
 2. **💬 Genie Agent** - Ask questions in plain English instead of running notebooks (Recommended for investigations)
 3. **🎯 Threat Model Investigations** - Generate investigation notebooks for 7 specific threat scenarios (Recommended for newcomers)
 4. **📊 User Behavior Analysis** - Generate user-specific activity reports
@@ -32,7 +32,7 @@ On a workspace with [Lakewatch](https://docs.databricks.com/aws/en/lakewatch/int
 detections run as scheduled detection rules on `system.access.audit`. There is nothing to ingest. Alerts are
 investigated with Lakewatch's built-in Genie (*Triage this alert*).
 
-- **49 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 28
+- **41 rules** in [`lakewatch/rules/`](lakewatch/rules/): 22 generated from this repository's detections and 19
   attack-family rules (credential replay and pivoting, secret enumeration, bulk exports, privilege and exposure changes,
   and more). Every family rule ships with a synthetic test of a planted attack and near misses.
 - **[`lakewatch/SETUP.md`](lakewatch/SETUP.md)**: from a workspace without Lakewatch to running rules, step by step,
@@ -62,7 +62,7 @@ instead of opening a notebook and editing widget parameters.
 
 The last cell prints your agent's URL.
 
-That installs all 35 detections as Unity Catalog SQL functions and creates the
+That installs all 54 detections (and the investigation-triage helper) as Unity Catalog SQL functions and creates the
 agent. A CLI installer (`genie-agent/deploy/install.py`) is also provided for
 workspaces that cannot reach GitHub.
 
@@ -84,8 +84,8 @@ Full guide, limits, and troubleshooting: **[genie-agent/README.md](genie-agent/R
 cybersec-workspace-detection-app/
 ├── base/
 │   ├── detections/
-│   │   ├── event-based/     # 16 event-based detections (24-hour window)
-│   │   └── behavioral/      # 19 threat hunting detections (30-day window)
+│   │   ├── event-based/     # 20 event-based detections (24-hour window)
+│   │   └── behavioral/      # 36 threat hunting detections (30-day window)
 │   └── notebooks/
 │       ├── threat_models/   # 7 threat model notebook generators
 │       │   ├── threat_model_account_takeover.py
@@ -112,13 +112,13 @@ Generate focused investigation notebooks combining multiple detections for speci
 
 | Threat Model | Detections | Risk Description (Source: Databricks SBP) |
 |-------------|-----------|-------------------------------------------|
-| **Account Takeover or Compromise** | 17 detections | Databricks is a general-purpose compute platform that customers can set up to access critical data sources. If credentials belonging to a user were compromised by phishing, brute force, or other methods, an attacker might get access to all of the data accessible by the compromised user from the environment. |
-| **Data Exfiltration** | 9 detections | If a malicious user or an attacker is able to log into a customer's environment, they may be able to exfiltrate sensitive data and then store it, sell it, or ransom it. |
-| **Insider Threat** | 15 detections | High-performing engineers and data professionals will generally find the best or fastest way to complete their tasks, but sometimes that may do so in ways that create security impacts to their organizations. One user may think their job would be much easier if they didn't have to deal with security controls, or another might copy some data to simplify sharing of data. |
+| **Account Takeover or Compromise** | 32 detections | Databricks is a general-purpose compute platform that customers can set up to access critical data sources. If credentials belonging to a user were compromised by phishing, brute force, or other methods, an attacker might get access to all of the data accessible by the compromised user from the environment. |
+| **Data Exfiltration** | 14 detections | If a malicious user or an attacker is able to log into a customer's environment, they may be able to exfiltrate sensitive data and then store it, sell it, or ransom it. |
+| **Insider Threat** | 25 detections | High-performing engineers and data professionals will generally find the best or fastest way to complete their tasks, but sometimes that may do so in ways that create security impacts to their organizations. One user may think their job would be much easier if they didn't have to deal with security controls, or another might copy some data to simplify sharing of data. |
 | **Supply Chain Attacks** | 3 detections | Historically, supply chain attacks have relied upon injecting malicious code into software libraries. More recently, we have started to see the emergence of AI model and data supply chain attacks, whereby the model, its weights or the data itself is maliciously altered. |
-| **Potential Compromise of Databricks** | 4 detections | Security-minded customers sometimes voice a concern that Databricks itself might be compromised, which could result in the compromise of their environment. |
+| **Potential Compromise of Databricks** | 6 detections | Security-minded customers sometimes voice a concern that Databricks itself might be compromised, which could result in the compromise of their environment. |
 | **Ransomware Attacks** | 9 detections | Ransomware is a type of malware designed to deny an individual or organization access to their data, usually for the purposes of extortion. Encryption is often used as the vehicle for this attack. |
-| **Resource Abuse** | 3 detections | Databricks can deploy large amounts of compute power. As such, it could be a valuable target for crypto mining if a customer's user account were compromised. |
+| **Resource Abuse** | 4 detections | Databricks can deploy large amounts of compute power. As such, it could be a valuable target for crypto mining if a customer's user account were compromised. |
 
 ### How to Generate a Threat Model Investigation
 
@@ -256,27 +256,19 @@ Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`)
 Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`) by `lakewatch/tools/build_family_assets.py`; do not edit by hand.
 - Anomalous Credential Minting - `/base/detections/behavioral/anomalous_credential_minting.py`
 - API Cluster Privileged Or Ephemeral - `/base/detections/behavioral/api_cluster_privileged_or_ephemeral.py`
-- Audit Log Self Read - `/base/detections/behavioral/audit_log_self_read.py`
 - Command Execution API Public IP - `/base/detections/behavioral/command_execution_api_public_ip.py`
-- Compute Serving Resource Abuse - `/base/detections/behavioral/compute_serving_resource_abuse.py`
 - Credential New Network And Client - `/base/detections/behavioral/credential_new_network_and_client.py`
 - Credential Pivot Same Source - `/base/detections/behavioral/credential_pivot_same_source.py`
 - Denied Privileged Action Burst - `/base/detections/behavioral/denied_privileged_action_burst.py`
 - Discovery Breadth Or Novel Actions - `/base/detections/behavioral/discovery_breadth_or_novel_actions.py`
 - Dormant Credential Reactivation - `/base/detections/behavioral/dormant_credential_reactivation.py`
-- Foreign Catalog Federation Abuse - `/base/detections/behavioral/foreign_catalog_federation_abuse.py`
 - Identity Provisioning Anomaly - `/base/detections/behavioral/identity_provisioning_anomaly.py`
 - One New IP Many Principals - `/base/detections/behavioral/one_new_ip_many_principals.py`
 - Refused Auth Spray - `/base/detections/behavioral/refused_auth_spray.py`
-- Run Output And Query History Harvest - `/base/detections/behavioral/run_output_and_query_history_harvest.py`
 - Secret Bulk Read Burst - `/base/detections/behavioral/secret_bulk_read_burst.py`
 - Secret Scope Enumeration - `/base/detections/behavioral/secret_scope_enumeration.py`
-- SQL Burst New Client Or Volume - `/base/detections/behavioral/sql_burst_new_client_or_volume.py`
-- SQL Credential Hunting - `/base/detections/behavioral/sql_credential_hunting.py`
 - Staged Code One Time Run - `/base/detections/behavioral/staged_code_one_time_run.py`
-- Temp Credential Vending New Source - `/base/detections/behavioral/temp_credential_vending_new_source.py`
 - Token Multi Network Rotation - `/base/detections/behavioral/token_multi_network_rotation.py`
-- UC Metadata Enumeration Burst - `/base/detections/behavioral/uc_metadata_enumeration_burst.py`
 - Workspace Export Burst - `/base/detections/behavioral/workspace_export_burst.py`
 
 #### User & Group Management (5)

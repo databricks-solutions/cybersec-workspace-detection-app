@@ -1,4 +1,6 @@
 # Planted: a PAT used from 4 /24 networks it never used. Near miss: a PAT rotating within its usual /24.
+# IPv6 networks are /64s: three addresses inside one 2001:db8:18:0::/64 are one network (miss); three addresses in three
+# different /64s are three new networks (hit); fd00:: unique-local addresses are private and do not count (miss).
 rows:
 - t: -14400
   action_name: tokenLogin
@@ -26,7 +28,7 @@ rows:
 - t: -28
   action_name: tokenLogin
   email: rot@corp.example
-  ip: 198.18.0.12
+  ip: "2001:db8:18:0::12"
   user_agent: python-requests/2.32
   request_params:
     tokenId: t-rot
@@ -34,7 +36,7 @@ rows:
 - t: -27
   action_name: tokenLogin
   email: rot@corp.example
-  ip: 198.19.1.13
+  ip: "2001:db8:19:1::13"
   user_agent: python-requests/2.32
   request_params:
     tokenId: t-rot
@@ -81,9 +83,264 @@ rows:
   request_params:
     tokenId: t-home
     authenticationMethod: API_EXT_PAT_TOKEN
+# Planted: a stolen token's principal makes 250 in-house OAuth calls from one of its new networks, which made
+# that IP look like platform egress when one principal was enough. It is one principal, so the IP stays in scope.
+# An in-house sign-in with no principal (NULL) at the same IP is not a second principal, so it does not make the IP shared.
+- t: -14400
+  action_name: tokenLogin
+  email: hider@corp.example
+  ip: 198.51.100.170
+  request_params:
+    tokenId: t-hider
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: hider@corp.example
+  ip: 203.0.113.20
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-hider
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: hider@corp.example
+  ip: 192.0.2.21
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-hider
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: hider@corp.example
+  ip: "2001:db8:18:0::22"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-hider
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -600
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: hider@corp.example
+  ip: 203.0.113.20
+  repeat: 250
+- t: -590
+  action_name: workspaceInHouseOAuthClientAuthentication
+  ip: 203.0.113.20
+# Near miss: a public IP shared by two principals at service volume is platform egress, so a token whose third
+# new network is that IP has only two new networks.
+- t: -14400
+  action_name: tokenLogin
+  email: svc@corp.example
+  ip: 198.51.100.180
+  request_params:
+    tokenId: t-svc
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: svc@corp.example
+  ip: 203.0.113.30
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-svc
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: svc@corp.example
+  ip: 192.0.2.31
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-svc
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: svc@corp.example
+  ip: "2001:db8:18:0::32"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-svc
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -600
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: app-a@corp.example
+  ip: "2001:db8:18:0::32"
+  repeat: 250
+- t: -590
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: app-b@corp.example
+  ip: "2001:db8:18:0::32"
+# Planted: a PAT whose third network is a private IPv6 address (fd00:1::9) that carries a cluster-internal token
+# from one principal. The address is platform egress, so only two of the token's new networks are outside.
+- t: -400
+  action_name: tokenLogin
+  email: svc-int2@corp.example
+  ip: 'fd00:1::9'
+  request_params:
+    tokenId: int-fd2
+    authenticationMethod: API_INT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: 198.51.100.210
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: 'fd00:1::9'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: 192.0.2.51
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: "2001:db8:18:0::52"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: 198.51.100.200
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: "2001:db8:18:0::61"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: "2001:db8:18::62"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: one64@corp.example
+  ip: "2001:db8:18:0:1::63"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-one64
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: 198.51.100.201
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: "2001:db8:1a:1::1"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: "2001:db8:1a:2::1"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: v6@corp.example
+  ip: "2001:db8:1a:3::1"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-v6
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: 198.51.100.202
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: "fd00:1::a"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: "fd00:2::b"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: ula@corp.example
+  ip: "fd00:3::c"
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-ula
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -20
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:443"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -21
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:444"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -22
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:445"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -23
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:446"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
 expect:
   hits:
   - credential: t-rot
     new_nets24: 4
+  - credential: t-hider
+    new_nets24: 3
+  - credential: t-v6
+    new_nets24: 3
   misses:
+  - credential: t-svc
   - credential: t-home
+  - credential: t-fd
+  - credential: t-one64
+  - credential: t-ula
+  # An IPv4 address with a port is its /24: four ports on one address are one network.
+  - credential: t-ported

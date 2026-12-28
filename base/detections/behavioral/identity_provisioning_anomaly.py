@@ -21,15 +21,17 @@
 # MAGIC   detection:
 # MAGIC     name: Identity Provisioning Anomaly
 # MAGIC     description: An identity is provisioned or elevated outside the normal path -- auto-provisioned
-# MAGIC       on a refused login, as an application, or from an IP new to the account, or added, re-enabled
-# MAGIC       or made admin by an API client.
+# MAGIC       on a refused login or as an application (an IP new to the account is a reason only alongside
+# MAGIC       one of those), or added, re-enabled or made admin by an API client.
 # MAGIC     objective: 'Persistence through identities. Actors with tenant-level IdP access auto-create
 # MAGIC       their applications in workspaces; actors with an admin token add or re-enable identities.
 # MAGIC       The rule reports, in the run window: just-in-time provisioning (accounts add, endpoint
-# MAGIC       autoUserCreation) tied to a refused sign-in of the same request, whose target is an
-# MAGIC       application (UUID) rather than a person, or from a source IP with no sign-in in the
-# MAGIC       account in the 30 days before; and SCIM adds and updates, user reactivation, workspace
-# MAGIC       or SQL entitlement changes, or admins-group adds made by a non-browser client. False
+# MAGIC       autoUserCreation) tied to a refused sign-in of the same request, or whose target is
+# MAGIC       an application (UUID) rather than a person. A just-in-time provisioning from a source
+# MAGIC       IP with no successful sign-in in the account in the 32 days before is reported only
+# MAGIC       with one of those reasons; on its own, a first SSO sign-in from a new IP is routine
+# MAGIC       and is not reported. SCIM adds and updates, user reactivation, workspace or SQL entitlement
+# MAGIC       changes, or admins-group adds made by a non-browser client are reported as well. False
 # MAGIC       positives: the IdP SCIM connector and Terraform (exclude their principals), a bulk onboarding
 # MAGIC       through the API.'
 # MAGIC     taxonomy:
@@ -93,7 +95,10 @@ def identity_provisioning_anomaly(earliest: str = None, latest: str = None):
           SELECT DISTINCT s.source_ip_address AS ip
           FROM {audit} AS s
           WHERE s.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND s.event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
-            AND s.service_name = 'accounts'
+            -- successful sign-ins only: a refused attempt does not make a brute-force source known.
+            -- mintOAuthToken is logged under the workspace service.
+            AND s.response.status_code = 200
+            AND (s.service_name = 'accounts' OR s.action_name = 'mintOAuthToken')
             AND s.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
                                   'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
         ),
@@ -119,8 +124,10 @@ def identity_provisioning_anomaly(earliest: str = None, latest: str = None):
                    CASE WHEN endpoint <> 'autoUserCreation' AND NOT coalesce(user_agent, '') LIKE 'Mozilla/%' THEN 'api_client' END),
                    x -> x IS NOT NULL)) AS reasons
           FROM scored
+          -- A just-in-time provisioning from a new IP is reported only with another reason (refused sign-in or
+          -- application target); jit_from_new_ip still appears in reasons when it contributes.
           WHERE on_refused_login
-             OR (endpoint = 'autoUserCreation' AND (ip_new_to_account OR target_is_app))
+             OR (endpoint = 'autoUserCreation' AND target_is_app)
              OR (endpoint <> 'autoUserCreation' AND NOT coalesce(user_agent, '') LIKE 'Mozilla/%')
         )
         SELECT * FROM findings

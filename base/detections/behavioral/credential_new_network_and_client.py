@@ -25,18 +25,22 @@
 # MAGIC     objective: 'Leaked-credential replay. A successful external PAT login (tokenLogin, API_EXT_PAT_TOKEN)
 # MAGIC       or a service principal OAuth or Entra authentication (mintOAuthToken, oidcTokenAuthorization,
 # MAGIC       aadTokenLogin, workspace/accountInHouseOAuthClientAuthentication) arrives from a public
-# MAGIC       /24 that is absent from that credential''s history in the 30 days before, AND with a
-# MAGIC       user-agent family (the product name without its version; for browser and PowerShell
-# MAGIC       user agents, the browser product or powershell) that the credential used fewer than
-# MAGIC       5 times and on less than 5% of its logins in those 30 days (one stray curl call does
-# MAGIC       not make curl a known client). A replayed token moves to a new host and a new tool (curl,
-# MAGIC       python-requests, Python-urllib, Go-http-client) at the same time; an owner who changes
-# MAGIC       network usually keeps the client, and an SDK upgrade changes the version, not the family.
-# MAGIC       Requires both conditions and at least 3 days of history for the credential; logins from
-# MAGIC       private addresses count toward that history and toward known clients, but never make
-# MAGIC       a network known. Brand-new credentials are out of scope (see the dormant and minting
-# MAGIC       rules). False positives: an owner who moves to a new network and a new tool on the same
-# MAGIC       day; a CI system migrated to new runners with a different client.'
+# MAGIC       network (an IPv4 /24, or an IPv6 /64) that is absent from that credential''s history
+# MAGIC       in the 30 days before, AND with a user-agent family (the product name without its version;
+# MAGIC       for browser and PowerShell user agents, the browser product or powershell) that the
+# MAGIC       credential has not used often in those 30 days. A family is known once the credential
+# MAGIC       used it at least 5 times, or at least twice and on 5% or more of its logins; one use
+# MAGIC       never makes a family known, so one stray curl call does not make curl known. A null
+# MAGIC       user agent is its own family and is never known. A replayed token moves to a new host
+# MAGIC       and a new tool (curl, python-requests, Python-urllib, Go-http-client) at the same time;
+# MAGIC       an owner who changes network usually keeps the client, and an SDK upgrade changes the
+# MAGIC       version, not the family. Requires both conditions and at least 3 days of history for
+# MAGIC       the credential; logins from private addresses (IPv4 RFC 1918 and CGNAT, IPv6 fc00::/7,
+# MAGIC       fe80::/10, ::1) count toward that history and toward known clients, but never make a
+# MAGIC       network known. Brand-new credentials are out of scope (see the dormant and minting rules).
+# MAGIC       False positives: an owner who moves to a new network and a new tool on the same day;
+# MAGIC       a CI system migrated to new runners with a different client; a service principal with
+# MAGIC       no user agent that moves to new egress.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
@@ -78,13 +82,27 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
         WITH auth AS (
           -- Successful external credential logins, private and public. Private rows count as history (the 3-day gate
           -- and known clients) but never as a candidate or as a known network.
+          -- net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address (its first four groups).
           SELECT coalesce(a.request_params['tokenId'], a.user_identity.email) AS credential,
                  a.user_identity.email AS actor,
                  a.action_name AS action,
                  a.event_time,
                  a.source_ip_address AS src_ip,
-                 coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                          a.source_ip_address) AS net24,
+                 CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                        THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                      WHEN a.source_ip_address LIKE '%:%'
+                        THEN -- IPv6: the /64 (first four groups after expanding '::' and dropping leading zeros)
+                                      concat_ws(':', slice(transform(
+                                        CASE WHEN lower(a.source_ip_address) LIKE '%::%' THEN concat(
+                                            CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[0], ':') END,
+                                            array_repeat('0', 8 - (CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[0], ':')) END)
+                                                                - (CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[1], ':')) END)),
+                                            CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[1], ':') END)
+                                        ELSE split(lower(a.source_ip_address), ':') END,
+                                        g -> regexp_replace(g, '^0+(?=.)', '')), 1, 4))
+                      ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                                    a.source_ip_address)
+                 END AS net24,
                  -- Client family, so an upgrade is not a new client: for browser-style UAs (Mozilla/...) the
                  -- PowerShell or browser product (edge, chrome, firefox, safari, opera), never the shared
                  -- 'mozilla' token; otherwise the leading product name up to its first version or '/'
@@ -104,7 +122,7 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
                  END AS ua_family,
                  a.user_agent,
                  coalesce(a.source_ip_address RLIKE
-                   '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])',
+                   '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$',
                    false) AS private_src
           FROM {audit} AS a
           WHERE a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
@@ -135,8 +153,8 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
            AND h.event_time < c.first_time AND h.event_time >= c.first_time - INTERVAL 30 DAYS
         ),
         client_seen AS (
-          -- How often the credential used this client family in the 30 days before. One stray use does not make a
-          -- client known: it must be at least 5 logins, or at least 5% of the credential's logins.
+          -- How often the credential used this client family in the 30 days before. A family is known at 5 logins, or
+          -- at 2 logins that are 5% of the credential's logins; a single use never makes it known.
           SELECT c.credential, c.net24, c.ua_family, c.first_time,
                  count(h.credential) AS prior_logins,
                  count_if(h.ua_family = c.ua_family) AS family_logins
@@ -164,7 +182,8 @@ def credential_new_network_and_client(earliest: str = None, latest: str = None):
           FROM new_network AS c
           JOIN client_seen AS s
             ON s.credential = c.credential AND s.net24 = c.net24 AND s.ua_family = c.ua_family AND s.first_time = c.first_time
-          WHERE NOT (s.family_logins >= 5 OR (s.family_logins > 0 AND s.family_logins >= 0.05 * s.prior_logins))
+          -- A null user agent (ua_family '') is never a known client
+          WHERE c.ua_family = '' OR NOT (s.family_logins >= 5 OR (s.family_logins >= 2 AND s.family_logins >= 0.05 * s.prior_logins))
         )
         SELECT * FROM findings
     """

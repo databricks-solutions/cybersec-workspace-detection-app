@@ -1,5 +1,7 @@
-# Planted: a JIT provisioning on a refused sign-in; an application JIT-provisioned; a person JIT-provisioned from a new IP; an admins-group add by a script.
-# Near misses: a person JIT-provisioned from a known IP; a SCIM add made in the console.
+# Planted: a JIT provisioning on a refused sign-in; an application JIT-provisioned; an admins-group add by a script.
+# Planted: a JIT provisioning from a new IP that also has a refused sign-in (refused_login and jit_from_new_ip both reported).
+# Near misses: a person JIT-provisioned from a known IP; a SCIM add made in the console; a person JIT-provisioned from a new
+# IP with no other reason (an ordinary first SSO sign-in, not reported).
 rows:
 - t: -14400
   action_name: login
@@ -66,12 +68,47 @@ rows:
   request_params:
     endpoint: scim
     targetUserName: contractor@corp.example
+# Planted: the source made only a REFUSED sign-in before; that does not make it known, so a JIT
+# provisioning from it is still from a new IP. Alone that is an ordinary first sign-in (late@ is not reported).
+- t: -14400
+  action_name: login
+  email: probe@corp.example
+  ip: 203.0.113.130
+  user_agent: Mozilla/5.0
+  status: 401
+- t: -20
+  action_name: add
+  email: late@corp.example
+  ip: 203.0.113.130
+  user_agent: Mozilla/5.0
+  request_params:
+    endpoint: autoUserCreation
+    targetUserName: late@corp.example
+  status: null
+# Refused sign-in and a JIT provisioning from the same new IP: both reasons (jit_from_new_ip contributes).
+- t: -15
+  action_name: aadBrowserLogin
+  email: jitboth-req@corp.example
+  ip: 203.0.113.140
+  user_agent: Mozilla/5.0
+  status: 403
+  request_id: req-2
+- t: -15
+  action_name: add
+  email: jit-admin@corp.example
+  ip: 203.0.113.140
+  user_agent: Mozilla/5.0
+  request_id: req-2
+  request_params:
+    endpoint: autoUserCreation
+    targetUserName: jit-both@corp.example
+  status: null
 expect:
   hits:
+  - target: jit-both@corp.example
+    reasons: 'refused_login, jit_from_new_ip'
   - target: aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
     reasons: jit_application
-  - target: newperson@corp.example
-    reasons: jit_from_new_ip
   - target: backdoor@corp.example
     reasons: api_client
   - target: ghost@corp.example
@@ -79,3 +116,5 @@ expect:
   misses:
   - target: hire@corp.example
   - target: contractor@corp.example
+  - target: late@corp.example
+  - target: newperson@corp.example

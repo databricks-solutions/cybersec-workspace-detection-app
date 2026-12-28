@@ -134,6 +134,8 @@ returned hundreds of thousands of rows in a 90-day window, which would truncate 
 any agent answer and tell an analyst nothing. Aggregated it returns the same total
 in a few hundred rows.
 
+It judges each principal against its own history, as `detect_bulk_notebook_export` does: `day_distinct_objects` (distinct objects across all download actions that day) against `threshold_applied` (the principal own IQR fence over `baseline_days`, or `no_baseline_threshold` when it has no baseline). An event with no object key (for example a query-result download) is not counted as a distinct object.
+
 **Environment-specific allowlists are NOT baked in.** A source notebook may
 exclude one account's known job by user agent and source IP. Shipping that would
 silently hide real activity in every other account, so the columns are returned

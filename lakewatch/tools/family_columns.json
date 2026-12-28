@@ -87,32 +87,6 @@
    "STRING"
   ]
  ],
- "cwdf_audit_log_self_read": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "table_read",
-   "STRING"
-  ],
-  [
-   "first_read",
-   "TIMESTAMP"
-  ],
-  [
-   "reads",
-   "BIGINT"
-  ]
- ],
  "cwdf_command_execution_api_public_ip": [
   [
    "event_time",
@@ -157,36 +131,6 @@
   [
    "first_time",
    "TIMESTAMP"
-  ]
- ],
- "cwdf_compute_serving_resource_abuse": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "src_ip",
-   "STRING"
-  ],
-  [
-   "kind",
-   "STRING"
-  ],
-  [
-   "events",
-   "BIGINT"
-  ],
-  [
-   "endpoints",
-   "BIGINT"
   ]
  ],
  "cwdf_credential_new_network_and_client": [
@@ -407,44 +351,6 @@
    "BOOLEAN"
   ]
  ],
- "cwdf_foreign_catalog_federation_abuse": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "src_ip",
-   "STRING"
-  ],
-  [
-   "kind",
-   "STRING"
-  ],
-  [
-   "catalog",
-   "STRING"
-  ],
-  [
-   "connection",
-   "STRING"
-  ],
-  [
-   "lifetime_minutes",
-   "DOUBLE"
-  ],
-  [
-   "first_catalog_create",
-   "BOOLEAN"
-  ]
- ],
  "cwdf_identity_provisioning_anomaly": [
   [
    "event_time",
@@ -589,6 +495,10 @@
   [
    "user_agents",
    "STRING"
+  ],
+  [
+   "reasons",
+   "STRING"
   ]
  ],
  "cwdf_refused_auth_spray": [
@@ -635,44 +545,6 @@
   [
    "succeeded_after",
    "BIGINT"
-  ]
- ],
- "cwdf_run_output_and_query_history_harvest": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "src_ip",
-   "STRING"
-  ],
-  [
-   "action",
-   "STRING"
-  ],
-  [
-   "events",
-   "BIGINT"
-  ],
-  [
-   "distinct_runs",
-   "BIGINT"
-  ],
-  [
-   "fail_ratio",
-   "DOUBLE"
-  ],
-  [
-   "first_time",
-   "TIMESTAMP"
   ]
  ],
  "cwdf_secret_bulk_read_burst": [
@@ -775,102 +647,6 @@
    "STRING"
   ]
  ],
- "cwdf_sql_burst_new_client_or_volume": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "client",
-   "STRING"
-  ],
-  [
-   "hr",
-   "TIMESTAMP"
-  ],
-  [
-   "statements",
-   "BIGINT"
-  ],
-  [
-   "warehouses",
-   "BIGINT"
-  ],
-  [
-   "rows_out",
-   "BIGINT"
-  ],
-  [
-   "bytes_read",
-   "BIGINT"
-  ],
-  [
-   "hash_shards",
-   "BIGINT"
-  ],
-  [
-   "new_client",
-   "BOOLEAN"
-  ],
-  [
-   "p99_statements",
-   "DOUBLE"
-  ]
- ],
- "cwdf_sql_credential_hunting": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "client_application",
-   "STRING"
-  ],
-  [
-   "hr",
-   "TIMESTAMP"
-  ],
-  [
-   "schema_searches",
-   "BIGINT"
-  ],
-  [
-   "credential_selects",
-   "BIGINT"
-  ],
-  [
-   "read_files_greps",
-   "BIGINT"
-  ],
-  [
-   "secret_fn_calls",
-   "BIGINT"
-  ],
-  [
-   "statement_ids",
-   "STRING"
-  ],
-  [
-   "first_time",
-   "TIMESTAMP"
-  ]
- ],
  "cwdf_staged_code_one_time_run": [
   [
    "event_time",
@@ -955,48 +731,6 @@
    "BIGINT"
   ]
  ],
- "cwdf_temp_credential_vending_new_source": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "src_ip",
-   "STRING"
-  ],
-  [
-   "ua_family",
-   "STRING"
-  ],
-  [
-   "issued",
-   "BIGINT"
-  ],
-  [
-   "targets",
-   "BIGINT"
-  ],
-  [
-   "refused",
-   "BIGINT"
-  ],
-  [
-   "actions",
-   "STRING"
-  ],
-  [
-   "first_time",
-   "TIMESTAMP"
-  ]
- ],
  "cwdf_token_multi_network_rotation": [
   [
    "event_time",
@@ -1037,52 +771,6 @@
   [
    "first_time",
    "TIMESTAMP"
-  ]
- ],
- "cwdf_uc_metadata_enumeration_burst": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "src_ip",
-   "STRING"
-  ],
-  [
-   "bucket",
-   "TIMESTAMP"
-  ],
-  [
-   "calls",
-   "BIGINT"
-  ],
-  [
-   "schemas",
-   "BIGINT"
-  ],
-  [
-   "workspaces",
-   "BIGINT"
-  ],
-  [
-   "cred_listings",
-   "BIGINT"
-  ],
-  [
-   "baseline_p99_calls",
-   "DOUBLE"
-  ],
-  [
-   "baseline_max_schemas",
-   "BIGINT"
   ]
  ],
  "cwdf_uc_privilege_or_exposure_change": [

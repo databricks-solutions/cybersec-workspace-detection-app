@@ -11,11 +11,16 @@ objective: >-
   request_params.command), notebook and job commands (runCommand/submitCommand commandText, verbose audit logging
   only) and Unity Catalog Python UDF definitions (createFunction/updateFunction routine_definition), and reports
   code that reaches the instance metadata service for role credentials (169.254.169.254 .../security-credentials,
-  metadata.google.internal, /metadata/identity/oauth2/token), opens a reverse-shell style socket or shell, or
-  encodes a secret value (an encoder applied to dbutils.secrets.get, or a list-read-encode dump of scopes) to get
-  past output redaction. Only a hash of the code is returned. False
-  positives: platform engineering notebooks that test instance roles; a connectivity check with socket.connect (any
-  socket.connect counts). subprocess on its own is not flagged.
+  metadata.google.internal, /metadata/identity/oauth2/token), opens a reverse-shell style socket (a socket connected to
+  an address together with a shell, subprocess or file-descriptor redirect in the same code), or encodes a secret value
+  to get past output redaction: an encoder (base64, base32, base16, base85, hex) applied to dbutils.secrets.get, directly
+  or through the variable it was read into, or the secret split into characters, or a list-read-encode dump of scopes.
+  Plain .encode('utf-8') on a secret (HMAC signing, request auth) is not an encoder and is not flagged. Only a hash of
+  the code is returned. False positives: platform engineering notebooks that test instance roles; a diagnostic script
+  that connects a socket and also runs a subprocess; a basic-auth header built by base64-encoding a bare secret.
+  subprocess on its own, and a socket connect on its own (a connectivity check), are not flagged. The rule runner's
+  own hourly runs (its generated notebook and runtime library, logged as commandText) are not reported; the same
+  text from any other identity is.
 mitre:
 - {taxonomy: Enterprise, tactic: Credential Access, technique_id: T1552, technique: Unsecured Credentials,
    sub_technique_id: T1552.005, sub_technique: Cloud Instance Metadata API}
@@ -43,21 +48,36 @@ batch:
                CASE WHEN code RLIKE '169[.]254[.]169[.]254|metadata[.]google[.]internal|latest/meta-data'
                          AND code RLIKE '(?i)security-credentials|identity/oauth2/token|service-accounts/.*/token'
                       THEN 'imds_credential'
-                    WHEN code RLIKE '(?i)socket[.]connect|/dev/tcp/|nc\\s+-e|bash\\s+-i\\s*>|pty[.]spawn'
+                    -- a socket that connects to an address, in the same code as a shell, subprocess or file-descriptor
+                    -- redirect (a socket connect on its own is a connectivity check), or a literal reverse-shell idiom
+                    WHEN code RLIKE '(?i)/dev/tcp/|nc\\s+-e|bash\\s+-i\\s*>|pty[.]spawn'
+                         OR (code RLIKE '(?i)\\bsocket[.]socket\\b|\\bsocket[.]create_connection\\b|\\bsocket[.]connect\\b|\\bconnect\\s*[(]\\s*[(]'
+                             AND code RLIKE '(?i)\\bsubprocess\\b|\\bPopen\\b|\\bos[.](dup2|system|exec[a-z]*)\\b|/bin/(ba|z|da|k)?sh\\b')
                       THEN 'reverse_shell'
-                    -- an encoder applied to the secret itself, or a list-read-encode dump of scopes (a bare
-                    -- co-occurrence of secrets.get and an encoder in one cell is common in normal jobs)
-                    WHEN code RLIKE '(b(16|32|64|85)encode|a85encode|hexlify|codecs[.]encode)\\s*[(]\\s*dbutils[.]secrets[.]get(Bytes)?[(]|dbutils[.]secrets[.]get(Bytes)?[(][^)]*[)]\\s*([.]encode[(][^)]*[)])?\\s*[.](hex|encode)[(]|[.]join[(]\\s*(list[(])?\\s*dbutils[.]secrets[.]get[(]|for\\s+\\w+\\s+in\\s+dbutils[.]secrets[.]get[(]'
+                    -- an encoder (base64, base32, base16, base85, hex) applied to the secret, directly or through the
+                    -- variable it was read into; splitting the secret into characters (join, list, for-in) is the same.
+                    -- Plain .encode('utf-8') (HMAC, request auth) is not an encoder. A list-read-encode dump of scopes
+                    -- is kept (a bare co-occurrence of secrets.get and an encoder in one cell is common in normal jobs).
+                    WHEN code RLIKE '(?:b(?:16|32|64|85)encode|a85encode|hexlify|codecs[.]encode)\\s*[(]\\s*dbutils[.]secrets[.]get(?:Bytes)?[(][^)]*[)](?:\\s*[.]encode[(][^)]*[)])?|dbutils[.]secrets[.]get(?:Bytes)?[(][^)]*[)](?:\\s*[.]encode[(][^)]*[)])?\\s*[.]hex[(]|[.]join[(]\\s*(?:list[(]|reversed[(]|sorted[(])?\\s*dbutils[.]secrets[.]get(?:Bytes)?[(]|\\blist[(]\\s*dbutils[.]secrets[.]get(?:Bytes)?[(]|for\\s+\\w+\\s+in\\s+dbutils[.]secrets[.]get(?:Bytes)?[(]'
+                         OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*(?:(?:b(?:16|32|64|85)encode|a85encode|hexlify|codecs[.]encode|\\blist)\\s*[(]|[.]join[(]\\s*(?:list[(]|reversed[(]|sorted[(])?)\\s*(?:\\w+[.])*\\1\\b'
+                         OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*for\\s+\\w+\\s+in\\s+(?:\\w+[.])*\\1\\s*[:)\\]]'
+                         OR code RLIKE '(?s)(\\w+)\\s*=\\s*dbutils[.]secrets[.]get(?:Bytes)?[(].*(?:\\w+[.])*\\1\\b(?:\\s*[.]encode[(][^)]*[)])?\\s*[.]hex[(]'
                          OR (code LIKE '%dbutils.secrets.list%' AND code LIKE '%dbutils.secrets.get%'
                              AND code RLIKE '(b(16|32|64|85)encode|a85encode|hexlify|codecs[.]encode|[.]hex[(][)])')
                       THEN 'secret_redaction_bypass'
                END AS technique
         FROM c
         WHERE code IS NOT NULL
-          -- The Lakewatch rule runner's own detection code (this rule, encoded_command_execution) is not
-          -- offensive code. The marker counts only for the rules' run-as principal, so a comment can't hide code.
+          -- The Lakewatch rule runner's own runs are not offensive code: each hourly run logs a runCommand whose
+          -- commandText is the generated rule notebook (banner) or the runtime library. The audit text is cut at
+          -- 10,000 characters, so the rule text (and its self-skip markers) is often cut off; the runner's own
+          -- runs are recognised by their start and banner instead. Scoped to the run-as principal, so a comment
+          -- or the same text from anyone else still counts.
           AND NOT (coalesce(actor, '') = '{{runner_principal}}'
-                   AND (lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))
+                   AND (lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'
+                        OR (startswith(code, '# Databricks notebook source')
+                            AND code LIKE '%Lakewatch V2 batch SQL rule notebook%')
+                        OR code RLIKE '^import json\\s+import math\\s+import re\\s+import secrets\\s+import threading'))
       ),
       findings AS (
         SELECT event_time, actor,

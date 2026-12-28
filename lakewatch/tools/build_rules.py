@@ -106,7 +106,7 @@ SPECS: dict[str, dict] = {
                                  kind="agg", summary="Workspace downloads above baseline by {actor}"),
     "potential_data_movement_workspace_downloads": dict(
         nb="behavioral/potential_data_movement_workspace_downloads", fn="detect_data_movement_downloads",
-        kind="agg", where="foreign_homes >= 3 OR distinct_objects >= 200",
+        kind="agg", where="foreign_homes >= 3 OR day_distinct_objects >= threshold_applied",
         summary="Bulk export via {action} by {actor}"),
 }
 
@@ -256,15 +256,11 @@ def with_allowlist(sql: str, rule: str, has_actor: bool, has_ip: bool) -> str:
     return (head + ",\n" + tail) if head else ("WITH " + tail)
 
 
-# The Genie functions skip their own detection text by a marker in the command or query text. Anyone can put the
-# marker in a comment, so in the Lakewatch rules it counts only for the identity the rules run as.
-RUNNER_MARKERS = [
-    ("AND lower(q.statement_text) NOT LIKE '%encoding_technique%'",
-     "AND NOT (q.executed_by = '{{runner_principal}}' AND lower(q.statement_text) LIKE '%encoding_technique%')"),
-    ("WHERE lower(COALESCE(a.cmd, '')) NOT LIKE '%encoding_technique%'",
-     "WHERE NOT (COALESCE(a.user_identity.email, '') = '{{runner_principal}}'\n"
-     "                   AND lower(COALESCE(a.cmd, '')) LIKE '%encoding_technique%')"),
-]
+# The Genie functions and notebooks skip their own detection text by a marker in the command or query text. The
+# exclusion is scoped to the identity that runs them, current_user() (the analyst who asks the agent, or the notebook
+# runner). In the Lakewatch rules the same identity is the run-as principal. Anyone can put a marker in a comment, so
+# a marker alone never excludes a row: current_user() is rewritten to the rule's runner literal, never dropped.
+RUNNER_IDENTITY = ("current_user()", "'{{runner_principal}}'")
 
 # Lakewatch runs each rule by exporting the notebook it generated under the run-as identity's home
 # (notebooks/rules/lakewatch-rule-*), from rotating private IPs. A new runner has no network history, so every
@@ -322,8 +318,7 @@ def build(root: Path = ROOT) -> dict[str, str]:
         every, lookback = SCHEDULE[spec["kind"]]
         window = {"1h": "1 HOUR", "24h": "24 HOURS"}[every]
         sql, time_col = rule_sql(func, args, spec, window)
-        for old, new in RUNNER_MARKERS:  # a text marker excludes only the rule runner's own SQL
-            sql = sql.replace(old, new)
+        sql = sql.replace(*RUNNER_IDENTITY)  # a text marker excludes only the rule runner's own SQL
         for pattern, repl in RUNNER_OWN.get(key, []):
             sql, n = re.subn(pattern, repl, sql)
             if n != 1:
