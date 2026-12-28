@@ -3,8 +3,10 @@
 # another (create), and an edit that sets a literal Google service-account key.
 # Also: a mixed row (a suffixed storage key next to a secret reference), an unparseable spark_conf, an armeria user
 # agent from a private address by a user (evaluated) and by a service principal (excluded).
+# Hit: a SAS token and an OAuth client secret written as literal values (fs.azure.sas.*, fs.azure.account.oauth2.client.secret*).
 # Near misses: a CLI cluster using a secret reference; a no-isolation cluster created in the UI; a cluster whose
 # storage keys are all references (a literal non-storage key does not count).
+# Near miss: the same SAS key given as a secret reference.
 rows:
 - t: -50
   service_name: clusters
@@ -123,6 +125,36 @@ rows:
   request_params:
     data_security_mode: NONE
     spark_conf: '{}'
+- t: -40
+  service_name: clusters
+  action_name: create
+  email: sas-user@corp.example
+  ip: 198.51.100.110
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-sas"}'
+  request_params:
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.azure.sas.fixedToken.acct.blob.core.windows.net": "sv=2024-11-04&sig=FIXTURE"}'
+- t: -40
+  service_name: clusters
+  action_name: create
+  email: oauth-user@corp.example
+  ip: 198.51.100.111
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-oauth"}'
+  request_params:
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.azure.account.oauth2.client.secret.acct.dfs.core.windows.net": "CLIENT-SECRET-FIXTURE"}'
+- t: -40
+  service_name: clusters
+  action_name: create
+  email: sas-ref@corp.example
+  ip: 198.51.100.112
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-sasref"}'
+  request_params:
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.azure.sas.fixedToken.acct.blob.core.windows.net": "{{secrets/s/sas}}"}'
 expect:
   hits:
   - actor: mallory@corp.example
@@ -144,7 +176,12 @@ expect:
     no_isolation: 1
   - actor: raw@corp.example
     literal_keys: 1
+  - actor: sas-user@corp.example
+    literal_keys: 1
+  - actor: oauth-user@corp.example
+    literal_keys: 1
   misses:
   - actor: tia@corp.example
   - actor: 11111111-2222-3333-4444-555555555555
   - actor: kim@corp.example
+  - actor: sas-ref@corp.example
