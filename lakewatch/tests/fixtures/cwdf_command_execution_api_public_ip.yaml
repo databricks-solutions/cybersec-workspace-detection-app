@@ -3,6 +3,8 @@
 # laptop volume) runs commands with curl from that IP; the App traffic must not make it platform egress.
 # Near misses: an IDE plugin from its usual IP; a call from a private IP; a command from a public IP that
 # carries in-house OAuth sign-ins from several principals at service volume (Apps / serverless egress).
+# Planted: an SP's stolen token replayed 250 times from 192.0.2.60, plus one in-house sign-in with no principal (NULL).
+# The NULL is not a second principal, so 192.0.2.60 is not shared egress and the SP's commands fire.
 rows:
 - t: -14400
   service_name: data-plane-router
@@ -111,6 +113,25 @@ rows:
   request_params:
     cluster_id: c4
     language: python
+- t: -600
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: 88888888-1111-2222-3333-444444444444
+  ip: 192.0.2.60
+  user_agent: python-requests/2.32
+  repeat: 250
+- t: -500
+  action_name: workspaceInHouseOAuthClientAuthentication
+  ip: 192.0.2.60
+  user_agent: python-requests/2.32
+- t: -10
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: 88888888-1111-2222-3333-444444444444
+  ip: 192.0.2.60
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c6
+    language: python
 expect:
   hits:
   - actor: 55555555-6666-7777-8888-999999999999
@@ -121,6 +142,8 @@ expect:
     src_ip: 198.51.100.77
   - actor: 99999999-2222-3333-4444-555555555555
     src_ip: 203.0.113.210
+  - actor: 88888888-1111-2222-3333-444444444444
+    src_ip: 192.0.2.60
   misses:
   - actor: ide@corp.example
   - actor: job@corp.example

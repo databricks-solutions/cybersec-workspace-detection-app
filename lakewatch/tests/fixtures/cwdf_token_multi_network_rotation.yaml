@@ -83,6 +83,7 @@ rows:
     authenticationMethod: API_EXT_PAT_TOKEN
 # Planted: a stolen token's principal makes 250 in-house OAuth calls from one of its new networks, which made
 # that IP look like platform egress when one principal was enough. It is one principal, so the IP stays in scope.
+# An in-house sign-in with no principal (NULL) at the same IP is not a second principal, so it does not make the IP shared.
 - t: -14400
   action_name: tokenLogin
   email: hider@corp.example
@@ -119,6 +120,9 @@ rows:
   email: hider@corp.example
   ip: 203.0.113.20
   repeat: 250
+- t: -590
+  action_name: workspaceInHouseOAuthClientAuthentication
+  ip: 203.0.113.20
 # Near miss: a public IP shared by two principals at service volume is platform egress, so a token whose third
 # new network is that IP has only two new networks.
 - t: -14400

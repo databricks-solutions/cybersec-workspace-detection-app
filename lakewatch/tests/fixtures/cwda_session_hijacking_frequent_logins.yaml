@@ -1,12 +1,16 @@
 # One identity logging in from several public IPs. Platform egress is excluded only when it is shared.
 # Hit: a user signs in from five public addresses. Near miss: the same user, but one of the five addresses is shared
 # platform egress (three principals, 210 in-house calls each), so the user has four public addresses and is not reported.
+# Null principal: 203.0.113.11 has 250 in-house calls from one principal and one sign-in with no principal (NULL). That is one
+# principal, so the address is not platform egress and roamer's five addresses all count.
 rows:
 - {t: -500, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 198.51.100.1, user_agent: Mozilla/5.0}
 - {t: -450, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 198.51.100.2, user_agent: Mozilla/5.0}
 - {t: -400, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 198.51.100.3, user_agent: Mozilla/5.0}
 - {t: -350, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 203.0.113.11, user_agent: Mozilla/5.0}
 - {t: -300, service_name: accounts, action_name: login, email: roamer@corp.example, ip: 203.0.113.12, user_agent: Mozilla/5.0}
+- {t: -600, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-x, ip: 203.0.113.11, repeat: 250}
+- {t: -590, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, ip: 203.0.113.11}
 - {t: -500, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 198.51.100.1, user_agent: Mozilla/5.0}
 - {t: -450, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 198.51.100.2, user_agent: Mozilla/5.0}
 - {t: -400, service_name: accounts, action_name: login, email: traveller@corp.example, ip: 198.51.100.3, user_agent: Mozilla/5.0}

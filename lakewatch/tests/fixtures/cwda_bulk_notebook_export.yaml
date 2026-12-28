@@ -5,8 +5,10 @@
 # Hit: a stolen OAuth token of owner-sp empties owner-sp's own home from the attacker's IP, where owner-sp itself made 250
 # in-house OAuth calls (one principal, so the IP is not platform egress; the old rule exempted it).
 # Near miss: the same export of one's own home from a shared egress IP (three principals, 210 in-house calls each).
+# Null principal: the attacker's IP also has one in-house sign-in with no principal (NULL); still one principal, so not platform egress.
 rows:
 - {t: -600, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: owner-sp, ip: 203.0.113.50, repeat: 250}
+- {t: -590, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, ip: 203.0.113.50}
 - {t: -300, service_name: workspace, action_name: workspaceExport, email: owner-sp, ip: 203.0.113.50, request_params: {notebookFullPath: '/Workspace/Users/owner-sp/nb-00', workspaceExportFormat: SOURCE}}
 - {t: -300, service_name: workspace, action_name: workspaceExport, email: owner-sp, ip: 203.0.113.50, request_params: {notebookFullPath: '/Workspace/Users/owner-sp/nb-01', workspaceExportFormat: SOURCE}}
 - {t: -300, service_name: workspace, action_name: workspaceExport, email: owner-sp, ip: 203.0.113.50, request_params: {notebookFullPath: '/Workspace/Users/owner-sp/nb-02', workspaceExportFormat: SOURCE}}

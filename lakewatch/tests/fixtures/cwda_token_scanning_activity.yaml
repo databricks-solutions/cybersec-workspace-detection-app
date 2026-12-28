@@ -8,6 +8,8 @@
 # Hit: a PAT used from two IPv6 addresses whose last hextet is all digits (2001:db8::5 and 2001:db8::6). Only a
 # trailing :port on an IPv4 address is stripped, so these are two IPs.
 # Near miss: one IPv4 address seen twice, once with a :443 port; the port is stripped, so it is one IP.
+# Hit: an OAuth token replayed from 192.0.2.44, where one service principal made 250 in-house calls and one sign-in has no
+# principal (NULL): one principal, so 192.0.2.44 is not platform egress and the token is seen from two IPs.
 rows:
 - {t: -600, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: attacker-sp, ip: 203.0.113.50, repeat: 250}
 - {t: -290, service_name: clusters, action_name: list, email: attacker-sp, ip: 203.0.113.50, user_agent: python-requests/2.32,
@@ -31,6 +33,12 @@ rows:
    request_params: {tokenId: pat-v6, authenticationMethod: API_EXT_PAT_TOKEN}}
 - {t: -60, service_name: clusters, action_name: list, email: v6-user, ip: '2001:db8::6', user_agent: curl/8.4.0,
    request_params: {tokenId: pat-v6, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -600, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: attacker-sp2, ip: 192.0.2.44, repeat: 250}
+- {t: -590, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, ip: 192.0.2.44}
+- {t: -120, service_name: clusters, action_name: list, email: attacker-sp2, ip: 192.0.2.44, user_agent: python-requests/2.32,
+   request_params: {tokenId: oidc-tok-2, authenticationMethod: API_OIDC_TOKEN}}
+- {t: -30, service_name: clusters, action_name: list, email: attacker-sp2, ip: 198.51.100.9, user_agent: python-requests/2.32,
+   request_params: {tokenId: oidc-tok-2, authenticationMethod: API_OIDC_TOKEN}}
 - {t: -100, service_name: clusters, action_name: list, email: port-user, ip: '198.51.100.44:443', user_agent: curl/8.4.0,
    request_params: {tokenId: pat-port, authenticationMethod: API_EXT_PAT_TOKEN}}
 - {t: -50, service_name: clusters, action_name: list, email: port-user, ip: '198.51.100.44', user_agent: curl/8.4.0,
@@ -40,6 +48,7 @@ expect:
   - {token_id: oidc-tok-1, distinct_ips: '2'}
   - {token_id: pat-victim, distinct_ips: '2'}
   - {token_id: pat-v6, distinct_ips: '2'}
+  - {token_id: oidc-tok-2, distinct_ips: '2'}
   misses:
   - {token_id: pat-dana}
   - {token_id: pat-port}

@@ -1,4 +1,6 @@
 # Planted: exports from 4 other homes; a .env from another user's repo; 25 paths from a new source.
+# Null principal: 192.0.2.90 has 250 in-house sign-ins from one SP and one sign-in with no principal (NULL). That is one
+# principal, so 192.0.2.90 is not platform egress and the 25 paths from it are a new source.
 # Near misses: an owner exporting 25 own notebooks from the usual IP; 2 other homes in a browser.
 rows:
 - t: -14400
@@ -691,10 +693,38 @@ rows:
 - {t: -5760, service_name: workspace, action_name: workspaceExport, email: carol@corp.example, ip: 198.51.100.31, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/carol@corp.example/nb-usual-5760, workspaceExportFormat: SOURCE}}
 - {t: -5760, service_name: workspace, action_name: workspaceExport, email: 44444444-5555-6666-7777-888888888888, ip: 198.51.100.40, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/44444444-5555-6666-7777-888888888888/bundle/nb-usual-5760, workspaceExportFormat: SOURCE}}
 
+- {t: -600, action_name: workspaceInHouseOAuthClientAuthentication, email: "66666666-aaaa-bbbb-cccc-dddddddddddd", ip: 192.0.2.90, user_agent: python-requests/2.32, repeat: 250}
+- {t: -590, action_name: workspaceInHouseOAuthClientAuthentication, ip: 192.0.2.90, user_agent: python-requests/2.32}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p0", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p1", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p2", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p3", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p4", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p5", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p6", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p7", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p8", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p9", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p10", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p11", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p12", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p13", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p14", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p15", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p16", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p17", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p18", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p19", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p20", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p21", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p22", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p23", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p24", workspaceExportFormat: SOURCE}}
 expect:
   hits:
   - {actor: exp-routine@corp.example, src_ip: 203.0.113.120, other_homes: 3}
   - {actor: exp-nua@corp.example, src_ip: 203.0.113.130, paths: 20, new_source: "true"}
+  - {actor: nulsrc@corp.example, src_ip: 192.0.2.90, new_source: "true"}
   - {"actor": "66666666-7777-8888-9999-aaaaaaaaaaaa", "other_homes": 4}
   - {"actor": "sd@corp.example", "new_source": "true"}
   - actor: mallory@corp.example

@@ -386,7 +386,7 @@ RETURN
              SUM(internal_auth) AS internal_day,
              SUM(inhouse_auth) AS inhouse_day,
              MAX(inhouse_auth) AS inhouse_peak,
-             COUNT(*) AS principals
+             COUNT(principal) AS principals
       FROM (
         SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                to_date(p.event_time) AS auth_day,
@@ -554,7 +554,7 @@ RETURN
              SUM(internal_auth) AS internal_day,
              SUM(inhouse_auth) AS inhouse_day,
              MAX(inhouse_auth) AS inhouse_peak,
-             COUNT(*) AS principals
+             COUNT(principal) AS principals
       FROM (
         SELECT regexp_replace(p.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+):[0-9]+$', '$1') AS ip, p.user_identity.email AS principal,
                to_date(p.event_time) AS auth_day,
