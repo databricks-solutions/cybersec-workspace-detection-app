@@ -26,7 +26,7 @@ rows:
 - t: -28
   action_name: tokenLogin
   email: rot@corp.example
-  ip: 198.18.0.12
+  ip: "2001:db8:18:0::12"
   user_agent: python-requests/2.32
   request_params:
     tokenId: t-rot
@@ -34,7 +34,7 @@ rows:
 - t: -27
   action_name: tokenLogin
   email: rot@corp.example
-  ip: 198.19.1.13
+  ip: "2001:db8:19:1::13"
   user_agent: python-requests/2.32
   request_params:
     tokenId: t-rot
@@ -110,7 +110,7 @@ rows:
 - t: -28
   action_name: tokenLogin
   email: hider@corp.example
-  ip: 198.18.0.22
+  ip: "2001:db8:18:0::22"
   user_agent: python-requests/2.32
   request_params:
     tokenId: t-hider
@@ -151,7 +151,7 @@ rows:
 - t: -28
   action_name: tokenLogin
   email: svc@corp.example
-  ip: 198.18.0.32
+  ip: "2001:db8:18:0::32"
   user_agent: python-requests/2.32
   request_params:
     tokenId: t-svc
@@ -159,12 +159,12 @@ rows:
 - t: -600
   action_name: workspaceInHouseOAuthClientAuthentication
   email: app-a@corp.example
-  ip: 198.18.0.32
+  ip: "2001:db8:18:0::32"
   repeat: 250
 - t: -590
   action_name: workspaceInHouseOAuthClientAuthentication
   email: app-b@corp.example
-  ip: 198.18.0.32
+  ip: "2001:db8:18:0::32"
 # Planted: a PAT whose third network is a private IPv6 address (fd00:1::9) that carries a cluster-internal token
 # from one principal. The address is platform egress, so only two of the token's new networks are outside.
 - t: -400
@@ -200,7 +200,7 @@ rows:
 - t: -28
   action_name: tokenLogin
   email: fdu@corp.example
-  ip: 198.18.0.52
+  ip: "2001:db8:18:0::52"
   user_agent: python-requests/2.32
   request_params:
     tokenId: t-fd

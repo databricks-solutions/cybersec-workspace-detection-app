@@ -28,7 +28,7 @@
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_session_multi_ip_logins(
   start_time TIMESTAMP COMMENT 'Start of the search window (inclusive)',
   end_time   TIMESTAMP COMMENT 'End of the search window (inclusive)',
-  min_ips    INT       COMMENT 'Minimum distinct public source IPs per identity to report. Try 3.'
+  min_ips    INT       COMMENT 'Minimum distinct public source IPs per identity to report. Try 2.'
 )
 RETURNS TABLE (
   actor        STRING    COMMENT 'Identity that logged in',

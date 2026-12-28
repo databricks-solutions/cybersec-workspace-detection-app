@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 import subprocess
 import sys
@@ -388,3 +389,38 @@ def test_multi_device_objective_states_the_pacing():
     genie = (ROOT / "genie-agent" / "functions" / "04_sessions_and_config.sql").read_text()
     assert "PAT used from two IPs within minutes" in genie
     assert "PAT used from two IPs," not in genie
+
+
+_DOC_OR_PRIVATE = [ipaddress.ip_network(n) for n in (
+    "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32",
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "100.64.0.0/10",
+    "169.254.0.0/16", "fc00::/7", "fe80::/10", "::1/128")]
+FIXTURES = sorted((ROOT / "lakewatch" / "tests" / "fixtures").glob("*.yaml"))
+
+
+def _fixture_addresses(node):
+    # Source addresses only: the value of any key named ip or src_ip, at any depth of a fixture.
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("ip", "src_ip") and isinstance(value, str):
+                yield value
+            else:
+                yield from _fixture_addresses(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _fixture_addresses(item)
+
+
+@pytest.mark.parametrize("path", FIXTURES, ids=lambda p: p.stem)
+def test_fixture_addresses_are_documentation_or_private(path):
+    # Fixtures use documentation (RFC 5737, RFC 3849) and private addresses only; a real-looking address is not
+    # an example for a public repository, and the rule's /24 and /64 keys are kept by those ranges.
+    outside = []
+    for value in _fixture_addresses(load(path)):
+        try:
+            address = ipaddress.ip_address(value.split("%")[0])
+        except ValueError:
+            continue
+        if not any(address in net for net in _DOC_OR_PRIVATE):
+            outside.append(value)
+    assert not outside, f"move these addresses into documentation ranges: {sorted(set(outside))}"
