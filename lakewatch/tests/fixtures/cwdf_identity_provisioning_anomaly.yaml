@@ -66,8 +66,27 @@ rows:
   request_params:
     endpoint: scim
     targetUserName: contractor@corp.example
+# Planted: the source made only a REFUSED sign-in before; that does not make it known, so a JIT
+# provisioning from it is still from a new IP.
+- t: -14400
+  action_name: login
+  email: probe@corp.example
+  ip: 203.0.113.130
+  user_agent: Mozilla/5.0
+  status: 401
+- t: -20
+  action_name: add
+  email: late@corp.example
+  ip: 203.0.113.130
+  user_agent: Mozilla/5.0
+  request_params:
+    endpoint: autoUserCreation
+    targetUserName: late@corp.example
+  status: null
 expect:
   hits:
+  - target: late@corp.example
+    reasons: jit_from_new_ip
   - target: aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
     reasons: jit_application
   - target: newperson@corp.example

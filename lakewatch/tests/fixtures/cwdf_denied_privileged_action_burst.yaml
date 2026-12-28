@@ -50,6 +50,16 @@ rows:
   email: user@corp.example
   ip: 198.51.100.130
   status: 403
+# Near miss: a refused grant TO another principal whose name differs only where the actor's email has '_'
+# (a LIKE pattern would treat '_' as a wildcard and call it a self-grant).
+- t: -30
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: a_b@corp.example
+  ip: 203.0.113.212
+  status: 403
+  request_params:
+    changes: '[{"principal": "axb@corp.example", "add": ["SELECT"]}]'
 expect:
   hits:
   - actor: mallory@corp.example
@@ -57,4 +67,5 @@ expect:
   - actor: self@corp.example
     self_grant_attempts: 1
   misses:
+  - actor: a_b@corp.example
   - actor: user@corp.example

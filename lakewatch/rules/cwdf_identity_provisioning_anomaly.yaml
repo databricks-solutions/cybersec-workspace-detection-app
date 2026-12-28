@@ -49,7 +49,10 @@ batch:
         SELECT DISTINCT s.source_ip_address AS ip
         FROM {{audit_table}} AS s
         WHERE s.event_time >= TIMERANGE_NOW() - INTERVAL 32 DAYS AND s.event_time < TIMERANGE_NOW() - INTERVAL 2 HOURS
-          AND s.service_name = 'accounts'
+          -- successful sign-ins only: a refused attempt does not make a brute-force source known.
+          -- mintOAuthToken is logged under the workspace service.
+          AND s.response.status_code = 200
+          AND (s.service_name = 'accounts' OR s.action_name = 'mintOAuthToken')
           AND s.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
                                 'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
       ),
