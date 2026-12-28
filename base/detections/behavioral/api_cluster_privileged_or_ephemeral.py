@@ -31,15 +31,16 @@
 # MAGIC       never excludes), the rule reports at least 3 distinct instance profiles, a cluster with
 # MAGIC       data_security_mode NONE when its creator is a service principal or its source address
 # MAGIC       is not private (a human''s no-isolation cluster from a private address is routine and
-# MAGIC       is not reported; a row with no source address does not match this arm), a storage credential
-# MAGIC       in spark_conf given as a literal value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*,
-# MAGIC       fs.s3a.secret.key, fs.s3a.access.key, the Google service-account private key; each key
-# MAGIC       is judged on its own, so a secret-scope reference on another key does not hide it),
-# MAGIC       or a cluster permanently deleted within 60 minutes of its creation. Job clusters are
-# MAGIC       not created this way and drop out by design. Instance profiles are AWS; Azure and GCP
-# MAGIC       equivalents are not covered. False positives: Terraform or platform automation creating
-# MAGIC       clusters (add them to the allow-list table); service principals and public-address users
-# MAGIC       on workspaces that still create no-isolation clusters routinely.'
+# MAGIC       is not reported; a create with no source address is reported, since the address cannot
+# MAGIC       be judged private), a storage credential in spark_conf given as a literal value (fs.azure.account.key.*,
+# MAGIC       fs.azure.sas.*, fs.azure.account.oauth2.client.secret*, fs.s3a.secret.key, fs.s3a.access.key,
+# MAGIC       the Google service-account private key; each key is judged on its own, so a secret-scope
+# MAGIC       reference on another key does not hide it), or a cluster permanently deleted within
+# MAGIC       60 minutes of its creation. Job clusters are not created this way and drop out by design.
+# MAGIC       Instance profiles are AWS; Azure and GCP equivalents are not covered. False positives:
+# MAGIC       Terraform or platform automation creating clusters (add them to the allow-list table);
+# MAGIC       service principals and public-address users on workspaces that still create no-isolation
+# MAGIC       clusters routinely.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1578.Modify_Cloud_Compute_Infrastructure
@@ -122,7 +123,7 @@ def api_cluster_privileged_or_ephemeral(earliest: str = None, latest: str = None
           FROM c LEFT JOIN d ON d.cluster_id = c.cluster_id
           GROUP BY c.actor, c.src_ip
           HAVING count(DISTINCT c.instance_profile) >= 3
-              OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))
+              OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' OR c.src_ip IS NULL OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))
               OR count_if(c.literal_key) > 0
               OR count_if(d.deleted_at <= c.event_time + INTERVAL 60 MINUTES) > 0
         )
