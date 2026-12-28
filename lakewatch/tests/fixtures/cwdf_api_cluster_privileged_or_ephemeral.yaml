@@ -130,6 +130,16 @@ rows:
 - t: -30
   service_name: clusters
   action_name: create
+  email: noaddr@corp.example
+  ip: null
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-noaddr"}'
+  request_params:
+    data_security_mode: NONE
+    spark_conf: '{}'
+- t: -30
+  service_name: clusters
+  action_name: create
   email: carl@corp.example
   ip: 192.168.10.5
   user_agent: databricks-cli/0.230
@@ -205,6 +215,9 @@ expect:
     no_isolation: 1
   # A service principal creating a no-isolation cluster from a private address is still reported.
   - actor: 22222222-3333-4444-5555-666666666666
+    no_isolation: 1
+  # A human's no-isolation create with no source address is reported: the address cannot be judged private.
+  - actor: noaddr@corp.example
     no_isolation: 1
   - actor: raw@corp.example
     literal_keys: 1

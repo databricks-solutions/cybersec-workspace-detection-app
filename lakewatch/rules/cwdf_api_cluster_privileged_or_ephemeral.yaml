@@ -14,7 +14,7 @@ objective: >-
   a private source with the platform user agent, are excluded; a user agent alone never excludes), the rule reports
   at least 3 distinct instance profiles, a cluster with data_security_mode NONE when its creator is a service principal
   or its source address is not private (a human's no-isolation cluster from a private address is routine and is not
-  reported; a row with no source address does not match this arm), a storage credential in spark_conf
+  reported; a create with no source address is reported, since the address cannot be judged private), a storage credential in spark_conf
   given as a literal value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*, fs.s3a.secret.key, fs.s3a.access.key, the Google service-account
   private key; each key is judged on its own, so a secret-scope reference on another key does not hide it), or a
   cluster permanently deleted within 60 minutes of its creation. Job clusters are not created this
@@ -78,7 +78,7 @@ batch:
         FROM c LEFT JOIN d ON d.cluster_id = c.cluster_id
         GROUP BY c.actor, c.src_ip
         HAVING count(DISTINCT c.instance_profile) >= 3
-            OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))
+            OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR c.src_ip IS NULL OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))
             OR count_if(c.literal_key) > 0
             OR count_if(d.deleted_at <= c.event_time + INTERVAL 60 MINUTES) > 0
       )
