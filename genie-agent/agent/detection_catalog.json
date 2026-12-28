@@ -1039,27 +1039,6 @@
       "author": "david.veuve"
     },
     {
-      "name": "UC Privilege Or Exposure Change",
-      "function_name": "uc_privilege_or_exposure_change",
-      "sql_function_name": "detect_uc_privilege_or_exposure_change",
-      "source_notebook": "base/detections/event-based/uc_privilege_or_exposure_change.py",
-      "category": "event-based",
-      "description": "A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals are not seen here. A user's ALL PRIVILEGES or MANAGE grant, an SP's or user's EXTERNAL_USE grant, and any grant to account users still report.",
-      "objective": "Each of these is rare and change-managed in normal operation. In the run window the rule reports updateMetastore changing external_access_enabled; updatePermissions that add an EXTERNAL_USE_* privilege (which lets outside engines vend credentials), ALL_PRIVILEGES or MANAGE to a principal (ALL_PRIVILEGES or MANAGE granted by a service principal is not reported unless the grant is to account users: service principals grant it routinely in automation), or add any privilege to the principal 'account users' (privileges are matched as whole names in the add lists; a principal's name is never read as a privilege, and revokes do not count); createShare and createRecipient (refused attempts included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or refused. Databricks-internal control-plane services (a service principal with a control-plane user agent, from a private source IP) and grants on the Databricks-managed system catalog are excluded. A user agent alone never excludes. An event feed: escalate when temporary credential vending or new-client reads of the securable follow. False positives: planned platform changes (match them to change tickets).",
-      "severity": "high",
-      "fidelity": "high",
-      "taxonomy": [
-        "MITRE.T1098.Account_Manipulation",
-        "MITRE.T1537.Transfer_Data_to_Cloud_Account"
-      ],
-      "false_positives": "see objective",
-      "source_tables": [
-        "system.access.audit"
-      ],
-      "uuid": "31d4b98d-cd28-5dca-827d-0a27bd27a521",
-      "author": "Arun Pamulapati - Databricks"
-    },
-    {
       "name": "User Account Deleted",
       "function_name": "user_account_deleted",
       "sql_function_name": "detect_user_account_deleted",
@@ -1163,14 +1142,14 @@
     }
   ],
   "summary": {
-    "total": 56,
+    "total": 55,
     "skipped": 0,
     "by_category": {
       "behavioral": 36,
-      "event-based": 20
+      "event-based": 19
     },
     "by_severity": {
-      "high": 26,
+      "high": 25,
       "low": 21,
       "medium": 9
     },

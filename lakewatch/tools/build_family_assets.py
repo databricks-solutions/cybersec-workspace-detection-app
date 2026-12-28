@@ -87,7 +87,6 @@ USE_FOR = {
     "staged_code_one_time_run": "code uploaded and run once, one-time job run, create and run job then delete, staged payload, run output fetched",
     "suspicious_client_user_agent": "browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential",
     "token_multi_network_rotation": "token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s",
-    "uc_privilege_or_exposure_change": "ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser",
     "workspace_export_burst": "workspace export burst, exporting other users notebooks, exporting credential files, bulk notebook download",
 }
 
