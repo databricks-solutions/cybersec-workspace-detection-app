@@ -1836,6 +1836,85 @@ RETURN
   SELECT * FROM findings;
 
 -- -----------------------------------------------------------------------------
+-- detect_uc_privilege_or_exposure_change: generated from lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml
+-- A change that opens data beyond its boundary -- metastore external access
+-- toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all
+-- account users, a Delta Sharing share or recipient created, or a Lakebase
+-- superuser role. The cost of the tuning is that a service principal's ALL
+-- PRIVILEGES or MANAGE grant is not reported (routine automation) unless the
+-- grant is to account users, so SP-initiated ALL PRIVILEGES grants to other
+-- principals are not seen here. A user's ALL PRIVILEGES or MANAGE grant, an
+-- SP's or user's EXTERNAL_USE grant, and any grant to account users still
+-- report.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_uc_privilege_or_exposure_change(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  src_ip                       STRING     COMMENT 'src_ip (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  user_agent                   STRING     COMMENT 'user_agent (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  workspace_id                 STRING     COMMENT 'workspace_id (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  action                       STRING     COMMENT 'action (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  status                       INT        COMMENT 'status (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  change_kind                  STRING     COMMENT 'change_kind (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  securable                    STRING     COMMENT 'securable (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)'
+)
+COMMENT 'A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal''s ALL PRIVILEGES or MANAGE grant is not reported (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals are not seen here. A user''s ALL PRIVILEGES or MANAGE grant, an SP''s or user''s EXTERNAL_USE grant, and any grant to account users still report. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser.'
+RETURN
+  WITH changes AS (
+    SELECT a.event_time AS event_time, a.user_identity.email AS actor,
+           CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           a.source_ip_address AS src_ip, a.user_agent AS user_agent, CAST(a.workspace_id AS STRING) AS workspace_id,
+           a.action_name AS action, a.response.status_code AS status,
+           CASE WHEN a.action_name = 'updateMetastore' THEN 'external_access_toggled'
+                WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'
+                WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'
+                WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'
+                -- account users is classified before ALL_PRIVILEGES/MANAGE, so an SP's ALL_PRIVILEGES to account users is kept
+                WHEN exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0) THEN 'account_users_grant'
+                WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'
+                ELSE 'account_users_grant' END AS change_kind,
+           coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable
+    -- changes is parsed once: grants is [{principal, add, remove}]; privs is every privilege in an add list.
+    -- Privileges are matched as whole array elements, so a principal's name is never read as a privilege.
+    FROM (
+      SELECT y.*, flatten(transform(y.grants, g -> g.add)) AS privs
+      FROM (
+        SELECT x.*, from_json(x.request_params['changes'], 'ARRAY<STRUCT<principal: STRING, add: ARRAY<STRING>>>') AS grants
+        FROM system.access.audit AS x
+      ) AS y
+    ) AS a
+    WHERE (a.event_time >= window_start AND a.event_time < window_end)
+      -- Databricks-internal control-plane services (they manage default grants on their own objects). The user
+      -- agent is set by the caller, so it excludes a row only when the actor is a service principal (an application
+      -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.
+      AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'
+               AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+               AND coalesce(a.source_ip_address, '') RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+      -- grants on the Databricks-managed system catalog
+      AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'
+      AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'
+            AND a.request_params['external_access_enabled'] IS NOT NULL)
+           OR (a.service_name = 'unityCatalog' AND a.action_name IN ('createShare', 'createRecipient'))
+           OR (a.service_name = 'unityCatalog' AND a.action_name = 'updatePermissions'
+               AND (exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE'))
+                    OR exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE'))
+                    OR exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0)))
+           OR (a.service_name = 'postgres' AND a.action_name IN ('createRole', 'updateRole')
+               AND (to_json(a.request_params) RLIKE 'DATABRICKS_SUPERUSER|bypassrls[^,}]{0,6}true'
+                    OR a.response.status_code <> 200)))
+  ),
+  -- a service principal granting ALL PRIVILEGES or MANAGE (other than to account users) is routine automation
+  findings AS (
+    SELECT * FROM changes WHERE NOT (change_kind = 'all_privileges_grant' AND actor_kind = 'sp')
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
 -- detect_workspace_export_burst: generated from lakewatch/rules/cwdf_workspace_export_burst.yaml
 -- Workspace exports across other users' home folders, of credential-shaped
 -- files, or in bulk from a source that never exported.

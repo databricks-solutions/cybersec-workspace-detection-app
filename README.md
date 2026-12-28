@@ -7,12 +7,12 @@ A collection of security detection notebooks for Databricks workspaces that anal
 ### What's Inside
 
 This tool provides **59 security detections** organized by urgency and investigation approach:
-- **19 Event-based Detections** - High-confidence alerts for immediate response (24-hour default window)
+- **20 Event-based Detections** - High-confidence alerts for immediate response (24-hour default window)
 - **39 Behavioral Detections** - Pattern analysis for threat hunting (30-day default window)
 
 ### Five Ways to Use This Tool
 
-1. **🛡️ Lakewatch Rules** - Run the detections, plus 21 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
+1. **🛡️ Lakewatch Rules** - Run the detections, plus 22 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
 2. **💬 Genie Agent** - Ask questions in plain English instead of running notebooks (Recommended for investigations)
 3. **🎯 Threat Model Investigations** - Generate investigation notebooks for 7 specific threat scenarios (Recommended for newcomers)
 4. **📊 User Behavior Analysis** - Generate user-specific activity reports
@@ -32,8 +32,9 @@ On a workspace with [Lakewatch](https://docs.databricks.com/aws/en/lakewatch/int
 detections run as scheduled detection rules on `system.access.audit`. There is nothing to ingest. Alerts are
 investigated with Lakewatch's built-in Genie (*Triage this alert*).
 
-- **43 rules** in [`lakewatch/rules/`](lakewatch/rules/): 22 generated from this repository's detections and 21
-  attack-family rules (credential replay and pivoting, secret enumeration, bulk exports, and more). Every family rule ships with a synthetic test of a planted attack and near misses.
+- **44 rules** in [`lakewatch/rules/`](lakewatch/rules/): 22 generated from this repository's detections and 22
+  attack-family rules (credential replay and pivoting, secret enumeration, bulk exports, privilege and exposure changes,
+  and more). Every family rule ships with a synthetic test of a planted attack and near misses.
 - **[`lakewatch/SETUP.md`](lakewatch/SETUP.md)**: from a workspace without Lakewatch to running rules, step by step,
   with a check at each step.
 - **`lakewatch/deploy.py`**: validates every rule with the Lakewatch API, then creates or updates it. It is safe to
@@ -61,7 +62,7 @@ instead of opening a notebook and editing widget parameters.
 
 The last cell prints your agent's URL.
 
-That installs all 56 detections (and the investigation-triage helper) as Unity Catalog SQL functions and creates the
+That installs all 57 detections (and the investigation-triage helper) as Unity Catalog SQL functions and creates the
 agent. A CLI installer (`genie-agent/deploy/install.py`) is also provided for
 workspaces that cannot reach GitHub.
 
@@ -112,8 +113,8 @@ Generate focused investigation notebooks combining multiple detections for speci
 | Threat Model | Detections | Risk Description (Source: Databricks SBP) |
 |-------------|-----------|-------------------------------------------|
 | **Account Takeover or Compromise** | 32 detections | Databricks is a general-purpose compute platform that customers can set up to access critical data sources. If credentials belonging to a user were compromised by phishing, brute force, or other methods, an attacker might get access to all of the data accessible by the compromised user from the environment. |
-| **Data Exfiltration** | 15 detections | If a malicious user or an attacker is able to log into a customer's environment, they may be able to exfiltrate sensitive data and then store it, sell it, or ransom it. |
-| **Insider Threat** | 25 detections | High-performing engineers and data professionals will generally find the best or fastest way to complete their tasks, but sometimes that may do so in ways that create security impacts to their organizations. One user may think their job would be much easier if they didn't have to deal with security controls, or another might copy some data to simplify sharing of data. |
+| **Data Exfiltration** | 16 detections | If a malicious user or an attacker is able to log into a customer's environment, they may be able to exfiltrate sensitive data and then store it, sell it, or ransom it. |
+| **Insider Threat** | 26 detections | High-performing engineers and data professionals will generally find the best or fastest way to complete their tasks, but sometimes that may do so in ways that create security impacts to their organizations. One user may think their job would be much easier if they didn't have to deal with security controls, or another might copy some data to simplify sharing of data. |
 | **Supply Chain Attacks** | 3 detections | Historically, supply chain attacks have relied upon injecting malicious code into software libraries. More recently, we have started to see the emergence of AI model and data supply chain attacks, whereby the model, its weights or the data itself is maliciously altered. |
 | **Potential Compromise of Databricks** | 6 detections | Security-minded customers sometimes voice a concern that Databricks itself might be compromised, which could result in the compromise of their environment. |
 | **Ransomware Attacks** | 9 detections | Ransomware is a type of malware designed to deny an individual or organization access to their data, usually for the purposes of extortion. Encryption is often used as the vehicle for this attack. |
@@ -185,7 +186,7 @@ The notebook will run all detections filtered to the specified user and display 
 
 ## Detection Categories
 
-### Event-based Detections (19 Total)
+### Event-based Detections (20 Total)
 
 **Purpose**: Immediate alerts for high-confidence security events
 **Time Window**: 24 hours (configurable)
@@ -203,10 +204,11 @@ The notebook will run all detections filtered to the specified user and display 
 - Ingress Control Weakened - `/base/detections/event-based/ingress_control_weakened.py`
 - Databricks Employee Logon Detection - `/base/detections/event-based/databricks_employee_logon.py`
 
-#### Attack Families (2)
+#### Attack Families (3)
 Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`) by `lakewatch/tools/build_family_assets.py`; do not edit by hand.
 - Offensive Code In Commands - `/base/detections/event-based/offensive_code_in_commands.py`
 - Suspicious Client User Agent - `/base/detections/event-based/suspicious_client_user_agent.py`
+- UC Privilege Or Exposure Change - `/base/detections/event-based/uc_privilege_or_exposure_change.py`
 
 #### Identity & Access Management (9)
 - User Admin Account Changes - `/base/detections/event-based/user_admin_account_change.py`
@@ -250,7 +252,7 @@ Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`)
 #### Execution & Evasion (1)
 - Encoded Command Execution - `/base/detections/behavioral/encoded_command_execution.py`
 
-#### Attack Families (19)
+#### Attack Families (24)
 Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`) by `lakewatch/tools/build_family_assets.py`; do not edit by hand.
 - Anomalous Credential Minting - `/base/detections/behavioral/anomalous_credential_minting.py`
 - API Cluster Privileged Or Ephemeral - `/base/detections/behavioral/api_cluster_privileged_or_ephemeral.py`

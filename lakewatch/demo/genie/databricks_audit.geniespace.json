@@ -2115,6 +2115,88 @@
         ]
       },
       {
+        "id": "752e93a0bd7b2219fc72e69749071fcb",
+        "question": [
+          "detect_uc_privilege_or_exposure_change"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM (\n",
+          "  WITH changes AS (\n",
+          "      SELECT a.event_time AS event_time, a.user_identity.email AS actor,\n",
+          "             CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,\n",
+          "             a.source_ip_address AS src_ip, a.user_agent AS user_agent, CAST(a.workspace_id AS STRING) AS workspace_id,\n",
+          "             a.action_name AS action, a.response.status_code AS status,\n",
+          "             CASE WHEN a.action_name = 'updateMetastore' THEN 'external_access_toggled'\n",
+          "                  WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'\n",
+          "                  WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'\n",
+          "                  WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'\n",
+          "                  -- account users is classified before ALL_PRIVILEGES/MANAGE, so an SP's ALL_PRIVILEGES to account users is kept\n",
+          "                  WHEN exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0) THEN 'account_users_grant'\n",
+          "                  WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'\n",
+          "                  ELSE 'account_users_grant' END AS change_kind,\n",
+          "             coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable\n",
+          "      -- changes is parsed once: grants is [{principal, add, remove}]; privs is every privilege in an add list.\n",
+          "      -- Privileges are matched as whole array elements, so a principal's name is never read as a privilege.\n",
+          "      FROM (\n",
+          "        SELECT y.*, flatten(transform(y.grants, g -> g.add)) AS privs\n",
+          "        FROM (\n",
+          "          SELECT x.*, from_json(x.request_params['changes'], 'ARRAY<STRUCT<principal: STRING, add: ARRAY<STRING>>>') AS grants\n",
+          "          FROM `audit_demo_catalog`.`audit_demo`.`audit` AS x\n",
+          "        ) AS y\n",
+          "      ) AS a\n",
+          "      WHERE (a.event_time >= :start_time AND a.event_time < :end_time)\n",
+          "        -- Databricks-internal control-plane services (they manage default grants on their own objects). The user\n",
+          "        -- agent is set by the caller, so it excludes a row only when the actor is a service principal (an application\n",
+          "        -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.\n",
+          "        AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'\n",
+          "                 AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'\n",
+          "                 AND coalesce(a.source_ip_address, '') RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')\n",
+          "        -- grants on the Databricks-managed system catalog\n",
+          "        AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'\n",
+          "        AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'\n",
+          "              AND a.request_params['external_access_enabled'] IS NOT NULL)\n",
+          "             OR (a.service_name = 'unityCatalog' AND a.action_name IN ('createShare', 'createRecipient'))\n",
+          "             OR (a.service_name = 'unityCatalog' AND a.action_name = 'updatePermissions'\n",
+          "                 AND (exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE'))\n",
+          "                      OR exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE'))\n",
+          "                      OR exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0)))\n",
+          "             OR (a.service_name = 'postgres' AND a.action_name IN ('createRole', 'updateRole')\n",
+          "                 AND (to_json(a.request_params) RLIKE 'DATABRICKS_SUPERUSER|bypassrls[^,}]{0,6}true'\n",
+          "                      OR a.response.status_code <> 200)))\n",
+          "    ),\n",
+          "    -- a service principal granting ALL PRIVILEGES or MANAGE (other than to account users) is routine automation\n",
+          "    findings AS (\n",
+          "      SELECT * FROM changes WHERE NOT (change_kind = 'all_privileges_grant' AND actor_kind = 'sp')\n",
+          "    )\n",
+          "    SELECT * FROM findings\n",
+          ") AS results(event_time, actor, actor_kind, src_ip, user_agent, workspace_id, action, status, change_kind, securable)\n"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals are not seen here. A user's ALL PRIVILEGES or MANAGE grant, an SP's or user's EXTERNAL_USE grant, and any grant to account users still report. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser."
+        ]
+      },
+      {
         "id": "79b55fce50b27712575e9dbac1e44f15",
         "question": [
           "detect_credential_pivot_same_source"

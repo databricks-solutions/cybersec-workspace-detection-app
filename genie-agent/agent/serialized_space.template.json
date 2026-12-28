@@ -2275,6 +2275,42 @@
         ]
       },
       {
+        "id": "752e93a0bd7b2219fc72e69749071fcb",
+        "question": [
+          "detect_uc_privilege_or_exposure_change"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_uc_privilege_or_exposure_change(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals are not seen here. A user's ALL PRIVILEGES or MANAGE grant, an SP's or user's EXTERNAL_USE grant, and any grant to account users still report. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser."
+        ]
+      },
+      {
         "id": "e86e5d5765ddf2e0bbda1b64c75f7d95",
         "question": [
           "detect_workspace_export_burst"

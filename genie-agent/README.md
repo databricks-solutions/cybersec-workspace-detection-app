@@ -221,7 +221,7 @@ from how you phrase the request; the two sections below are the examples for eac
 
 ### Answer mode — a specific question
 
-**56 functions covering the detections in this repo** (35 hand-written, 21 generated from the Lakewatch attack-family rules). By theme:
+**57 functions covering the detections in this repo** (35 hand-written, 22 generated from the Lakewatch attack-family rules). By theme:
 
 **IP access & network** — who changed the IP allow list; who deleted a list;
 failed attempts to change IP rules; who was blocked and what they were reaching
@@ -244,8 +244,8 @@ lists switched off, and a blocked source that gets in right after a change.
 **Attack families** — the Lakewatch attack-family rules as functions: credential
 minting, pivots and reuse from new networks, password and token sprays, secret and
 Unity Catalog enumeration, SQL credential hunting and bulk dumps, workspace export
-bursts, staged one-time code runs, offensive code in commands, and compute
-abuse. Their history windows end before the start
+bursts, staged one-time code runs, offensive code in commands, privilege or
+exposure changes, and compute abuse. Their history windows end before the start
 of the window you ask about, so they answer "what was new in this window"; the
 default window is the last 24 hours (7 days for the three daily rules).
 
@@ -411,7 +411,7 @@ Layout:
 
 ```
 genie-agent/
-├── functions/     57 SQL queries in 6 files: 56 detections + 1 investigation-triage helper
+├── functions/     58 SQL queries in 6 files: 57 detections + 1 investigation-triage helper
 │                  (05_attack_families.sql is generated from lakewatch/rules/cwdf_*.yaml)
 ├── agent/         instructions, example questions, serialized_space template
 ├── deploy/        install_notebook (recommended) + install.py (CLI fallback)
@@ -444,7 +444,7 @@ window — identical row sets. Every `request_params` key is verified against li
 data rather than the REST API docs — they differ, and a wrong key returns NULL
 rather than erroring. Keys are listed at the top of each SQL file.
 
-**Coverage: 56 detection functions.** 21 of them (`05_attack_families.sql`) are
+**Coverage: 57 detection functions.** 22 of them (`05_attack_families.sql`) are
 generated from the Lakewatch attack-family rules by
 `lakewatch/tools/build_family_assets.py`, one per rule and notebook; do not edit
 that file by hand. Among the hand-written ones there are fewer functions than

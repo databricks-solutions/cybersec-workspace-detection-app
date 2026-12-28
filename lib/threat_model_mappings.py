@@ -84,6 +84,7 @@ THREAT_MODEL_MAPPINGS = {
         "behavioral/temp_credential_vending_new_source",
         "behavioral/run_output_and_query_history_harvest",
         "behavioral/secret_bulk_read_burst",
+        "event-based/uc_privilege_or_exposure_change",
         "event-based/offensive_code_in_commands",
 
         # Data movement patterns
@@ -107,6 +108,7 @@ THREAT_MODEL_MAPPINGS = {
 
     "insider_threat": [
         # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
+        "event-based/uc_privilege_or_exposure_change",
         "behavioral/workspace_export_burst",
         "event-based/ingress_control_weakened",
         "behavioral/discovery_breadth_or_novel_actions",

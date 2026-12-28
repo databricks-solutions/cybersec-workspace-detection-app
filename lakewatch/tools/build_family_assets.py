@@ -90,6 +90,7 @@ USE_FOR = {
     "temp_credential_vending_new_source": "temporary credentials vended, presigned download URLs, credential vending to a new IP, bulk temporary credential requests",
     "token_multi_network_rotation": "token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s",
     "uc_metadata_enumeration_burst": "Unity Catalog enumeration, listing tables and schemas in bulk, metadata discovery spike, storage credential listing",
+    "uc_privilege_or_exposure_change": "ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser",
     "workspace_export_burst": "workspace export burst, exporting other users notebooks, exporting credential files, bulk notebook download",
 }
 
