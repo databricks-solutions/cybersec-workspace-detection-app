@@ -589,6 +589,10 @@
   [
    "user_agents",
    "STRING"
+  ],
+  [
+   "reasons",
+   "STRING"
   ]
  ],
  "cwdf_refused_auth_spray": [

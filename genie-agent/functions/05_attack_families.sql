@@ -385,13 +385,20 @@ RETURN
   WITH auth AS (
     -- Successful external credential logins, private and public. Private rows count as history (the 3-day gate
     -- and known clients) but never as a candidate or as a known network.
+    -- net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address (its first four groups).
     SELECT coalesce(a.request_params['tokenId'], a.user_identity.email) AS credential,
            a.user_identity.email AS actor,
            a.action_name AS action,
            a.event_time,
            a.source_ip_address AS src_ip,
-           coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                    a.source_ip_address) AS net24,
+           CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                  THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                WHEN a.source_ip_address LIKE '%:%'
+                  THEN coalesce(nullif(regexp_extract(lower(a.source_ip_address), '^([^:]*(?::[^:]+){0,3})', 1), ''),
+                                lower(a.source_ip_address))
+                ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                              a.source_ip_address)
+           END AS net24,
            -- Client family, so an upgrade is not a new client: for browser-style UAs (Mozilla/...) the
            -- PowerShell or browser product (edge, chrome, firefox, safari, opera), never the shared
            -- 'mozilla' token; otherwise the leading product name up to its first version or '/'
@@ -411,7 +418,7 @@ RETURN
            END AS ua_family,
            a.user_agent,
            coalesce(a.source_ip_address RLIKE
-             '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])',
+             '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$',
              false) AS private_src
     FROM system.access.audit AS a
     WHERE a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
@@ -442,8 +449,8 @@ RETURN
      AND h.event_time < c.first_time AND h.event_time >= c.first_time - INTERVAL 30 DAYS
   ),
   client_seen AS (
-    -- How often the credential used this client family in the 30 days before. One stray use does not make a
-    -- client known: it must be at least 5 logins, or at least 5% of the credential's logins.
+    -- How often the credential used this client family in the 30 days before. A family is known at 5 logins, or
+    -- at 2 logins that are 5% of the credential's logins; a single use never makes it known.
     SELECT c.credential, c.net24, c.ua_family, c.first_time,
            count(h.credential) AS prior_logins,
            count_if(h.ua_family = c.ua_family) AS family_logins
@@ -471,7 +478,8 @@ RETURN
     FROM new_network AS c
     JOIN client_seen AS s
       ON s.credential = c.credential AND s.net24 = c.net24 AND s.ua_family = c.ua_family AND s.first_time = c.first_time
-    WHERE NOT (s.family_logins >= 5 OR (s.family_logins > 0 AND s.family_logins >= 0.05 * s.prior_logins))
+    -- A null user agent (ua_family '') is never a known client
+    WHERE c.ua_family = '' OR NOT (s.family_logins >= 5 OR (s.family_logins >= 2 AND s.family_logins >= 0.05 * s.prior_logins))
   )
   SELECT * FROM findings;
 
@@ -1025,9 +1033,9 @@ RETURN
 
 -- -----------------------------------------------------------------------------
 -- detect_one_new_ip_many_principals: generated from lakewatch/rules/cwdf_one_new_ip_many_principals.yaml
--- A public /24 with no sign-in history in the account presents the credentials
--- of several principals, or reaches several workspaces, within 24 hours of its
--- first sign-in.
+-- A public network (an IPv4 /24, or an IPv6 /64) with no sign-in history in
+-- the account presents the credentials of several principals, or reaches
+-- several workspaces, within 24 hours of its first sign-in.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_one_new_ip_many_principals(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -1045,14 +1053,23 @@ RETURNS TABLE (
   sign_ins                     BIGINT     COMMENT 'sign_ins (see lakewatch/rules/cwdf_one_new_ip_many_principals.yaml output)',
   first_time                   TIMESTAMP  COMMENT 'first_time (see lakewatch/rules/cwdf_one_new_ip_many_principals.yaml output)',
   source_ips                   STRING     COMMENT 'source_ips (see lakewatch/rules/cwdf_one_new_ip_many_principals.yaml output)',
-  user_agents                  STRING     COMMENT 'user_agents (see lakewatch/rules/cwdf_one_new_ip_many_principals.yaml output)'
+  user_agents                  STRING     COMMENT 'user_agents (see lakewatch/rules/cwdf_one_new_ip_many_principals.yaml output)',
+  reasons                      STRING     COMMENT 'reasons (see lakewatch/rules/cwdf_one_new_ip_many_principals.yaml output)'
 )
-COMMENT 'A public /24 with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. MITRE T1078.004, T1110.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_one_new_ip_many_principals. Use for: one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces.'
+COMMENT 'A public network (an IPv4 /24, or an IPv6 /64) with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. MITRE T1078.004, T1110.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_one_new_ip_many_principals. Use for: one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces.'
 RETURN
-  WITH auth AS (
+  WITH sign_ins AS (
+    -- Successful token and OAuth sign-ins from every address. Private sign-ins are history (known clients) but never
+    -- candidates. net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address (its first four groups).
     SELECT a.source_ip_address AS src_ip,
-           coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                    a.source_ip_address) AS net24,
+           CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                  THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                WHEN a.source_ip_address LIKE '%:%'
+                  THEN coalesce(nullif(regexp_extract(lower(a.source_ip_address), '^([^:]*(?::[^:]+){0,3})', 1), ''),
+                                lower(a.source_ip_address))
+                ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                              a.source_ip_address)
+           END AS net24,
            a.user_identity.email AS principal,
            coalesce(a.request_params['tokenId'], a.request_params['client_id'], a.user_identity.email) AS credential,
            a.workspace_id,
@@ -1071,7 +1088,9 @@ RETURN
                   END
                 ELSE regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''),
                        '^([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', '')
-           END AS ua_family
+           END AS ua_family,
+           a.source_ip_address RLIKE
+             '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$' AS private_src
     FROM system.access.audit AS a
     WHERE a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
       AND a.response.status_code = 200
@@ -1079,12 +1098,12 @@ RETURN
                             'workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')
       AND coalesce(a.request_params['authenticationMethod'], '') <> 'API_INT_PAT_TOKEN'
       AND a.user_identity.email IS NOT NULL
-      AND NOT a.source_ip_address RLIKE
-          '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+      AND a.source_ip_address IS NOT NULL
   ),
+  auth AS (SELECT * FROM sign_ins WHERE NOT private_src),
   window_auth AS (SELECT * FROM auth WHERE (event_time >= window_start AND event_time < window_end)),
   recent_first AS (
-    -- First sign-in from each /24 active in this run, within the last 24 hours
+    -- First public sign-in from each network active in this run, within the last 24 hours
     SELECT a.net24, min(a.event_time) AS first_time
     FROM auth AS a
     WHERE a.event_time >= (window_start - INTERVAL 1350 MINUTES)
@@ -1092,66 +1111,68 @@ RETURN
     GROUP BY a.net24
   ),
   new_nets AS (
-    -- New: no sign-in from the /24 in the 30 days before that first one
+    -- New: no public sign-in from the network in the 30 days before that first one
     SELECT f.* FROM recent_first AS f
     LEFT ANTI JOIN auth AS h
       ON h.net24 = f.net24 AND h.event_time < f.first_time AND h.event_time >= f.first_time - INTERVAL 30 DAYS
   ),
   since_first AS (
-    -- Everything from a new /24 since its first sign-in, so waves hours apart add up. oauth_passthrough is a
-    -- placeholder identity, not a principal.
+    -- Everything from a new network since its first sign-in, so waves hours apart add up. oauth_passthrough is a
+    -- placeholder identity, not a principal. Allow-listed principals are dropped here, before they are counted.
     SELECT a.*, n.first_time AS net_first_time FROM auth AS a
     JOIN new_nets AS n ON n.net24 = a.net24 AND a.event_time >= n.first_time
   ),
   probes AS (
-    -- A principal counts only with a client family it did not sign in with, from any address, in the 30 days
-    -- before the /24's first sign-in. An app host, CI runner or SaaS integration that moves to fresh cloud
-    -- egress keeps its client; a replayed credential usually arrives with the attacker's tool.
-    -- Asked once per (principal, client family, first sign-in): the pair is known when its latest sign-in
-    -- strictly before net_first_time - 3 days is at or after net_first_time - 30 days. The last 3 days do not
-    -- count: an actor's own sign-ins from its first new network would otherwise make its tool look known on
-    -- the next one. One ordered scan per pair finds it; probes sort before sign-ins at the same instant.
+    -- One probe per (principal, client family, network first sign-in): is the family known for the principal?
     SELECT DISTINCT principal, ua_family, net_first_time FROM since_first
   ),
-  seq AS (
-    SELECT a.principal, a.ua_family, a.event_time AS t, 1 AS ord, CAST(NULL AS TIMESTAMP) AS probe_t
-    FROM auth AS a
-    LEFT SEMI JOIN (SELECT DISTINCT principal, ua_family FROM probes) AS k
-      ON k.principal = a.principal AND k.ua_family = a.ua_family
-    UNION ALL
-    SELECT principal, ua_family, net_first_time - INTERVAL 3 DAYS AS t, 0 AS ord, net_first_time AS probe_t FROM probes
+  client_days AS (
+    -- The whole days each principal used each client family, from any address. A null user agent is never a client.
+    SELECT DISTINCT principal, ua_family, to_date(event_time) AS d FROM sign_ins WHERE ua_family <> ''
   ),
   known AS (
-    SELECT DISTINCT principal, ua_family, probe_t AS net_first_time FROM (
-      SELECT principal, ua_family, probe_t,
-             max(CASE WHEN probe_t IS NULL THEN t END) OVER (
-               PARTITION BY principal, ua_family ORDER BY t, ord
-               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS last_before
-      FROM seq) AS scan
-    WHERE probe_t IS NOT NULL AND last_before >= probe_t - INTERVAL 30 DAYS
+    -- A client is known for a principal when it used the family on 3 or more distinct days from 30 to 3 days before the
+    -- network's first sign-in. One validation sign-in (one day) does not make a client known; the last 3 days do not
+    -- count, so an actor's own sign-ins from its first new network cannot vouch for its tool on the next one.
+    SELECT p.principal, p.ua_family, p.net_first_time
+    FROM probes AS p
+    JOIN client_days AS d
+      ON d.principal = p.principal AND d.ua_family = p.ua_family
+     AND d.d >= to_date(p.net_first_time - INTERVAL 30 DAYS) AND d.d < to_date(p.net_first_time - INTERVAL 3 DAYS)
+    GROUP BY p.principal, p.ua_family, p.net_first_time
+    HAVING count(*) >= 3
   ),
-  novel AS (
-    SELECT s.* FROM since_first AS s
-    LEFT ANTI JOIN known AS k
+  tagged AS (
+    -- novel: the sign-in is with a client the principal did not use before the network. Every sign-in counts toward
+    -- the workspace arm; only novel ones count toward the principal arm.
+    SELECT s.*, k.principal IS NULL AS novel
+    FROM since_first AS s
+    LEFT JOIN known AS k
       ON k.principal = s.principal AND k.ua_family = s.ua_family AND k.net_first_time = s.net_first_time
   ),
-  findings AS (
-    SELECT max(w.event_time) AS event_time,
-           concat_ws(', ', slice(array_sort(collect_set(CASE WHEN w.principal <> 'oauth_passthrough' THEN w.principal END)), 1, 10)) AS actor,
+  agg AS (
+    SELECT max(t.event_time) AS event_time,
+           concat_ws(', ', slice(array_sort(collect_set(CASE WHEN t.principal <> 'oauth_passthrough' THEN t.principal END)), 1, 10)) AS actor,
            'many' AS actor_kind,
-           max_by(w.src_ip, w.event_time) AS src_ip,
-           w.net24 AS net24,
-           count(DISTINCT CASE WHEN w.principal <> 'oauth_passthrough' THEN w.principal END) AS principals,
-           count(DISTINCT w.credential) AS credentials,
-           count(DISTINCT w.workspace_id) AS workspaces,
+           max_by(t.src_ip, t.event_time) AS src_ip,
+           t.net24 AS net24,
+           count(DISTINCT CASE WHEN t.novel AND t.principal <> 'oauth_passthrough' THEN t.principal END) AS principals,
+           count(DISTINCT t.credential) AS credentials,
+           count(DISTINCT t.workspace_id) AS workspaces,
            count(*) AS sign_ins,
-           min(w.event_time) AS first_time,
-           concat_ws(', ', slice(array_sort(collect_set(w.src_ip)), 1, 10)) AS source_ips,
-           concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents
-    FROM novel AS w
-    GROUP BY w.net24
-    HAVING count(DISTINCT CASE WHEN w.principal <> 'oauth_passthrough' THEN w.principal END) >= 3
-        OR count(DISTINCT w.workspace_id) >= 5
+           min(t.event_time) AS first_time,
+           concat_ws(', ', slice(array_sort(collect_set(t.src_ip)), 1, 10)) AS source_ips,
+           concat_ws(', ', slice(array_sort(collect_set(t.user_agent)), 1, 5)) AS user_agents
+    FROM tagged AS t
+    GROUP BY t.net24
+  ),
+  findings AS (
+    SELECT g.*,
+           concat_ws(', ', filter(array(
+             CASE WHEN g.principals >= 3 THEN 'principals' END,
+             CASE WHEN g.workspaces >= 5 THEN 'workspaces' END), x -> x IS NOT NULL)) AS reasons
+    FROM agg AS g
+    WHERE g.principals >= 3 OR g.workspaces >= 5
   )
   SELECT * FROM findings;
 
@@ -1303,23 +1324,46 @@ RETURN
     ) AS platform_days
     GROUP BY ip
     HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
         OR max(inhouse_auth) >= 200
   ),
-  s AS (
+  s0 AS (
+    -- Every secrets call of the principal. net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address
     SELECT a.user_identity.email AS actor, a.event_time, a.action_name, a.workspace_id,
            a.request_params['scope'] AS scope, a.request_params['key'] AS secret_key,
            a.response.status_code AS status, a.source_ip_address AS src_ip,
-           (a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
-            AND pi.ip IS NULL) AS public_source
+           CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                  THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                WHEN a.source_ip_address LIKE '%:%'
+                  THEN coalesce(nullif(regexp_extract(lower(a.source_ip_address), '^([^:]*(?::[^:]+){0,3})', 1), ''),
+                                lower(a.source_ip_address))
+                ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                              a.source_ip_address)
+           END AS net24
     FROM system.access.audit AS a
-    LEFT JOIN platform_ips AS pi ON a.source_ip_address = pi.ip
     WHERE a.service_name = 'secrets'
       AND a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
       AND a.user_identity.email IS NOT NULL
   ),
+  est AS (
+    -- Established networks: the principal made secrets calls from the network on 3 or more distinct days of the 32
+    -- before (ending 2 hours ago). One earlier call from an address does not establish it.
+    SELECT actor, net24 FROM s0
+    WHERE event_time < (window_start - INTERVAL 30 MINUTES)
+    GROUP BY actor, net24
+    HAVING count(DISTINCT to_date(event_time)) >= 3
+  ),
+  s AS (
+    SELECT s0.*,
+           (s0.src_ip IS NOT NULL AND NOT s0.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$' AND pi.ip IS NULL) AS public_source,
+           en.actor IS NOT NULL AS established
+    FROM s0
+    LEFT JOIN platform_ips AS pi ON s0.src_ip = pi.ip
+    LEFT JOIN est AS en ON en.actor = s0.actor AND en.net24 = s0.net24
+  ),
   win AS (
     SELECT actor,
+           count_if(NOT established) AS unestablished,
            count(DISTINCT CASE WHEN action_name = 'getSecret' AND status = 200
                                THEN concat_ws(':', workspace_id, scope, secret_key) END) AS keys_read,
            count(DISTINCT CASE WHEN action_name = 'getSecret' AND status = 200
@@ -1395,11 +1439,13 @@ RETURN
     LEFT JOIN list_habit AS lh ON lh.actor = w.actor
     -- A read from outside Databricks compute must still beat the principal's own busiest hour, or come from an
     -- IP the principal has not used before: users behind a corporate proxy read from outside every day.
-    -- Listing in the window counts unless the principal lists on 5 or more of the last 14 days and reads no more
-    -- than its own busiest hour: a job that lists and reads its usual keys every day.
+    -- Listing in the window counts unless the principal lists on 5 or more of the last 14 days, every source in the
+    -- window is an established network (see est), and it reads no more than its own busiest hour: a job that lists
+    -- and reads its usual keys every day from its usual network. One listing from a new address does not qualify.
     WHERE w.keys_read >= 15
       AND (w.keys_read >= 3 * coalesce(b.max_hourly, 0)
-           OR (w.enum_calls > 0 AND (coalesce(lh.list_days, 0) < 5 OR w.keys_read > coalesce(b.max_hourly, 0)))
+           OR (w.enum_calls > 0 AND (NOT (coalesce(lh.list_days, 0) >= 5 AND w.unestablished = 0)
+                                     OR w.keys_read > coalesce(b.max_hourly, 0)))
            OR (w.off_runtime AND (w.keys_read > coalesce(b.max_hourly, 0) OR coalesce(n.off_runtime_new_ip, false))))
   )
   SELECT * FROM findings;
@@ -1447,14 +1493,20 @@ RETURN
   wp AS (
     SELECT w.*,
            (w.src_ip IS NOT NULL AND NOT w.src_ip RLIKE
-             '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+             '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
              AS public_src
     FROM w
   ),
   hist_rows AS (
     SELECT h.user_identity.email AS actor, h.event_time,
-           coalesce(nullif(regexp_extract(h.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                    h.source_ip_address) AS net24
+           CASE WHEN h.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                  THEN regexp_extract(h.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                WHEN h.source_ip_address LIKE '%:%'
+                  THEN coalesce(nullif(regexp_extract(lower(h.source_ip_address), '^([^:]*(?::[^:]+){0,3})', 1), ''),
+                                lower(h.source_ip_address))
+                ELSE coalesce(nullif(regexp_extract(h.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                              h.source_ip_address)
+           END AS net24
     FROM system.access.audit AS h
     WHERE h.service_name = 'secrets' AND h.action_name IN ('listScopes', 'listSecrets')
       AND h.event_time >= (window_start - INTERVAL 45990 MINUTES) AND h.event_time < (window_start - INTERVAL 30 MINUTES)
@@ -1466,13 +1518,18 @@ RETURN
                                THEN to_date(event_time) END) AS list_days
     FROM hist_rows GROUP BY actor
   ),
-  hist_net AS (SELECT DISTINCT actor, net24 FROM hist_rows),
+  hist_net AS (
+    -- Established networks: the principal listed from the /24 (or IPv6 /64) on 3 or more distinct days of the 32
+    -- before. One earlier listing from an address does not establish it.
+    SELECT actor, net24 FROM hist_rows
+    GROUP BY actor, net24
+    HAVING count(DISTINCT to_date(event_time)) >= 3),
   scored AS (
     -- Refusals count only as probing: from a public IP, in a window that also lists scopes or secrets. A job on
     -- Databricks compute that is refused every run (private addresses, no listing) does not fire.
     -- Breadth, refusals and multi-workspace stay quiet for a routine lister (listing on 5 or more of the last
-    -- 14 days) on a /24 it has listed from before. Private sources still count: an in-cluster sweep by an
-    -- identity that does not list every day still fires.
+    -- 14 days) on an established network (listed from on 3 or more days). Private sources still count: an
+    -- in-cluster sweep by an identity that does not list every day still fires.
     SELECT wp.*, h.actor IS NULL AS first_time_enumerator,
            NOT (coalesce(h.list_days, 0) >= 5 AND hn.actor IS NOT NULL) AS not_routine,
            wp.scopes_listed >= 10 AS breadth_raw,
@@ -1483,7 +1540,14 @@ RETURN
     LEFT JOIN hist AS h ON h.actor = wp.actor
     LEFT JOIN hist_net AS hn
       ON hn.actor = wp.actor
-     AND hn.net24 = coalesce(nullif(regexp_extract(wp.src_ip, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''), wp.src_ip)
+     AND hn.net24 = CASE WHEN wp.src_ip RLIKE '^::ffff:[0-9.]+$'
+                         THEN regexp_extract(wp.src_ip, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                         WHEN wp.src_ip LIKE '%:%'
+                         THEN coalesce(nullif(regexp_extract(lower(wp.src_ip), '^([^:]*(?::[^:]+){0,3})', 1), ''),
+                                       lower(wp.src_ip))
+                         ELSE coalesce(nullif(regexp_extract(wp.src_ip, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                                       wp.src_ip)
+                    END
   ),
   flagged AS (
     SELECT s.*, s.breadth_raw AND s.not_routine AS is_breadth, s.refusals_raw AND s.not_routine AS is_refusals,
@@ -2053,14 +2117,21 @@ RETURN
     ) AS platform_days
     GROUP BY ip
     HAVING sum(internal_auth) > 0
-        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+        OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
         OR max(inhouse_auth) >= 200
   ),
   e AS (
     SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.user_agent, a.event_time,
            a.request_params['notebookFullPath'] AS path,
-           coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                    a.source_ip_address) AS net24,
+           -- net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address
+           CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                  THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                WHEN a.source_ip_address LIKE '%:%'
+                  THEN coalesce(nullif(regexp_extract(lower(a.source_ip_address), '^([^:]*(?::[^:]+){0,3})', 1), ''),
+                                lower(a.source_ip_address))
+                ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                              a.source_ip_address)
+           END AS net24,
            CASE WHEN lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN
                   CASE WHEN a.user_agent RLIKE '(?i)powershell/' THEN 'powershell'
                        WHEN a.user_agent RLIKE 'Edg[A-Za-z]*/' THEN 'edge'
@@ -2088,10 +2159,19 @@ RETURN
       AND a.user_identity.email IS NOT NULL
   ),
   hist_net AS (
-    SELECT DISTINCT actor, net24 FROM e WHERE event_time < (window_start - INTERVAL 30 MINUTES)
+    -- Established networks: exported from the /24 (or IPv6 /64) on 3 or more distinct days of the 32 before (ending
+    -- 2 hours ago). One earlier export from an address does not establish it.
+    SELECT actor, net24 FROM e WHERE event_time < (window_start - INTERVAL 30 MINUTES)
+    GROUP BY actor, net24
+    HAVING count(DISTINCT to_date(event_time)) >= 3
   ),
   hist_client AS (
-    SELECT DISTINCT actor, ua_family FROM e WHERE event_time < (window_start - INTERVAL 30 MINUTES)
+    -- Established client families: exported with the family on 3 or more distinct days. A null user agent (ua_family '')
+    -- never establishes a client.
+    SELECT actor, ua_family FROM e
+    WHERE event_time < (window_start - INTERVAL 30 MINUTES) AND ua_family <> ''
+    GROUP BY actor, ua_family
+    HAVING count(DISTINCT to_date(event_time)) >= 3
   ),
   habit AS (
     -- Routine exporters: days in the 14 before (ending 2 hours ago) on which the principal exported 3 or more
@@ -2111,8 +2191,9 @@ RETURN
     GROUP BY actor
   ),
   scored AS (
-    -- new_source: a public, non-platform address in a /24 the principal never exported from, with a client family
-    -- it never exported with. CI on rotating runner IPs keeps its client, so it does not look new.
+    -- new_source: a public, non-platform address in a network the principal has not exported from on 3 or more days,
+    -- with a client family it has not exported with on 3 or more days. CI on rotating runner IPs keeps its client,
+    -- so it does not look new.
     SELECT w.actor, w.src_ip,
            count(DISTINCT w.path) AS paths,
            count(DISTINCT CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor) THEN w.home_owner END) AS other_homes,
@@ -2121,7 +2202,7 @@ RETURN
                                     '((^|/)[.]env([.]|$)|[^/][.]env$|[.]databrickscfg|kubeconfig|[.]kube/config|[.]pgpass|[.]tfvars([.]json)?$|[.]docker/config[.]json|[.]mcp_servers[.]json|[.]tfstate|[.]npmrc|[.]git/config|[.](pem|key|p12|pfx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)credentials([.](json|ya?ml|csv|ini))?$|secrets?[.](json|ya?ml|toml))'
                                THEN w.path END) AS credential_paths,
            max(hn.actor IS NULL AND hc.actor IS NULL AND pi.ip IS NULL AND w.src_ip IS NOT NULL
-               AND NOT w.src_ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])') AS new_source,
+               AND NOT w.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$') AS new_source,
            concat_ws(', ', slice(array_sort(collect_set(CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor)
                                                              THEN w.home_owner END)), 1, 10)) AS homes,
            concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
@@ -2140,8 +2221,8 @@ RETURN
            CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
            src_ip, paths, other_homes, credential_paths, new_source, homes, user_agents, first_time
     FROM scored
-    -- The homes and credential arms stay quiet for a routine exporter (5 or more such days of the last 14) on a
-    -- /24 it has exported from before; the same identity from a new place still fires.
+    -- The homes and credential arms stay quiet for a routine exporter (5 or more such days of the last 14) from an
+    -- established network (exported from it on 3 or more days); the same identity from a new place still fires.
     WHERE ((other_homes >= 3 OR credential_paths >= 1) AND NOT (habit_days >= 5 AND known_net))
        OR (paths >= 20 AND new_source)
   )

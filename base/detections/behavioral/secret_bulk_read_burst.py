@@ -27,15 +27,17 @@
 # MAGIC       with status 200) in the run window and reports at least 15 when one of these holds:
 # MAGIC       the count is at least 3 times the principal''s busiest hour in the 32 days before; the
 # MAGIC       principal listed scopes or keys in the same window (enumerate then read), unless it
-# MAGIC       lists on at least 5 of the 14 days before and reads no more than its own busiest hour
-# MAGIC       (a job that lists and reads its usual keys daily); or a read came from a public IP that
-# MAGIC       is not Databricks platform egress (REST from the actor''s host rather than a job on
-# MAGIC       a cluster) and the count is above the principal''s busiest hour or that IP is new for
-# MAGIC       the principal (no successful action from it in the 32 days before). Users behind a corporate
-# MAGIC       proxy read from outside every day, so outside alone is not enough. In-cluster reads
-# MAGIC       come from cluster egress, so look for the actor''s IP on the principal''s command or
-# MAGIC       job activity. False positives: a new job that reads many secrets on its first run; a
-# MAGIC       secret-rotation or migration script.'
+# MAGIC       lists on at least 5 of the 14 days before, every source in the window is an established
+# MAGIC       network (one the principal used for secrets calls on 3 or more distinct days of the
+# MAGIC       32 before; an IPv4 /24 or IPv6 /64), and it reads no more than its own busiest hour
+# MAGIC       (a job that lists and reads its usual keys daily from its usual network); or a read
+# MAGIC       came from a public IP that is not Databricks platform egress (REST from the actor''s
+# MAGIC       host rather than a job on a cluster) and the count is above the principal''s busiest
+# MAGIC       hour or that IP is new for the principal (no successful action from it in the 32 days
+# MAGIC       before). Users behind a corporate proxy read from outside every day, so outside alone
+# MAGIC       is not enough. In-cluster reads come from cluster egress, so look for the actor''s IP
+# MAGIC       on the principal''s command or job activity. False positives: a new job that reads many
+# MAGIC       secrets on its first run; a secret-rotation or migration script.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     - MITRE.T1555.Credentials_from_Password_Stores
@@ -93,23 +95,46 @@ def secret_bulk_read_burst(earliest: str = None, latest: str = None):
           ) AS platform_days
           GROUP BY ip
           HAVING sum(internal_auth) > 0
-              OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
+              OR (sum(inhouse_auth) > 0 AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
               OR max(inhouse_auth) >= 200
         ),
-        s AS (
+        s0 AS (
+          -- Every secrets call of the principal. net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address
           SELECT a.user_identity.email AS actor, a.event_time, a.action_name, a.workspace_id,
                  a.request_params['scope'] AS scope, a.request_params['key'] AS secret_key,
                  a.response.status_code AS status, a.source_ip_address AS src_ip,
-                 (a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
-                  AND pi.ip IS NULL) AS public_source
+                 CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                        THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                      WHEN a.source_ip_address LIKE '%:%'
+                        THEN coalesce(nullif(regexp_extract(lower(a.source_ip_address), '^([^:]*(?::[^:]+){{0,3}})', 1), ''),
+                                      lower(a.source_ip_address))
+                      ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                                    a.source_ip_address)
+                 END AS net24
           FROM {audit} AS a
-          LEFT JOIN platform_ips AS pi ON a.source_ip_address = pi.ip
           WHERE a.service_name = 'secrets'
             AND a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
             AND a.user_identity.email IS NOT NULL
         ),
+        est AS (
+          -- Established networks: the principal made secrets calls from the network on 3 or more distinct days of the 32
+          -- before (ending 2 hours ago). One earlier call from an address does not establish it.
+          SELECT actor, net24 FROM s0
+          WHERE event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
+          GROUP BY actor, net24
+          HAVING count(DISTINCT to_date(event_time)) >= 3
+        ),
+        s AS (
+          SELECT s0.*,
+                 (s0.src_ip IS NOT NULL AND NOT s0.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$' AND pi.ip IS NULL) AS public_source,
+                 en.actor IS NOT NULL AS established
+          FROM s0
+          LEFT JOIN platform_ips AS pi ON s0.src_ip = pi.ip
+          LEFT JOIN est AS en ON en.actor = s0.actor AND en.net24 = s0.net24
+        ),
         win AS (
           SELECT actor,
+                 count_if(NOT established) AS unestablished,
                  count(DISTINCT CASE WHEN action_name = 'getSecret' AND status = 200
                                      THEN concat_ws(':', workspace_id, scope, secret_key) END) AS keys_read,
                  count(DISTINCT CASE WHEN action_name = 'getSecret' AND status = 200
@@ -185,11 +210,13 @@ def secret_bulk_read_burst(earliest: str = None, latest: str = None):
           LEFT JOIN list_habit AS lh ON lh.actor = w.actor
           -- A read from outside Databricks compute must still beat the principal's own busiest hour, or come from an
           -- IP the principal has not used before: users behind a corporate proxy read from outside every day.
-          -- Listing in the window counts unless the principal lists on 5 or more of the last 14 days and reads no more
-          -- than its own busiest hour: a job that lists and reads its usual keys every day.
+          -- Listing in the window counts unless the principal lists on 5 or more of the last 14 days, every source in the
+          -- window is an established network (see est), and it reads no more than its own busiest hour: a job that lists
+          -- and reads its usual keys every day from its usual network. One listing from a new address does not qualify.
           WHERE w.keys_read >= 15
             AND (w.keys_read >= 3 * coalesce(b.max_hourly, 0)
-                 OR (w.enum_calls > 0 AND (coalesce(lh.list_days, 0) < 5 OR w.keys_read > coalesce(b.max_hourly, 0)))
+                 OR (w.enum_calls > 0 AND (NOT (coalesce(lh.list_days, 0) >= 5 AND w.unestablished = 0)
+                                           OR w.keys_read > coalesce(b.max_hourly, 0)))
                  OR (w.off_runtime AND (w.keys_read > coalesce(b.max_hourly, 0) OR coalesce(n.off_runtime_new_ip, false))))
         )
         SELECT * FROM findings

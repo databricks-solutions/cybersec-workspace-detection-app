@@ -20,24 +20,29 @@
 # MAGIC   content_type: detection
 # MAGIC   detection:
 # MAGIC     name: One New IP Many Principals
-# MAGIC     description: A public /24 with no sign-in history in the account presents the credentials
-# MAGIC       of several principals, or reaches several workspaces, within 24 hours of its first sign-in.
+# MAGIC     description: A public network (an IPv4 /24, or an IPv6 /64) with no sign-in history in
+# MAGIC       the account presents the credentials of several principals, or reaches several workspaces,
+# MAGIC       within 24 hours of its first sign-in.
 # MAGIC     objective: 'Credential-dump replay and token-pool validation. Owners do not share a hosting
 # MAGIC       IP with each other''s tokens; an actor holding a batch of leaked credentials does. The
 # MAGIC       rule takes successful token and OAuth sign-ins (tokenLogin except cluster-internal PATs,
 # MAGIC       oidcTokenAuthorization, mintOAuthToken, aadTokenLogin, in-house OAuth client authentication)
-# MAGIC       from public IPs, keeps each /24 active in the run window whose first sign-in in the
-# MAGIC       last 24 hours had no sign-in from that /24 in the 30 days before, and counts everything
-# MAGIC       since that first sign-in, so waves hours apart add up. A principal counts only with
-# MAGIC       a client family it did not sign in with, from any address, between 30 and 3 days before
+# MAGIC       from public addresses, keeps each network (an IPv4 /24, or an IPv6 /64) active in the
+# MAGIC       run window whose first sign-in in the last 24 hours had no sign-in from that network
+# MAGIC       in the 30 days before, and counts everything since that first sign-in, so waves hours
+# MAGIC       apart add up. A principal counts toward the principal arm only with a client family
+# MAGIC       that is not known for it: a family is known when the principal used it on 3 or more
+# MAGIC       distinct days between 30 and 3 days before the network''s first sign-in, from any address
 # MAGIC       (an app host, CI runner or SaaS integration that moves to fresh cloud egress keeps its
-# MAGIC       client; the last 3 days are left out so an actor''s own sign-ins from its first new
-# MAGIC       network cannot vouch for its tool on the next one). It reports a /24 that signed in
-# MAGIC       as at least 3 distinct principals (oauth_passthrough is not one) or reached at least
-# MAGIC       5 workspaces. Many such waves are validation only (a sign-in and nothing else): the
-# MAGIC       alert is still the start of the incident. False positives: a new corporate NAT or VPN
-# MAGIC       exit, a newly connected SaaS integration (ETL, BI or monitoring vendor) or new CI runners;
-# MAGIC       each fires for up to 24 hours and then becomes history.'
+# MAGIC       client; the last 3 days do not count, so an actor''s own sign-ins from its first new
+# MAGIC       network cannot vouch for its tool on the next one). A null user agent is never a known
+# MAGIC       client. The alert reports a network that signed in as at least 3 distinct principals
+# MAGIC       (oauth_passthrough is not one) or reached at least 5 workspaces, counting every principal''s
+# MAGIC       sign-ins (the reasons column says which). Many such waves are validation only (a sign-in
+# MAGIC       and nothing else): the alert is still the start of the incident. Allow-list principal
+# MAGIC       entries drop that principal''s sign-ins before counting. False positives: a new corporate
+# MAGIC       NAT or VPN exit, a newly connected SaaS integration (ETL, BI or monitoring vendor) or
+# MAGIC       new CI runners; each fires for up to 24 hours and then becomes history.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1110.Brute_Force
@@ -76,10 +81,18 @@ def one_new_ip_many_principals(earliest: str = None, latest: str = None):
     audit = spark.table("system.access.audit")
 
     query = r"""
-        WITH auth AS (
+        WITH sign_ins AS (
+          -- Successful token and OAuth sign-ins from every address. Private sign-ins are history (known clients) but never
+          -- candidates. net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address (its first four groups).
           SELECT a.source_ip_address AS src_ip,
-                 coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
-                          a.source_ip_address) AS net24,
+                 CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                        THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                      WHEN a.source_ip_address LIKE '%:%'
+                        THEN coalesce(nullif(regexp_extract(lower(a.source_ip_address), '^([^:]*(?::[^:]+){{0,3}})', 1), ''),
+                                      lower(a.source_ip_address))
+                      ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                                    a.source_ip_address)
+                 END AS net24,
                  a.user_identity.email AS principal,
                  coalesce(a.request_params['tokenId'], a.request_params['client_id'], a.user_identity.email) AS credential,
                  a.workspace_id,
@@ -98,7 +111,9 @@ def one_new_ip_many_principals(earliest: str = None, latest: str = None):
                         END
                       ELSE regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''),
                              '^([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', '')
-                 END AS ua_family
+                 END AS ua_family,
+                 a.source_ip_address RLIKE
+                   '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$' AS private_src
           FROM {audit} AS a
           WHERE a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND a.event_time < CAST(:window_end AS TIMESTAMP)
             AND a.response.status_code = 200
@@ -106,12 +121,12 @@ def one_new_ip_many_principals(earliest: str = None, latest: str = None):
                                   'workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')
             AND coalesce(a.request_params['authenticationMethod'], '') <> 'API_INT_PAT_TOKEN'
             AND a.user_identity.email IS NOT NULL
-            AND NOT a.source_ip_address RLIKE
-                '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
+            AND a.source_ip_address IS NOT NULL
         ),
+        auth AS (SELECT * FROM sign_ins WHERE NOT private_src),
         window_auth AS (SELECT * FROM auth WHERE (event_time >= CAST(:window_start AS TIMESTAMP) AND event_time < CAST(:window_end AS TIMESTAMP))),
         recent_first AS (
-          -- First sign-in from each /24 active in this run, within the last 24 hours
+          -- First public sign-in from each network active in this run, within the last 24 hours
           SELECT a.net24, min(a.event_time) AS first_time
           FROM auth AS a
           WHERE a.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 1350 MINUTES)
@@ -119,66 +134,68 @@ def one_new_ip_many_principals(earliest: str = None, latest: str = None):
           GROUP BY a.net24
         ),
         new_nets AS (
-          -- New: no sign-in from the /24 in the 30 days before that first one
+          -- New: no public sign-in from the network in the 30 days before that first one
           SELECT f.* FROM recent_first AS f
           LEFT ANTI JOIN auth AS h
             ON h.net24 = f.net24 AND h.event_time < f.first_time AND h.event_time >= f.first_time - INTERVAL 30 DAYS
         ),
         since_first AS (
-          -- Everything from a new /24 since its first sign-in, so waves hours apart add up. oauth_passthrough is a
-          -- placeholder identity, not a principal.
+          -- Everything from a new network since its first sign-in, so waves hours apart add up. oauth_passthrough is a
+          -- placeholder identity, not a principal. Allow-listed principals are dropped here, before they are counted.
           SELECT a.*, n.first_time AS net_first_time FROM auth AS a
           JOIN new_nets AS n ON n.net24 = a.net24 AND a.event_time >= n.first_time
         ),
         probes AS (
-          -- A principal counts only with a client family it did not sign in with, from any address, in the 30 days
-          -- before the /24's first sign-in. An app host, CI runner or SaaS integration that moves to fresh cloud
-          -- egress keeps its client; a replayed credential usually arrives with the attacker's tool.
-          -- Asked once per (principal, client family, first sign-in): the pair is known when its latest sign-in
-          -- strictly before net_first_time - 3 days is at or after net_first_time - 30 days. The last 3 days do not
-          -- count: an actor's own sign-ins from its first new network would otherwise make its tool look known on
-          -- the next one. One ordered scan per pair finds it; probes sort before sign-ins at the same instant.
+          -- One probe per (principal, client family, network first sign-in): is the family known for the principal?
           SELECT DISTINCT principal, ua_family, net_first_time FROM since_first
         ),
-        seq AS (
-          SELECT a.principal, a.ua_family, a.event_time AS t, 1 AS ord, CAST(NULL AS TIMESTAMP) AS probe_t
-          FROM auth AS a
-          LEFT SEMI JOIN (SELECT DISTINCT principal, ua_family FROM probes) AS k
-            ON k.principal = a.principal AND k.ua_family = a.ua_family
-          UNION ALL
-          SELECT principal, ua_family, net_first_time - INTERVAL 3 DAYS AS t, 0 AS ord, net_first_time AS probe_t FROM probes
+        client_days AS (
+          -- The whole days each principal used each client family, from any address. A null user agent is never a client.
+          SELECT DISTINCT principal, ua_family, to_date(event_time) AS d FROM sign_ins WHERE ua_family <> ''
         ),
         known AS (
-          SELECT DISTINCT principal, ua_family, probe_t AS net_first_time FROM (
-            SELECT principal, ua_family, probe_t,
-                   max(CASE WHEN probe_t IS NULL THEN t END) OVER (
-                     PARTITION BY principal, ua_family ORDER BY t, ord
-                     ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS last_before
-            FROM seq) AS scan
-          WHERE probe_t IS NOT NULL AND last_before >= probe_t - INTERVAL 30 DAYS
+          -- A client is known for a principal when it used the family on 3 or more distinct days from 30 to 3 days before the
+          -- network's first sign-in. One validation sign-in (one day) does not make a client known; the last 3 days do not
+          -- count, so an actor's own sign-ins from its first new network cannot vouch for its tool on the next one.
+          SELECT p.principal, p.ua_family, p.net_first_time
+          FROM probes AS p
+          JOIN client_days AS d
+            ON d.principal = p.principal AND d.ua_family = p.ua_family
+           AND d.d >= to_date(p.net_first_time - INTERVAL 30 DAYS) AND d.d < to_date(p.net_first_time - INTERVAL 3 DAYS)
+          GROUP BY p.principal, p.ua_family, p.net_first_time
+          HAVING count(*) >= 3
         ),
-        novel AS (
-          SELECT s.* FROM since_first AS s
-          LEFT ANTI JOIN known AS k
+        tagged AS (
+          -- novel: the sign-in is with a client the principal did not use before the network. Every sign-in counts toward
+          -- the workspace arm; only novel ones count toward the principal arm.
+          SELECT s.*, k.principal IS NULL AS novel
+          FROM since_first AS s
+          LEFT JOIN known AS k
             ON k.principal = s.principal AND k.ua_family = s.ua_family AND k.net_first_time = s.net_first_time
         ),
-        findings AS (
-          SELECT max(w.event_time) AS event_time,
-                 concat_ws(', ', slice(array_sort(collect_set(CASE WHEN w.principal <> 'oauth_passthrough' THEN w.principal END)), 1, 10)) AS actor,
+        agg AS (
+          SELECT max(t.event_time) AS event_time,
+                 concat_ws(', ', slice(array_sort(collect_set(CASE WHEN t.principal <> 'oauth_passthrough' THEN t.principal END)), 1, 10)) AS actor,
                  'many' AS actor_kind,
-                 max_by(w.src_ip, w.event_time) AS src_ip,
-                 w.net24 AS net24,
-                 count(DISTINCT CASE WHEN w.principal <> 'oauth_passthrough' THEN w.principal END) AS principals,
-                 count(DISTINCT w.credential) AS credentials,
-                 count(DISTINCT w.workspace_id) AS workspaces,
+                 max_by(t.src_ip, t.event_time) AS src_ip,
+                 t.net24 AS net24,
+                 count(DISTINCT CASE WHEN t.novel AND t.principal <> 'oauth_passthrough' THEN t.principal END) AS principals,
+                 count(DISTINCT t.credential) AS credentials,
+                 count(DISTINCT t.workspace_id) AS workspaces,
                  count(*) AS sign_ins,
-                 min(w.event_time) AS first_time,
-                 concat_ws(', ', slice(array_sort(collect_set(w.src_ip)), 1, 10)) AS source_ips,
-                 concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents
-          FROM novel AS w
-          GROUP BY w.net24
-          HAVING count(DISTINCT CASE WHEN w.principal <> 'oauth_passthrough' THEN w.principal END) >= 3
-              OR count(DISTINCT w.workspace_id) >= 5
+                 min(t.event_time) AS first_time,
+                 concat_ws(', ', slice(array_sort(collect_set(t.src_ip)), 1, 10)) AS source_ips,
+                 concat_ws(', ', slice(array_sort(collect_set(t.user_agent)), 1, 5)) AS user_agents
+          FROM tagged AS t
+          GROUP BY t.net24
+        ),
+        findings AS (
+          SELECT g.*,
+                 concat_ws(', ', filter(array(
+                   CASE WHEN g.principals >= 3 THEN 'principals' END,
+                   CASE WHEN g.workspaces >= 5 THEN 'workspaces' END), x -> x IS NOT NULL)) AS reasons
+          FROM agg AS g
+          WHERE g.principals >= 3 OR g.workspaces >= 5
         )
         SELECT * FROM findings
     """
