@@ -12,7 +12,7 @@ This tool provides **64 security detections** organized by urgency and investiga
 
 ### Five Ways to Use This Tool
 
-1. **🛡️ Lakewatch Rules** - Run the detections, plus 22 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
+1. **🛡️ Lakewatch Rules** - Run the detections, plus 19 attack-family rules, as scheduled [Lakewatch](lakewatch/README.md) detection rules with built-in alert triage (Recommended for continuous monitoring)
 2. **💬 Genie Agent** - Ask questions in plain English instead of running notebooks (Recommended for investigations)
 3. **🎯 Threat Model Investigations** - Generate investigation notebooks for 7 specific threat scenarios (Recommended for newcomers)
 4. **📊 User Behavior Analysis** - Generate user-specific activity reports
@@ -32,7 +32,7 @@ On a workspace with [Lakewatch](https://docs.databricks.com/aws/en/lakewatch/int
 detections run as scheduled detection rules on `system.access.audit`. There is nothing to ingest. Alerts are
 investigated with Lakewatch's built-in Genie (*Triage this alert*).
 
-- **44 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 23
+- **41 rules** in [`lakewatch/rules/`](lakewatch/rules/): 21 generated from this repository's detections and 20
   attack-family rules (credential replay and pivoting, secret enumeration, bulk exports, privilege and exposure changes,
   and more). Every family rule ships with a synthetic test of a planted attack and near misses.
 - **[`lakewatch/SETUP.md`](lakewatch/SETUP.md)**: from a workspace without Lakewatch to running rules, step by step,
@@ -265,13 +265,10 @@ Generated from the Lakewatch attack-family rules (`lakewatch/rules/cwdf_*.yaml`)
 - Identity Provisioning Anomaly - `/base/detections/behavioral/identity_provisioning_anomaly.py`
 - One New IP Many Principals - `/base/detections/behavioral/one_new_ip_many_principals.py`
 - Refused Auth Spray - `/base/detections/behavioral/refused_auth_spray.py`
-- Run Output And Query History Harvest - `/base/detections/behavioral/run_output_and_query_history_harvest.py`
 - Secret Bulk Read Burst - `/base/detections/behavioral/secret_bulk_read_burst.py`
 - Secret Scope Enumeration - `/base/detections/behavioral/secret_scope_enumeration.py`
 - Staged Code One Time Run - `/base/detections/behavioral/staged_code_one_time_run.py`
-- Temp Credential Vending New Source - `/base/detections/behavioral/temp_credential_vending_new_source.py`
 - Token Multi Network Rotation - `/base/detections/behavioral/token_multi_network_rotation.py`
-- UC Metadata Enumeration Burst - `/base/detections/behavioral/uc_metadata_enumeration_burst.py`
 - Workspace Export Burst - `/base/detections/behavioral/workspace_export_burst.py`
 
 #### User & Group Management (5)
