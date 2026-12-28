@@ -13,14 +13,16 @@
 # MAGIC   content_type: detection
 # MAGIC   detection:
 # MAGIC     name: Access Token Created
-# MAGIC     description: Detects access tokens created from unknown IPs or user agents with
-# MAGIC       a non-zero lifetime.
+# MAGIC     description: Detects access tokens created from unknown IPs or user agents. Tokens
+# MAGIC       with no expiry (null, zero or negative tokenExpirationTime) are kept and labelled
+# MAGIC       NO_EXPIRY.
 # MAGIC     fidelity: high
 # MAGIC     category: POLICY
 # MAGIC     objective: 'Identify potentially suspicious access token creation events by filtering
 # MAGIC       for: the `generateDbToken` action within the `accounts` service, tokens created
-# MAGIC       outside of known IP address and user agent baselines, and tokens with a measurable
-# MAGIC       lifespan (i.e., not ephemeral). This helps surface anomalous authentication
+# MAGIC       outside of known IP address and user agent baselines. Each token is reported with
+# MAGIC       its lifetime in hours and days; a token with no expiry is kept and labelled NO_EXPIRY,
+# MAGIC       the most dangerous case. This helps surface anomalous authentication
 # MAGIC       behavior that may signify credential abuse, script-based automation, or unauthorized
 # MAGIC       access attempts.'
 # MAGIC     false_positives: unknown
@@ -73,7 +75,8 @@ def access_token_created(earliest:str = None, latest: str = None):
     known_user_agents = [r'(?i)linux auth.*$']
     known_ua_regex = "|".join(known_user_agents)
 
-    known_src_ips = ["52.9.53.2"]
+    # Anchored and escaped: an unanchored "52.9.53.2" also matched 52.9.53.20 and 152.9.53.2.
+    known_src_ips = [r"^52\.9\.53\.2$"]
     known_src_ips_regex = "|".join(known_src_ips)
 
     df = spark.table("system.access.audit")
