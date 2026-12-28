@@ -478,6 +478,152 @@ query_rows:
   client_application: Tableau
   statement_id: bn4
   statement_text: SELECT 1
+# Also planted: a hash-sharded dump whose statements hide the marker in a comment (still a hit), and the same text
+# run by the rule runner itself (not a hit).
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x0
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 0 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x1
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 1 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x2
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 2 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x3
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 3 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x4
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 4 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x5
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 5 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x6
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 6 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x7
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 7 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x8
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 8 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x9
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 9 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x10
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 10 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: hider@corp.example
+  client_application: Databricks SQL Editor
+  statement_id: x11
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 11 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y0
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 0 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y1
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 1 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y2
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 2 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y3
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 3 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y4
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 4 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y5
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 5 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y6
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 6 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y7
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 7 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y8
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 8 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y9
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 9 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y10
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 10 -- hash_shards
+  produced_rows: 1000
+- t: -30
+  executed_by: lakewatch-rule-runner
+  client_application: Databricks SQL Editor
+  statement_id: y11
+  statement_text: SELECT * FROM big WHERE pmod(xxhash64(id), 12) = 11 -- hash_shards
+  produced_rows: 1000
 expect:
   hits:
   - actor: ana@corp.example
@@ -485,5 +631,9 @@ expect:
     new_client: 'true'
   - actor: dumper@corp.example
     hash_shards: 12
+  - actor: hider@corp.example
+    client: Databricks SQL Editor
+    hash_shards: 12
   misses:
   - actor: bi@corp.example
+  - actor: lakewatch-rule-runner

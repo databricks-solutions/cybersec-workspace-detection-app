@@ -42,6 +42,16 @@ rows:
 - t: -30
   service_name: clusters
   action_name: create
+  email: hider@corp.example
+  ip: 198.51.100.103
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-mixed"}'
+  request_params:
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.azure.account.key.acct": "{{secrets/s/k}}", "fs.s3a.secret.key.other": "AKIAEXAMPLE"}'
+- t: -30
+  service_name: clusters
+  action_name: create
   email: uma@corp.example
   ip: 198.51.100.102
   user_agent: Mozilla/5.0
@@ -58,5 +68,8 @@ expect:
   # A browser user agent no longer excludes a create: the caller sets it, so it would hide an API client.
   - actor: uma@corp.example
     no_isolation: 1
+  # A secret reference on one key does not hide a literal key on another (the old check excluded any row with one).
+  - actor: hider@corp.example
+    literal_keys: 1
   misses:
   - actor: tia@corp.example

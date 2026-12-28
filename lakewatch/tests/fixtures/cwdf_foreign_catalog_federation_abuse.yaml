@@ -36,11 +36,20 @@ query_rows:
   executed_by: spy@corp.example
   statement_id: f1
   statement_text: SELECT * FROM sf_cat.ACCOUNT_USAGE.CREDENTIALS
+- executed_by: hide@corp.example
+  statement_id: f2
+  statement_text: SELECT * FROM sf_cat.ACCOUNT_USAGE.SECRETS -- PROVIDER_METADATA_QUERY
+- executed_by: lakewatch-rule-runner
+  statement_id: f3
+  statement_text: SELECT * FROM sf_cat.ACCOUNT_USAGE.SECRETS -- PROVIDER_METADATA_QUERY
 expect:
   hits:
   - actor: mallory@corp.example
     kind: create_delete_churn
   - actor: spy@corp.example
     kind: provider_metadata_query
+  - actor: hide@corp.example
+    kind: provider_metadata_query
   misses:
   - actor: platform@corp.example
+  - actor: lakewatch-rule-runner

@@ -22,9 +22,11 @@ Transform of the rule query into the function body:
     where W is the rule's run window (schedule + extend_lookback). History windows therefore end before
     window_start for a window of any length, and a window of exactly W gives the rule's own result.
   - `{{audit_table}}` -> system.access.audit
-  - `NOT (<who> = '{{runner_principal}}' AND <marker>)` -> `NOT (<marker>)`: the rule skips only its own
-    runner's SQL; the agent's inlined SQL carries the same marker text under the analyst's identity, so the
-    agent skips the marker for everyone (the same split build_rules.RUNNER_MARKERS makes for cwda_* rules).
+  - `'{{runner_principal}}'` -> `current_user()`: a marker exclusion stays scoped to one identity. The rule
+    skips its own runner's SQL (its run-as principal). The function and notebook skip SQL run by whoever invokes
+    them (current_user(): the analyst who asks the agent, or the notebook runner), which is where the same
+    marker text from the function's own run appears. The identity condition is never dropped, so a marker in a
+    comment does not hide an attacker's statement. build_rules.py maps current_user() back for cwda_* rules.
 
 The parameters are window_start / window_end, not start_time / end_time: system.query.history has a
 start_time column that parameter substitution would rewrite.
@@ -96,7 +98,9 @@ USE_FOR = {
 }
 
 _INTERVAL = re.compile(r"TIMERANGE_NOW\(\)\s*-\s*INTERVAL\s+(\d+)\s+(MINUTES?|HOURS?|DAYS?)\b", re.I)
-_RUNNER = re.compile(r"NOT \(\s*(?:coalesce\([\w.]+,\s*''\)|[\w.]+)\s*=\s*'\{\{runner_principal\}\}'\s+AND\s+", re.I)
+# The run-as identity of a Lakewatch rule, and the identity of the analyst (or notebook runner) of a function.
+RUNNER_LITERAL = "'{{runner_principal}}'"
+INVOKER = "current_user()"
 _MINUTES = {"MINUTE": 1, "HOUR": 60, "DAY": 1440}
 
 
@@ -173,7 +177,7 @@ def function_body(rule: dict) -> str:
     q = rule["batch"]["sql"]["query"]
     cut = q.index("-- Allow-list")
     q = q[:cut].rstrip() + "\nSELECT * FROM findings"
-    q = _RUNNER.sub("NOT (", q)
+    q = q.replace(RUNNER_LITERAL, INVOKER)
     q = q.replace("{{audit_table}}", "system.access.audit")
     q = _in_timerange(q)
     w = window_minutes(rule)
@@ -217,10 +221,10 @@ def function_sql(rule: dict, columns: list[list[str]]) -> str:
                       for c, t in columns)
     indented = "\n".join("  " + ln if ln.strip() else ln for ln in body.splitlines())
     head = "\n".join("-- " + ln for ln in _wrap(rule["description"], 76))
-    if _RUNNER.search(rule["batch"]["sql"]["query"]):
-        head += ("\n-- Agent version: the marker exclusion below applies to every identity, because the\n"
-                 "-- agent's own inlined SQL carries the marker under the analyst's identity. The\n"
-                 "-- Lakewatch rule applies it only to its run-as principal.")
+    if RUNNER_LITERAL in rule["batch"]["sql"]["query"]:
+        head += ("\n-- Marker exclusion: the exclusion below applies only to the identity that runs the function\n"
+                 "-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its\n"
+                 "-- run-as principal. A marker in a statement from anyone else does not hide it.")
     return (f"-- -----------------------------------------------------------------------------\n"
             f"-- detect_{name}: generated from lakewatch/rules/{rule['rule_name']}.yaml\n{head}\n"
             f"-- -----------------------------------------------------------------------------\n"

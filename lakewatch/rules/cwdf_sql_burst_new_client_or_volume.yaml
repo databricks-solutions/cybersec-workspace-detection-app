@@ -37,8 +37,9 @@ batch:
         FROM system.query.history
         WHERE start_time >= TIMERANGE_NOW() - INTERVAL 32 DAYS AND start_time < TIMERANGE_NOW()
           AND executed_by IS NOT NULL
-          -- this rule's own text is not a bulk dump
-          AND lower(coalesce(statement_text, '')) NOT LIKE '%hash_shards%'
+          -- This rule's own text, run by the Lakewatch rule runner, is not a bulk dump. The marker counts only for the
+          -- rules' run-as principal, so a comment can't hide a dump.
+          AND NOT (executed_by = '{{runner_principal}}' AND lower(coalesce(statement_text, '')) LIKE '%hash_shards%')
         GROUP BY executed_by, coalesce(client_application, 'unknown'), date_trunc('HOUR', start_time)
       ),
       p AS (

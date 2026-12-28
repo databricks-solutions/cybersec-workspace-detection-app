@@ -217,6 +217,91 @@ def test_no_text_marker_switches_a_rule_off(path):
             assert "{{runner_principal}}" in window, f"marker {marker!r} must be tied to the runner principal"
 
 
+# Marker words that a detection skips on (a statement or command containing one is not reported). Each skip must be
+# scoped to the identity that runs the SQL: '{{runner_principal}}' in a Lakewatch rule, current_user() in a Genie
+# function or notebook (its analyst, or the notebook runner). Anyone can put a marker in a comment.
+SKIP_MARKERS = ("encoding_technique", "schema_searches", "secret_redaction_bypass", "PROVIDER_METADATA_QUERY",
+                "hash_shards", "self_marker")
+SKIP_IDENTITIES = ("current_user()", "{{runner_principal}}")
+
+
+def _operand(text: str, start: int) -> str:
+    """What a NOT or ~ applies to: the balanced (...) group that follows, or the rest of the line. Parentheses inside
+    quoted literals (regexes) are ignored."""
+    m = re.compile(r"\s*\(").match(text, start)
+    if not m:
+        return text[start:].split("\n", 1)[0]
+    depth, quote = 0, None
+    for i in range(m.end() - 1, len(text)):
+        c = text[i]
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return text[m.end() - 1:i + 1]
+    return text[m.end() - 1:]
+
+
+def unscoped_marker_skips(text: str) -> list[str]:
+    """Negated marker predicates whose negated expression names no identity. Comment lines are not code."""
+    code = "\n".join(line for line in text.splitlines() if not re.match(r"\s*(--|#)", line))
+    found = []
+    for m in re.finditer(r"(?i)\bnot\b|~", code):
+        op = _operand(code, m.end())
+        if any(k.lower() in op.lower() for k in SKIP_MARKERS) and not any(i in op for i in SKIP_IDENTITIES):
+            found.append(" ".join(op.split())[:160])
+    return found
+
+
+def test_marker_skip_scanner_catches_unscoped_and_passes_scoped():
+    bad = [
+        "AND lower(q.statement_text) NOT LIKE '%encoding_technique%'",
+        "WHERE lower(COALESCE(a.cmd, '')) NOT LIKE '%encoding_technique%'",
+        "AND NOT ((lower(code) LIKE '%secret_redaction_bypass%' OR lower(code) LIKE '%encoding_technique%'))",
+        "~lower(col('statement_text')).contains(self_marker) &",
+        "AND NOT (lower(statement_text) LIKE '%schema_searches%')",
+    ]
+    good = [
+        "AND NOT (q.executed_by = current_user() AND lower(q.statement_text) LIKE '%encoding_technique%')",
+        "~((col('executed_by') == current_user()) & lower(col('statement_text')).contains(self_marker)) &",
+        "AND NOT (executed_by = '{{runner_principal}}' AND lower(statement_text) LIKE '%schema_searches%')",
+        "AND NOT (COALESCE(a.user_identity.email, '') = current_user() AND lower(a.cmd) LIKE '%encoding_technique%')",
+        "-- a comment that says NOT LIKE '%encoding_technique%' is not code",
+        "WHERE x IS NOT NULL AND y <> 'System-User'",
+    ]
+    assert all(unscoped_marker_skips(t) for t in bad), [t for t in bad if not unscoped_marker_skips(t)]
+    assert [t for t in good if unscoped_marker_skips(t)] == []
+
+
+@pytest.mark.parametrize("path", sorted(
+    [*(ROOT / "genie-agent" / "functions").glob("*.sql"),
+     *(ROOT / "base" / "detections").rglob("*.py")]), ids=lambda p: p.name)
+def test_generated_and_notebook_marker_skips_name_the_invoker(path):
+    # Genie functions and notebooks run as whoever invokes them: the skip must name current_user().
+    assert unscoped_marker_skips(path.read_text()) == []
+
+
+@pytest.mark.parametrize("path", RULES, ids=lambda p: p.stem)
+def test_rule_marker_skips_name_the_runner(path):
+    assert unscoped_marker_skips(load(path)["batch"]["sql"]["query"]) == []
+
+
+def test_family_skips_are_scoped_not_removed():
+    # The generator must keep the identity condition (it used to drop it): each family rule that skips on a marker
+    # keeps a runner-scoped skip in its function and in its notebook.
+    sql = (ROOT / "genie-agent" / "functions" / "05_attack_families.sql").read_text()
+    for name in ("cwdf_sql_burst_new_client_or_volume", "cwdf_sql_credential_hunting",
+                 "cwdf_foreign_catalog_federation_abuse", "cwdf_offensive_code_in_commands"):
+        rule = load(RULES[[p.stem for p in RULES].index(name)])
+        assert "'{{runner_principal}}'" in rule["batch"]["sql"]["query"], name
+    assert sql.count("= current_user()") >= 4, "every family marker skip names current_user()"
+
+
 def test_bulk_export_skips_only_the_runners_own_rule_notebooks():
     # Lakewatch exports each generated rule notebook from the run-as identity's home on every run. Skip those
     # exports only: the actor must be the runner AND the path its rules folder, so other exports by it still count.
