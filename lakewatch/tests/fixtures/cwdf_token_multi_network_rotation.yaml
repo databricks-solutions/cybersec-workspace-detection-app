@@ -300,6 +300,34 @@ rows:
   request_params:
     tokenId: t-ula
     authenticationMethod: API_EXT_PAT_TOKEN
+- t: -20
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:443"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -21
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:444"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -22
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:445"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -23
+  action_name: tokenLogin
+  email: ported@corp.example
+  ip: "198.51.100.11:446"
+  request_params:
+    tokenId: t-ported
+    authenticationMethod: API_EXT_PAT_TOKEN
 expect:
   hits:
   - credential: t-rot
@@ -314,3 +342,5 @@ expect:
   - credential: t-fd
   - credential: t-one64
   - credential: t-ula
+  # An IPv4 address with a port is its /24: four ports on one address are one network.
+  - credential: t-ported
