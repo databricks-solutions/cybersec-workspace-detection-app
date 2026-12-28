@@ -1,8 +1,9 @@
 # Planted: an EXTERNAL_USE self-grant; a Delta Sharing recipient; a Lakebase role with bypassrls.
 # MANAGE and ALL_PRIVILEGES granted as privileges; account users granted SELECT -> hits.
 # Near misses: SELECT granted to a group; a group whose name contains MANAGE or EXTERNAL_USE; a revoke of account users.
-# A service principal granting ALL_PRIVILEGES is routine automation and is not reported (miss); the same principal
-# granting EXTERNAL_USE_SCHEMA is still reported (hit); a user granting ALL_PRIVILEGES is still reported.
+# A service principal granting ALL_PRIVILEGES to another group is routine automation and is not reported (miss); the same
+# principal granting EXTERNAL_USE_SCHEMA is still reported (hit); a user granting ALL_PRIVILEGES is still reported. An SP
+# granting ALL_PRIVILEGES to account users is reported (hit).
 rows:
 - t: -20
   service_name: unityCatalog
@@ -109,6 +110,15 @@ rows:
   request_params:
     securable_full_name: main.sales
     changes: '[{"principal":"account users","remove":["USE_CATALOG"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: cccccccc-1111-2222-3333-444444444444
+  ip: 203.0.113.242
+  user_agent: databricks-sdk-py/0.40
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"account users","add":["ALL_PRIVILEGES"]}]'
 expect:
   hits:
   - change_kind: external_use_grant
@@ -118,6 +128,8 @@ expect:
     change_kind: all_privileges_grant
   - actor: owner2@corp.example
     change_kind: all_privileges_grant
+  - actor: cccccccc-1111-2222-3333-444444444444
+    change_kind: account_users_grant
   - actor: publisher@corp.example
     change_kind: account_users_grant
   - actor: bbbbbbbb-1111-2222-3333-444444444444

@@ -4,8 +4,9 @@ rule_name: cwdf_uc_privilege_or_exposure_change
 description: A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL
   PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a
   Lakebase superuser role. The cost of the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported
-  (routine automation), so SP-initiated ALL PRIVILEGES grants are not seen here. A user's ALL PRIVILEGES or MANAGE grant,
-  and an SP's or user's EXTERNAL_USE grant, still reports.
+  (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals
+  are not seen here. A user's ALL PRIVILEGES or MANAGE grant, an SP's or user's EXTERNAL_USE grant, and any grant to
+  account users still report.
 severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
@@ -13,7 +14,8 @@ objective: >-
   Each of these is rare and change-managed in normal operation. In the run window the rule reports updateMetastore
   changing external_access_enabled; updatePermissions that add an EXTERNAL_USE_* privilege (which lets outside engines
   vend credentials), ALL_PRIVILEGES or MANAGE to a principal (ALL_PRIVILEGES or MANAGE granted by a service principal is
-  not reported: service principals grant it routinely in automation), or add any privilege to the principal 'account users'
+  not reported unless the grant is to account users: service principals grant it routinely in automation), or add any
+  privilege to the principal 'account users'
   (privileges are matched as whole names in the add lists; a principal's name is never read as a privilege, and
   revokes do not count); createShare and createRecipient (refused attempts
   included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or refused.
@@ -41,6 +43,8 @@ batch:
                     WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'
                     WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'
                     WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'
+                    -- account users is classified before ALL_PRIVILEGES/MANAGE, so an SP's ALL_PRIVILEGES to account users is kept
+                    WHEN exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0) THEN 'account_users_grant'
                     WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'
                     ELSE 'account_users_grant' END AS change_kind,
                coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable
