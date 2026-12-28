@@ -1,5 +1,7 @@
 # Planted: refused Entra token logins in 4 workspaces from one IP, then a PAT succeeds from it.
 # Near miss: an expired job token refused 3 times in one workspace.
+# Five refusals of one token in one workspace (203.0.113.190) is a miss: the count arm needs a second workspace.
+# Five refusals across two workspaces (192.0.2.54) is a hit.
 # Allow-list: a principal entry removes that principal's refusals before counting, so a spray that also carries an
 # allow-listed principal still reports the others (192.0.2.51: obj-a allow-listed, obj-b alone is 3 workspaces); with the
 # allow-listed principal's refusals gone the rest may fall below the thresholds (192.0.2.50). A source-IP entry still
@@ -195,6 +197,106 @@ rows:
   user_agent: python-requests/2.32
   request_params:
     user: obj-c
+- t: -40
+  action_name: tokenLogin
+  email: sre-job@corp.example
+  ip: 203.0.113.190
+  status: 401
+  workspace_id: '21'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-sre
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -39
+  action_name: tokenLogin
+  email: sre-job@corp.example
+  ip: 203.0.113.190
+  status: 401
+  workspace_id: '21'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-sre
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -38
+  action_name: tokenLogin
+  email: sre-job@corp.example
+  ip: 203.0.113.190
+  status: 401
+  workspace_id: '21'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-sre
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -37
+  action_name: tokenLogin
+  email: sre-job@corp.example
+  ip: 203.0.113.190
+  status: 401
+  workspace_id: '21'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-sre
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -36
+  action_name: tokenLogin
+  email: sre-job@corp.example
+  ip: 203.0.113.190
+  status: 401
+  workspace_id: '21'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-sre
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -40
+  action_name: tokenLogin
+  email: ci-job@corp.example
+  ip: 192.0.2.54
+  status: 401
+  workspace_id: '31'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-ci
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -39
+  action_name: tokenLogin
+  email: ci-job@corp.example
+  ip: 192.0.2.54
+  status: 401
+  workspace_id: '31'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-ci
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -38
+  action_name: tokenLogin
+  email: ci-job@corp.example
+  ip: 192.0.2.54
+  status: 401
+  workspace_id: '31'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-ci
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -37
+  action_name: tokenLogin
+  email: ci-job@corp.example
+  ip: 192.0.2.54
+  status: 401
+  workspace_id: '32'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-ci
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -36
+  action_name: tokenLogin
+  email: ci-job@corp.example
+  ip: 192.0.2.54
+  status: 401
+  workspace_id: '32'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: tk-ci
+    authenticationMethod: API_EXT_PAT_TOKEN
 allowlist:
 - rule: cwdf_refused_auth_spray
   principal: obj-a
@@ -205,6 +307,9 @@ expect:
   - src_ip: 203.0.113.170
     workspaces: 4
     succeeded_after: 1
+  - src_ip: 192.0.2.54
+    workspaces: 2
+    refused: 5
   - src_ip: 192.0.2.51
     actor: obj-b
     principals: 1
@@ -215,3 +320,4 @@ expect:
   - src_ip: 192.0.2.50
   - src_ip: 192.0.2.52
   - src_ip: 198.51.100.90
+  - src_ip: 203.0.113.190
