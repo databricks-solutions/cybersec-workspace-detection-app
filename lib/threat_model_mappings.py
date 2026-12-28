@@ -81,8 +81,11 @@ THREAT_MODEL_MAPPINGS = {
     "data_exfiltration": [
         # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
         "behavioral/workspace_export_burst",
+        "behavioral/sql_burst_new_client_or_volume",
         "behavioral/secret_bulk_read_burst",
+        "behavioral/sql_credential_hunting",
         "event-based/uc_privilege_or_exposure_change",
+        "behavioral/foreign_catalog_federation_abuse",
         "event-based/offensive_code_in_commands",
 
         # Data movement patterns
@@ -108,9 +111,11 @@ THREAT_MODEL_MAPPINGS = {
         # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
         "event-based/uc_privilege_or_exposure_change",
         "behavioral/workspace_export_burst",
+        "behavioral/audit_log_self_read",
         "event-based/ingress_control_weakened",
         "behavioral/discovery_breadth_or_novel_actions",
         "behavioral/secret_scope_enumeration",
+        "behavioral/sql_credential_hunting",
         "behavioral/denied_privileged_action_burst",
 
         # Data movement/exfiltration
@@ -183,6 +188,7 @@ THREAT_MODEL_MAPPINGS = {
 
     "resource_abuse": [
         # Attack-family detections (generated from lakewatch/rules/cwdf_*.yaml) and ingress_control_weakened
+        "behavioral/compute_serving_resource_abuse",
         "behavioral/api_cluster_privileged_or_ephemeral",
 
         # Unusual compute/resource usage patterns

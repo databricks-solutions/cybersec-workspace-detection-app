@@ -684,6 +684,86 @@
         ]
       },
       {
+        "id": "1e12852c89c90ad3156158f628942f67",
+        "question": [
+          "detect_compute_serving_resource_abuse"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM (\n",
+          "  WITH gpu AS (\n",
+          "      SELECT a.user_identity.email AS actor, a.event_time, a.source_ip_address AS src_ip, a.action_name\n",
+          "      FROM `audit_demo_catalog`.`audit_demo`.`audit` AS a\n",
+          "      WHERE a.event_time >= (:start_time - INTERVAL 743 HOURS) AND a.event_time < :end_time\n",
+          "        AND a.response.status_code = 200\n",
+          "        AND ((a.service_name = 'clusters' AND a.action_name = 'create'\n",
+          "              AND (coalesce(a.request_params['spark_version'], '') LIKE '%gpu%'\n",
+          "                   OR coalesce(a.request_params['node_type_id'], '') RLIKE '^(Standard_N[CDV]|g[4-6]|p[3-5]|a2-|g2-)'))\n",
+          "             OR (a.service_name = 'serverlessRealTimeInference' AND a.action_name = 'createServingEndpoint'\n",
+          "                 AND coalesce(a.request_params['config'], '') RLIKE 'workload_type[^A-Z]*(GPU|MULTIGPU)'))\n",
+          "    ),\n",
+          "    first_gpu AS (\n",
+          "      SELECT g.actor, max(g.event_time) AS event_time, max(g.src_ip) AS src_ip, 'first_gpu_compute' AS kind,\n",
+          "             count(*) AS events, CAST(NULL AS BIGINT) AS endpoints\n",
+          "      FROM gpu AS g\n",
+          "      LEFT ANTI JOIN (SELECT DISTINCT actor FROM gpu WHERE event_time < (:start_time - INTERVAL 1 HOURS)) AS p\n",
+          "        ON p.actor = g.actor\n",
+          "      WHERE (g.event_time >= :start_time AND g.event_time < :end_time)\n",
+          "      GROUP BY g.actor\n",
+          "    ),\n",
+          "    use AS (\n",
+          "      SELECT requester AS actor, to_date(request_time) AS day, count(*) AS reqs,\n",
+          "             count(DISTINCT served_entity_id) AS endpoints, max(request_time) AS last_time\n",
+          "      FROM system.serving.endpoint_usage\n",
+          "      WHERE request_time >= (:start_time - INTERVAL 743 HOURS) AND request_time < :end_time\n",
+          "      GROUP BY requester, to_date(request_time)\n",
+          "    ),\n",
+          "    med AS (\n",
+          "      SELECT actor, percentile(reqs, 0.5) AS med_reqs FROM use\n",
+          "      WHERE day < to_date((:start_time - INTERVAL 1 HOURS)) GROUP BY actor\n",
+          "    ),\n",
+          "    serving AS (\n",
+          "      SELECT u.actor, u.last_time AS event_time, CAST(NULL AS STRING) AS src_ip, 'serving_spike_or_fanout' AS kind,\n",
+          "             u.reqs AS events, u.endpoints AS endpoints\n",
+          "      FROM use AS u LEFT JOIN med AS m ON m.actor = u.actor\n",
+          "      WHERE (u.last_time >= :start_time AND u.last_time < :end_time)\n",
+          "        AND (u.reqs >= greatest(1000, 10 * coalesce(m.med_reqs, 0))\n",
+          "             OR (m.actor IS NULL AND u.endpoints >= 5))\n",
+          "    ),\n",
+          "    findings AS (\n",
+          "      SELECT event_time, actor,\n",
+          "             CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,\n",
+          "             src_ip, kind, events, endpoints\n",
+          "      FROM (SELECT * FROM first_gpu UNION ALL SELECT * FROM serving)\n",
+          "    )\n",
+          "    SELECT * FROM findings\n",
+          ") AS results(event_time, actor, actor_kind, src_ip, kind, events, endpoints)\n"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-7d/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Compute or model-serving resource abuse -- a principal's first GPU cluster or GPU serving endpoint, or a model-serving requester far above its own daily median or fanning out over many endpoints. MITRE T1496. History windows end before window_start, so any window length compares its events with what came before it; a window of 25 hours matches one run of the Lakewatch rule cwdf_compute_serving_resource_abuse. Use for: GPU cluster created, cryptomining, resource abuse, model serving abuse, serving requests spike, first GPU endpoint."
+        ]
+      },
+      {
         "id": "25eb28b26c194d0f9eecd7f01c1d59ac",
         "question": [
           "detect_databricks_employee_logon"
@@ -4367,6 +4447,58 @@
         ],
         "usage_guidance": [
           "Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported. MITRE T1213, T1567, T1552.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_workspace_export_burst. Use for: workspace export burst, exporting other users notebooks, exporting credential files, bulk notebook download."
+        ]
+      },
+      {
+        "id": "ed968c8cdeabbce3f0ae119d2dfc02b5",
+        "question": [
+          "detect_audit_log_self_read"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM (\n",
+          "  WITH reads AS (\n",
+          "      SELECT l.created_by AS actor, l.source_table_full_name AS table_read, l.event_time\n",
+          "      FROM system.access.table_lineage AS l\n",
+          "      WHERE l.source_table_full_name = '`audit_demo_catalog`.`audit_demo`.`audit`'\n",
+          "        AND l.event_time >= (:start_time - INTERVAL 2183 HOURS) AND l.event_time < :end_time\n",
+          "        AND l.created_by IS NOT NULL\n",
+          "    ),\n",
+          "    findings AS (\n",
+          "      SELECT max(r.event_time) AS event_time, r.actor AS actor,\n",
+          "             CASE WHEN r.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,\n",
+          "             r.table_read AS table_read, min(r.event_time) AS first_read, count(*) AS reads\n",
+          "      FROM reads AS r\n",
+          "      LEFT ANTI JOIN (SELECT DISTINCT actor FROM reads WHERE event_time < (:start_time - INTERVAL 1 HOURS)) AS p\n",
+          "        ON p.actor = r.actor\n",
+          "      WHERE (r.event_time >= :start_time AND r.event_time < :end_time)\n",
+          "      GROUP BY r.actor, r.table_read\n",
+          "    )\n",
+          "    SELECT * FROM findings\n",
+          ") AS results(event_time, actor, actor_kind, table_read, first_read, reads)\n"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-7d/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A principal with no read of the audit log in the 90 days before starts reading audit_demo_catalog.audit_demo.audit. MITRE T1518.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 25 hours matches one run of the Lakewatch rule cwdf_audit_log_self_read. Use for: who started reading the audit log, attacker reading audit_demo_catalog.audit_demo.audit, first read of audit logs, reconnaissance of logging."
         ]
       },
       {
