@@ -87,6 +87,32 @@
    "STRING"
   ]
  ],
+ "cwdf_audit_log_self_read": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "table_read",
+   "STRING"
+  ],
+  [
+   "first_read",
+   "TIMESTAMP"
+  ],
+  [
+   "reads",
+   "BIGINT"
+  ]
+ ],
  "cwdf_command_execution_api_public_ip": [
   [
    "event_time",
@@ -131,6 +157,36 @@
   [
    "first_time",
    "TIMESTAMP"
+  ]
+ ],
+ "cwdf_compute_serving_resource_abuse": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "src_ip",
+   "STRING"
+  ],
+  [
+   "kind",
+   "STRING"
+  ],
+  [
+   "events",
+   "BIGINT"
+  ],
+  [
+   "endpoints",
+   "BIGINT"
   ]
  ],
  "cwdf_credential_new_network_and_client": [
@@ -348,6 +404,44 @@
   ],
   [
    "ip_seen_before",
+   "BOOLEAN"
+  ]
+ ],
+ "cwdf_foreign_catalog_federation_abuse": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "src_ip",
+   "STRING"
+  ],
+  [
+   "kind",
+   "STRING"
+  ],
+  [
+   "catalog",
+   "STRING"
+  ],
+  [
+   "connection",
+   "STRING"
+  ],
+  [
+   "lifetime_minutes",
+   "DOUBLE"
+  ],
+  [
+   "first_catalog_create",
    "BOOLEAN"
   ]
  ],
@@ -645,6 +739,102 @@
   [
    "reasons",
    "STRING"
+  ]
+ ],
+ "cwdf_sql_burst_new_client_or_volume": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "client",
+   "STRING"
+  ],
+  [
+   "hr",
+   "TIMESTAMP"
+  ],
+  [
+   "statements",
+   "BIGINT"
+  ],
+  [
+   "warehouses",
+   "BIGINT"
+  ],
+  [
+   "rows_out",
+   "BIGINT"
+  ],
+  [
+   "bytes_read",
+   "BIGINT"
+  ],
+  [
+   "hash_shards",
+   "BIGINT"
+  ],
+  [
+   "new_client",
+   "BOOLEAN"
+  ],
+  [
+   "p99_statements",
+   "DOUBLE"
+  ]
+ ],
+ "cwdf_sql_credential_hunting": [
+  [
+   "event_time",
+   "TIMESTAMP"
+  ],
+  [
+   "actor",
+   "STRING"
+  ],
+  [
+   "actor_kind",
+   "STRING"
+  ],
+  [
+   "client_application",
+   "STRING"
+  ],
+  [
+   "hr",
+   "TIMESTAMP"
+  ],
+  [
+   "schema_searches",
+   "BIGINT"
+  ],
+  [
+   "credential_selects",
+   "BIGINT"
+  ],
+  [
+   "read_files_greps",
+   "BIGINT"
+  ],
+  [
+   "secret_fn_calls",
+   "BIGINT"
+  ],
+  [
+   "statement_ids",
+   "STRING"
+  ],
+  [
+   "first_time",
+   "TIMESTAMP"
   ]
  ],
  "cwdf_staged_code_one_time_run": [

@@ -192,9 +192,12 @@ databricks permissions update warehouses <warehouse-id> --profile <ws-profile> -
 GRANT USE CATALOG ON CATALOG system TO `<sp-application-id>`;
 GRANT USE SCHEMA  ON SCHEMA  system.access TO `<sp-application-id>`;
 GRANT SELECT      ON TABLE   system.access.audit TO `<sp-application-id>`;
+GRANT SELECT      ON TABLE   system.access.table_lineage TO `<sp-application-id>`;  -- cwdf_audit_log_self_read
 GRANT SELECT      ON TABLE   system.access.inbound_network TO `<sp-application-id>`;  -- cwda_ingress_control_weakened
 GRANT USE SCHEMA  ON SCHEMA  system.query TO `<sp-application-id>`;
-GRANT SELECT      ON TABLE   system.query.history TO `<sp-application-id>`;  -- 2 rules (SQL text and clients)
+GRANT SELECT      ON TABLE   system.query.history TO `<sp-application-id>`;  -- 5 rules (SQL text and clients)
+GRANT USE SCHEMA  ON SCHEMA  system.serving TO `<sp-application-id>`;
+GRANT SELECT      ON TABLE   system.serving.endpoint_usage TO `<sp-application-id>`;  -- cwdf_compute_serving_resource_abuse
 ```
 Every system table a rule reads is listed here; `tests/test_rules.py` fails if a rule reads one that is not.
 **Check:** after Step 9, open one rule's job run (**Jobs & Pipelines** → the rule's job) and confirm it ran as the
@@ -252,7 +255,7 @@ classification + state and assigns the alert to you — approve only if you agre
 
 ## Step 9 — Deploy this repository's rules
 
-`lakewatch/rules/` holds 41 rules: 22 generated from this repository's detections (`cwda_*`) and 19 attack-family
+`lakewatch/rules/` holds 46 rules: 22 generated from this repository's detections (`cwda_*`) and 24 attack-family
 rules (`cwdf_*`, see [README](README.md#attack-family-rules-cwdf_)). Of the `cwda_*` rules, 15 cover detections the
 Content library does not have (session hijacking, token scanning, encoded commands, non-SSO logins, admin role
 grants, data movement, and more). Four replace Content library rules whose logic has a bug that this repository
@@ -302,7 +305,7 @@ rule you want to retire and delete it only after its alerts are no longer needed
 
 **Check:**
 ```bash
-databricks lakewatch list-rules <lakewatch_catalog> --profile <ws-profile> -o json   # the 41 cwda_* and cwdf_* rules
+databricks lakewatch list-rules <lakewatch_catalog> --profile <ws-profile> -o json   # the 46 cwda_* and cwdf_* rules
 ```
 Each rule gets its own job (**Jobs & Pipelines**, named `lakewatch-rule-batch-...`); its *Run as* is the service
 principal from Step 7. On our test workspace, rules deployed with `--enable` ran once within minutes of being

@@ -9,7 +9,8 @@
 -- Lakewatch run (90 minutes for hourly rules, 25 hours for daily ones) is the
 -- rule's own result before its allow-list.
 --
--- Reads system.access.audit.
+-- Reads system.access.audit, and for some functions system.query.history,
+-- system.serving.endpoint_usage or system.access.table_lineage.
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -182,6 +183,44 @@ RETURN
   SELECT * FROM findings;
 
 -- -----------------------------------------------------------------------------
+-- detect_audit_log_self_read: generated from lakewatch/rules/cwdf_audit_log_self_read.yaml
+-- A principal with no read of the audit log in the 90 days before starts
+-- reading system.access.audit.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_audit_log_self_read(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_audit_log_self_read.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_audit_log_self_read.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_audit_log_self_read.yaml output)',
+  table_read                   STRING     COMMENT 'table_read (see lakewatch/rules/cwdf_audit_log_self_read.yaml output)',
+  first_read                   TIMESTAMP  COMMENT 'first_read (see lakewatch/rules/cwdf_audit_log_self_read.yaml output)',
+  reads                        BIGINT     COMMENT 'reads (see lakewatch/rules/cwdf_audit_log_self_read.yaml output)'
+)
+COMMENT 'A principal with no read of the audit log in the 90 days before starts reading system.access.audit. MITRE T1518.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 25 hours matches one run of the Lakewatch rule cwdf_audit_log_self_read. Use for: who started reading the audit log, attacker reading system.access.audit, first read of audit logs, reconnaissance of logging.'
+RETURN
+  WITH reads AS (
+    SELECT l.created_by AS actor, l.source_table_full_name AS table_read, l.event_time
+    FROM system.access.table_lineage AS l
+    WHERE l.source_table_full_name = 'system.access.audit'
+      AND l.event_time >= (window_start - INTERVAL 2183 HOURS) AND l.event_time < window_end
+      AND l.created_by IS NOT NULL
+  ),
+  findings AS (
+    SELECT max(r.event_time) AS event_time, r.actor AS actor,
+           CASE WHEN r.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           r.table_read AS table_read, min(r.event_time) AS first_read, count(*) AS reads
+    FROM reads AS r
+    LEFT ANTI JOIN (SELECT DISTINCT actor FROM reads WHERE event_time < (window_start - INTERVAL 1 HOURS)) AS p
+      ON p.actor = r.actor
+    WHERE (r.event_time >= window_start AND r.event_time < window_end)
+    GROUP BY r.actor, r.table_read
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
 -- detect_command_execution_api_public_ip: generated from lakewatch/rules/cwdf_command_execution_api_public_ip.yaml
 -- Remote command execution through the Command Execution API (1.2) from a
 -- public IP by a principal and IP with no such history.
@@ -261,6 +300,74 @@ RETURN
       -- private IPv4 and IPv6 (unique-local, link-local, loopback) is not public
       AND c.src_ip IS NOT NULL AND NOT (c.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
     GROUP BY c.actor, c.src_ip
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
+-- detect_compute_serving_resource_abuse: generated from lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml
+-- Compute or model-serving resource abuse -- a principal's first GPU cluster
+-- or GPU serving endpoint, or a model-serving requester far above its own
+-- daily median or fanning out over many endpoints.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_compute_serving_resource_abuse(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml output)',
+  src_ip                       STRING     COMMENT 'src_ip (see lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml output)',
+  kind                         STRING     COMMENT 'kind (see lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml output)',
+  events                       BIGINT     COMMENT 'events (see lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml output)',
+  endpoints                    BIGINT     COMMENT 'endpoints (see lakewatch/rules/cwdf_compute_serving_resource_abuse.yaml output)'
+)
+COMMENT 'Compute or model-serving resource abuse -- a principal''s first GPU cluster or GPU serving endpoint, or a model-serving requester far above its own daily median or fanning out over many endpoints. MITRE T1496. History windows end before window_start, so any window length compares its events with what came before it; a window of 25 hours matches one run of the Lakewatch rule cwdf_compute_serving_resource_abuse. Use for: GPU cluster created, cryptomining, resource abuse, model serving abuse, serving requests spike, first GPU endpoint.'
+RETURN
+  WITH gpu AS (
+    SELECT a.user_identity.email AS actor, a.event_time, a.source_ip_address AS src_ip, a.action_name
+    FROM system.access.audit AS a
+    WHERE a.event_time >= (window_start - INTERVAL 743 HOURS) AND a.event_time < window_end
+      AND a.response.status_code = 200
+      AND ((a.service_name = 'clusters' AND a.action_name = 'create'
+            AND (coalesce(a.request_params['spark_version'], '') LIKE '%gpu%'
+                 OR coalesce(a.request_params['node_type_id'], '') RLIKE '^(Standard_N[CDV]|g[4-6]|p[3-5]|a2-|g2-)'))
+           OR (a.service_name = 'serverlessRealTimeInference' AND a.action_name = 'createServingEndpoint'
+               AND coalesce(a.request_params['config'], '') RLIKE 'workload_type[^A-Z]*(GPU|MULTIGPU)'))
+  ),
+  first_gpu AS (
+    SELECT g.actor, max(g.event_time) AS event_time, max(g.src_ip) AS src_ip, 'first_gpu_compute' AS kind,
+           count(*) AS events, CAST(NULL AS BIGINT) AS endpoints
+    FROM gpu AS g
+    LEFT ANTI JOIN (SELECT DISTINCT actor FROM gpu WHERE event_time < (window_start - INTERVAL 1 HOURS)) AS p
+      ON p.actor = g.actor
+    WHERE (g.event_time >= window_start AND g.event_time < window_end)
+    GROUP BY g.actor
+  ),
+  use AS (
+    SELECT requester AS actor, to_date(request_time) AS day, count(*) AS reqs,
+           count(DISTINCT served_entity_id) AS endpoints, max(request_time) AS last_time
+    FROM system.serving.endpoint_usage
+    WHERE request_time >= (window_start - INTERVAL 743 HOURS) AND request_time < window_end
+    GROUP BY requester, to_date(request_time)
+  ),
+  med AS (
+    SELECT actor, percentile(reqs, 0.5) AS med_reqs FROM use
+    WHERE day < to_date((window_start - INTERVAL 1 HOURS)) GROUP BY actor
+  ),
+  serving AS (
+    SELECT u.actor, u.last_time AS event_time, CAST(NULL AS STRING) AS src_ip, 'serving_spike_or_fanout' AS kind,
+           u.reqs AS events, u.endpoints AS endpoints
+    FROM use AS u LEFT JOIN med AS m ON m.actor = u.actor
+    WHERE (u.last_time >= window_start AND u.last_time < window_end)
+      AND (u.reqs >= greatest(1000, 10 * coalesce(m.med_reqs, 0))
+           OR (m.actor IS NULL AND u.endpoints >= 5))
+  ),
+  findings AS (
+    SELECT event_time, actor,
+           CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           src_ip, kind, events, endpoints
+    FROM (SELECT * FROM first_gpu UNION ALL SELECT * FROM serving)
   )
   SELECT * FROM findings;
 
@@ -730,6 +837,83 @@ RETURN
     JOIN previous AS p ON p.credential = c.credential
     LEFT JOIN ip_seen AS s ON s.credential = c.credential AND s.src_ip = c.src_ip
     WHERE datediff(c.reactivated_at, p.previous_use) >= CASE WHEN c.credential_type = 'pat' THEN 30 ELSE 90 END
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
+-- detect_foreign_catalog_federation_abuse: generated from lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml
+-- Lakehouse Federation abuse -- a foreign catalog created and deleted within
+-- minutes, a first-time foreign catalog creator, or federated queries against
+-- the provider's credential and user metadata.
+-- Marker exclusion: the exclusion below applies only to the identity that runs the function
+-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its
+-- run-as principal. A marker in a statement from anyone else does not hide it.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_foreign_catalog_federation_abuse(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  src_ip                       STRING     COMMENT 'src_ip (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  kind                         STRING     COMMENT 'kind (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  catalog                      STRING     COMMENT 'catalog (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  connection                   STRING     COMMENT 'connection (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  lifetime_minutes             DOUBLE     COMMENT 'lifetime_minutes (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)',
+  first_catalog_create         BOOLEAN    COMMENT 'first_catalog_create (see lakewatch/rules/cwdf_foreign_catalog_federation_abuse.yaml output)'
+)
+COMMENT 'Lakehouse Federation abuse -- a foreign catalog created and deleted within minutes, a first-time foreign catalog creator, or federated queries against the provider''s credential and user metadata. MITRE T1021.007, T1087.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_foreign_catalog_federation_abuse. Use for: Lakehouse Federation abuse, foreign catalog created and deleted, federated query of credentials, first foreign catalog.'
+RETURN
+  WITH c AS (
+    SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.user_agent, a.event_time AS created,
+           a.request_params['name'] AS catalog, a.request_params['connection_name'] AS connection
+    FROM system.access.audit AS a
+    WHERE a.service_name = 'unityCatalog' AND a.action_name = 'createCatalog' AND a.response.status_code = 200
+      AND a.request_params['connection_name'] IS NOT NULL
+      AND (a.event_time >= window_start AND a.event_time < window_end)
+  ),
+  d AS (
+    SELECT x.user_identity.email AS actor, coalesce(x.request_params['name_arg'], x.request_params['name']) AS catalog,
+           min(x.event_time) AS deleted
+    FROM system.access.audit AS x
+    WHERE x.service_name = 'unityCatalog' AND x.action_name = 'deleteCatalog' AND (x.event_time >= window_start AND x.event_time < window_end)
+    GROUP BY 1, 2
+  ),
+  prior AS (
+    SELECT DISTINCT y.user_identity.email AS actor
+    FROM system.access.audit AS y
+    WHERE y.service_name = 'unityCatalog' AND y.action_name = 'createCatalog'
+      AND y.event_time >= (window_start - INTERVAL 45990 MINUTES) AND y.event_time < (window_start - INTERVAL 30 MINUTES)
+  ),
+  churn AS (
+    SELECT coalesce(d.deleted, c.created) AS event_time, c.actor, c.src_ip, c.catalog, c.connection,
+           round((unix_timestamp(d.deleted) - unix_timestamp(c.created)) / 60, 1) AS lifetime_minutes,
+           p.actor IS NULL AS first_catalog_create,
+           CASE WHEN d.deleted <= c.created + INTERVAL 15 MINUTES THEN 'create_delete_churn' ELSE 'first_foreign_catalog' END AS kind
+    FROM c
+    LEFT JOIN d ON d.actor = c.actor AND d.catalog = c.catalog AND d.deleted >= c.created
+    LEFT JOIN prior AS p ON p.actor = c.actor
+    WHERE d.deleted <= c.created + INTERVAL 15 MINUTES OR p.actor IS NULL
+  ),
+  provider_meta AS (
+    SELECT max(q.start_time) AS event_time, q.executed_by AS actor, CAST(NULL AS STRING) AS src_ip,
+           CAST(NULL AS STRING) AS catalog, CAST(NULL AS STRING) AS connection,
+           CAST(NULL AS DOUBLE) AS lifetime_minutes, CAST(NULL AS BOOLEAN) AS first_catalog_create,
+           'provider_metadata_query' AS kind
+    FROM system.query.history AS q
+    WHERE (q.start_time >= window_start AND q.start_time < window_end)
+      AND upper(coalesce(q.statement_text, '')) RLIKE 'ACCOUNT_USAGE[.](SECRETS|CREDENTIALS|USERS|QUERY_HISTORY|GRANTS_TO_USERS)'
+      -- the rule runner's own text is not a provider-metadata read; the marker counts only for the run-as principal
+      AND NOT (q.executed_by = current_user() AND upper(coalesce(q.statement_text, '')) LIKE '%PROVIDER_METADATA_QUERY%')
+    GROUP BY q.executed_by
+  ),
+  findings AS (
+    SELECT event_time, actor,
+           CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           src_ip, kind, catalog, connection, lifetime_minutes, first_catalog_create
+    FROM (SELECT * FROM churn UNION ALL SELECT * FROM provider_meta)
   )
   SELECT * FROM findings;
 
@@ -1442,6 +1626,133 @@ RETURN
              CASE WHEN s.is_first_time THEN 'first_time' END), x -> x IS NOT NULL)) AS reasons
     FROM flagged AS s
     WHERE s.is_breadth OR s.is_refusals OR s.is_multi_workspace OR s.is_first_time
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
+-- detect_sql_burst_new_client_or_volume: generated from lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml
+-- SQL statements from a client application new to the principal, statement or
+-- row volume far above its own baseline, or a bulk-dump shape (hash-sharded
+-- reads).
+-- Marker exclusion: the exclusion below applies only to the identity that runs the function
+-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its
+-- run-as principal. A marker in a statement from anyone else does not hide it.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_sql_burst_new_client_or_volume(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  client                       STRING     COMMENT 'client (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  hr                           TIMESTAMP  COMMENT 'hr (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  statements                   BIGINT     COMMENT 'statements (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  warehouses                   BIGINT     COMMENT 'warehouses (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  rows_out                     BIGINT     COMMENT 'rows_out (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  bytes_read                   BIGINT     COMMENT 'bytes_read (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  hash_shards                  BIGINT     COMMENT 'hash_shards (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  new_client                   BOOLEAN    COMMENT 'new_client (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)',
+  p99_statements               DOUBLE     COMMENT 'p99_statements (see lakewatch/rules/cwdf_sql_burst_new_client_or_volume.yaml output)'
+)
+COMMENT 'SQL statements from a client application new to the principal, statement or row volume far above its own baseline, or a bulk-dump shape (hash-sharded reads). MITRE T1567, T1213. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_sql_burst_new_client_or_volume. Use for: SQL from a new client, unusual query volume, bulk data dump by SQL, rows read spike, hash sharded reads.'
+RETURN
+  WITH h AS (
+    SELECT executed_by, coalesce(client_application, 'unknown') AS client, date_trunc('HOUR', start_time) AS hr,
+           count(*) AS statements, count(DISTINCT compute.warehouse_id) AS warehouses,
+           sum(produced_rows) AS rows_out, sum(read_bytes) AS bytes_read,
+           count_if(lower(statement_text) RLIKE 'pmod\\s*[(]\\s*(xx)?hash(64)?[(]') AS hash_shards,
+           max(start_time) AS last_time
+    FROM system.query.history
+    WHERE start_time >= (window_start - INTERVAL 45990 MINUTES) AND start_time < window_end
+      AND executed_by IS NOT NULL
+      -- This rule's own text, run by the Lakewatch rule runner, is not a bulk dump. The marker counts only for the
+      -- rules' run-as principal, so a comment can't hide a dump.
+      AND NOT (executed_by = current_user() AND lower(coalesce(statement_text, '')) LIKE '%hash_shards%')
+    GROUP BY executed_by, coalesce(client_application, 'unknown'), date_trunc('HOUR', start_time)
+  ),
+  p AS (
+    SELECT executed_by, percentile(statements, 0.99) AS p99_statements, percentile(rows_out, 0.99) AS p99_rows
+    FROM h WHERE hr < (window_start - INTERVAL 30 MINUTES) GROUP BY executed_by
+  ),
+  c AS (SELECT DISTINCT executed_by, client FROM h WHERE hr < (window_start - INTERVAL 30 MINUTES)),
+  aged AS (SELECT executed_by FROM h GROUP BY executed_by HAVING min(hr) < (window_start - INTERVAL 9990 MINUTES)),
+  findings AS (
+    SELECT h.last_time AS event_time, h.executed_by AS actor,
+           CASE WHEN h.executed_by RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           h.client AS client, h.hr AS hr, h.statements AS statements, h.warehouses AS warehouses,
+           h.rows_out AS rows_out, h.bytes_read AS bytes_read, h.hash_shards AS hash_shards,
+           c.client IS NULL AS new_client, round(coalesce(p.p99_statements, 0), 1) AS p99_statements
+    FROM h
+    LEFT JOIN p ON p.executed_by = h.executed_by
+    LEFT JOIN c ON c.executed_by = h.executed_by AND c.client = h.client
+    WHERE (h.last_time >= window_start AND h.last_time < window_end)
+      AND ((c.client IS NULL AND h.statements >= 20 AND h.executed_by IN (SELECT executed_by FROM aged))
+           OR (h.executed_by IN (SELECT executed_by FROM aged) AND h.statements > greatest(500, 10 * coalesce(p.p99_statements, 0)))
+           OR (h.executed_by IN (SELECT executed_by FROM aged) AND h.rows_out > 10 * coalesce(p.p99_rows, 0) AND h.statements >= 20)
+           OR h.hash_shards >= 10)
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
+-- detect_sql_credential_hunting: generated from lakewatch/rules/cwdf_sql_credential_hunting.yaml
+-- SQL that hunts for credentials -- information_schema searches for
+-- credential-named tables or columns, SELECTs of credential columns,
+-- read_files() content greps for key formats, or repeated secret() calls.
+-- Marker exclusion: the exclusion below applies only to the identity that runs the function
+-- (current_user(): the analyst, or the notebook runner). The Lakewatch rule applies it to its
+-- run-as principal. A marker in a statement from anyone else does not hide it.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_sql_credential_hunting(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  client_application           STRING     COMMENT 'client_application (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  hr                           TIMESTAMP  COMMENT 'hr (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  schema_searches              BIGINT     COMMENT 'schema_searches (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  credential_selects           BIGINT     COMMENT 'credential_selects (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  read_files_greps             BIGINT     COMMENT 'read_files_greps (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  secret_fn_calls              BIGINT     COMMENT 'secret_fn_calls (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  statement_ids                STRING     COMMENT 'statement_ids (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)',
+  first_time                   TIMESTAMP  COMMENT 'first_time (see lakewatch/rules/cwdf_sql_credential_hunting.yaml output)'
+)
+COMMENT 'SQL that hunts for credentials -- information_schema searches for credential-named tables or columns, SELECTs of credential columns, read_files() content greps for key formats, or repeated secret() calls. MITRE T1552, T1083. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_sql_credential_hunting. Use for: searching tables for passwords, information_schema credential search, SELECT of credential columns, read_files grep for keys, secret() calls in SQL.'
+RETURN
+  WITH q AS (
+    SELECT executed_by, client_application, start_time, statement_id, lower(statement_text) AS t
+    FROM system.query.history
+    WHERE (start_time >= window_start AND start_time < window_end)
+      AND statement_text IS NOT NULL
+      -- This rule's own text, run by the Lakewatch rule runner, is not a hunt. The marker counts only for the
+      -- rules' run-as principal, so a comment can't hide a hunt. Add other tools to the allow-list table.
+      AND NOT (executed_by = current_user() AND lower(statement_text) LIKE '%schema_searches%')
+  ),
+  scored AS (
+    SELECT executed_by, client_application, date_trunc('HOUR', start_time) AS hr,
+           count_if(t LIKE '%information_schema%'
+                    AND t RLIKE '(secret|passw|api_?key|private_key|access_key|client_secret|refresh_token|credential|token)'
+                    AND t RLIKE '\\b(like|rlike|ilike|regexp)\\b') AS schema_searches,
+           count_if(t RLIKE 'select\\s[^;]*\\b(password|passwd|api_key|apikey|access_key|client_secret)\\b') AS credential_selects,
+           count_if(t LIKE '%read_files(%'
+                    AND t RLIKE '(dapi|akia|ghp_|sk-|secret|passw|token|account_?key|private key|jdbc:)') AS read_files_greps,
+           count_if(t RLIKE '\\bsecret\\s*\\(') AS secret_fn_calls,
+           min(start_time) AS first_time, max(start_time) AS event_time,
+           concat_ws(', ', slice(array_sort(collect_set(statement_id)), 1, 10)) AS statement_ids
+    FROM q
+    GROUP BY executed_by, client_application, date_trunc('HOUR', start_time)
+  ),
+  findings AS (
+    SELECT event_time, executed_by AS actor,
+           CASE WHEN executed_by RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           client_application, hr, schema_searches, credential_selects, read_files_greps, secret_fn_calls,
+           statement_ids, first_time
+    FROM scored
+    WHERE schema_searches + credential_selects + read_files_greps >= 1 OR secret_fn_calls >= 3
   )
   SELECT * FROM findings;
 

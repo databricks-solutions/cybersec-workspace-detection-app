@@ -83,6 +83,26 @@
       "author": "Arun Pamulapati - Databricks"
     },
     {
+      "name": "Audit Log Self Read",
+      "function_name": "audit_log_self_read",
+      "sql_function_name": "detect_audit_log_self_read",
+      "source_notebook": "base/detections/behavioral/audit_log_self_read.py",
+      "category": "behavioral",
+      "description": "A principal with no read of the audit log in the 90 days before starts reading system.access.audit.",
+      "objective": "An actor holding a credential checks what the customer can see. Daily, from system.access.table_lineage, the rule reports a principal that read system.access.audit in the run window and had no such read in the 90 days before. Reading system tables is common, so add security and platform staff and the Lakewatch run-as principal to the allow-list table; pair a hit with other alerts on the same principal (escalate when another alert fires within 24 hours). Reads of an exported audit table or volume through read_files() are not in lineage. False positives: new security staff, SIEM onboarding, new dashboards.",
+      "severity": "low",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1518.Software_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.table_lineage"
+      ],
+      "uuid": "98ce2219-df30-576b-bfa5-98af73c622da",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
       "name": "Bulk Notebook Export",
       "function_name": "bulk_notebook_export",
       "sql_function_name": "detect_bulk_notebook_export",
@@ -122,6 +142,27 @@
         "system.access.audit"
       ],
       "uuid": "ec65efcd-e37d-568f-ba5f-eb83705247ad",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "Compute Serving Resource Abuse",
+      "function_name": "compute_serving_resource_abuse",
+      "sql_function_name": "detect_compute_serving_resource_abuse",
+      "source_notebook": "base/detections/behavioral/compute_serving_resource_abuse.py",
+      "category": "behavioral",
+      "description": "Compute or model-serving resource abuse -- a principal's first GPU cluster or GPU serving endpoint, or a model-serving requester far above its own daily median or fanning out over many endpoints.",
+      "objective": "Stolen credentials are monetised by cryptomining and by reselling model access. Daily, the rule reports a principal with no GPU compute in the 32 days before that creates a GPU cluster (gpu runtimes, Standard_N*, g4-6, p3-5, a2/g2 node types) or a GPU serving endpoint; and, from system.serving.endpoint_usage, a requester with at least 1000 requests in the day and 10 times its daily median of the 32 days before, or a requester with no history that calls at least 5 distinct served entities. False positives: an ML team starting GPU work; a new GenAI app or batch job.",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1496.Resource_Hijacking"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit",
+        "system.serving.endpoint_usage"
+      ],
+      "uuid": "c392e5a3-dcfb-513f-a975-a971b7a351c7",
       "author": "Arun Pamulapati - Databricks"
     },
     {
@@ -251,6 +292,28 @@
       ],
       "uuid": "b6500154-4635-43e4-b1fd-a2b59791a4bc",
       "author": "David Veuve - Databricks"
+    },
+    {
+      "name": "Foreign Catalog Federation Abuse",
+      "function_name": "foreign_catalog_federation_abuse",
+      "sql_function_name": "detect_foreign_catalog_federation_abuse",
+      "source_notebook": "base/detections/behavioral/foreign_catalog_federation_abuse.py",
+      "category": "behavioral",
+      "description": "Lakehouse Federation abuse -- a foreign catalog created and deleted within minutes, a first-time foreign catalog creator, or federated queries against the provider's credential and user metadata.",
+      "objective": "Federation connections hold credentials to external systems; an actor uses them to reach data and identity outside Databricks. In the run window the rule reports: a foreign catalog (createCatalog with a connection_name) deleted within 15 minutes of creation by the same principal (vend the connection's credentials, clean up); a foreign catalog created by a principal with no createCatalog in the 32 days before; and query-history statements that read provider metadata views (ACCOUNT_USAGE SECRETS, CREDENTIALS, USERS, QUERY_HISTORY, GRANTS_TO_USERS). False positives: Terraform test runs; data platform teams auditing the provider through federation.",
+      "severity": "high",
+      "fidelity": "high",
+      "taxonomy": [
+        "MITRE.T1021.Remote_Services",
+        "MITRE.T1087.Account_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.access.audit",
+        "system.query.history"
+      ],
+      "uuid": "5794cf80-fa7a-580a-82cc-e942deba0264",
+      "author": "Arun Pamulapati - Databricks"
     },
     {
       "name": "Group Created",
@@ -476,6 +539,48 @@
         "system.access.audit"
       ],
       "uuid": "5871e8fb-7483-5366-8c0e-ce40b2e8b721",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "SQL Burst New Client Or Volume",
+      "function_name": "sql_burst_new_client_or_volume",
+      "sql_function_name": "detect_sql_burst_new_client_or_volume",
+      "source_notebook": "base/detections/behavioral/sql_burst_new_client_or_volume.py",
+      "category": "behavioral",
+      "description": "SQL statements from a client application new to the principal, statement or row volume far above its own baseline, or a bulk-dump shape (hash-sharded reads).",
+      "objective": "SQL over a warehouse is a main exfiltration path, and system.query.history is the only system table that sees it: the audit log has no row for most Statement Execution API reads. Per principal (executed_by), client application and hour in the run window, the rule reports: at least 20 statements through a client the principal never used in the 32 days before (for example the Statement Execution API from curl or urllib where its history is a JDBC/ODBC driver or a BI tool); more statements than both 500 and 10 times its 99th-percentile hour; at least 20 statements returning more rows than 10 times its 99th-percentile hour; or at least 10 hash-sharded statements (pmod(xxhash64(...))), a bulk-dump pattern. All arms but the last need at least 7 days of history for the principal: a new principal's first runs have no baseline. Statement text is only counted, never returned. query.history has no source IP; correlate with the principal's token logins in the same minutes. False positives: a new BI tool or driver; a backfill job.",
+      "severity": "high",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1567.Exfiltration_Over_Web_Service",
+        "MITRE.T1213.Data_from_Information_Repositories"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.query.history"
+      ],
+      "uuid": "298e32de-8c9c-564a-8729-32a0c843382c",
+      "author": "Arun Pamulapati - Databricks"
+    },
+    {
+      "name": "SQL Credential Hunting",
+      "function_name": "sql_credential_hunting",
+      "sql_function_name": "detect_sql_credential_hunting",
+      "source_notebook": "base/detections/behavioral/sql_credential_hunting.py",
+      "category": "behavioral",
+      "description": "SQL that hunts for credentials -- information_schema searches for credential-named tables or columns, SELECTs of credential columns, read_files() content greps for key formats, or repeated secret() calls.",
+      "objective": "Credential hunting through SQL. Reads system.query.history. Per principal, client application and hour in the run window, the rule counts statements that search information_schema with LIKE/RLIKE/ILIKE for secret, password, token, api_key, private_key, access_key or credential; select a password, api_key, access_key or client_secret column; grep file contents through read_files() for key formats (dapi, AKIA, ghp_, sk-, private key, jdbc:); and call secret(). It reports one hunting statement, or at least 3 statements that call secret(). Statement text is used to classify and never returned: it can hold the values found. False positives: data-governance and classification scanners on a schedule (add their principals to the allow-list table).",
+      "severity": "medium",
+      "fidelity": "medium",
+      "taxonomy": [
+        "MITRE.T1552.Unsecured_Credentials",
+        "MITRE.T1083.File_and_Directory_Discovery"
+      ],
+      "false_positives": "see objective",
+      "source_tables": [
+        "system.query.history"
+      ],
+      "uuid": "f6e17f1b-1300-5558-b974-28b7b0de4489",
       "author": "Arun Pamulapati - Databricks"
     },
     {
@@ -1163,21 +1268,23 @@
     }
   ],
   "summary": {
-    "total": 56,
+    "total": 61,
     "skipped": 0,
     "by_category": {
-      "behavioral": 36,
+      "behavioral": 41,
       "event-based": 20
     },
     "by_severity": {
-      "high": 26,
-      "low": 21,
-      "medium": 9
+      "high": 28,
+      "low": 22,
+      "medium": 11
     },
     "source_tables": [
       "system.access.audit",
       "system.access.inbound_network",
-      "system.query.history"
+      "system.access.table_lineage",
+      "system.query.history",
+      "system.serving.endpoint_usage"
     ]
   }
 }

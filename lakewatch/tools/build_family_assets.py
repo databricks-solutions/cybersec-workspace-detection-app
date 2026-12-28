@@ -72,18 +72,23 @@ FIDELITY = {"FIDELITY_HIGH": "high", "FIDELITY_MEDIUM": "medium", "FIDELITY_INVE
 USE_FOR = {
     "anomalous_credential_minting": "new PAT created from a new IP, service principal minted its own token, token with no expiry, long-lived token created, OAuth secret created, suspicious token creation, credential minting",
     "api_cluster_privileged_or_ephemeral": "cluster created over the API with an instance profile, cluster with no isolation, storage keys in cluster config, cluster created and deleted quickly, ephemeral cluster, privileged cluster",
+    "audit_log_self_read": "who started reading the audit log, attacker reading system.access.audit, first read of audit logs, reconnaissance of logging",
     "command_execution_api_public_ip": "remote command execution, Command Execution API from a public IP, commands run over the API, new IP running commands",
+    "compute_serving_resource_abuse": "GPU cluster created, cryptomining, resource abuse, model serving abuse, serving requests spike, first GPU endpoint",
     "credential_new_network_and_client": "token used from a new network, PAT used from a new client, stolen token, credential used from an unusual place, OAuth secret used from new IP",
     "credential_pivot_same_source": "credential pivot, token used from the IP that read secrets, revoked token still used, attacker switched credentials, harvested credentials used",
     "denied_privileged_action_burst": "many permission denied errors, refused admin actions, privilege escalation attempts, self-grant attempt, failed creates across workspaces",
     "discovery_breadth_or_novel_actions": "discovery activity, reconnaissance, user enumerating many services, new kinds of actions, account survey",
     "dormant_credential_reactivation": "dormant token used again, idle service principal reactivated, old PAT came back, stale credential use",
+    "foreign_catalog_federation_abuse": "Lakehouse Federation abuse, foreign catalog created and deleted, federated query of credentials, first foreign catalog",
     "identity_provisioning_anomaly": "user provisioned outside SCIM, auto-provisioned user, new admin created by an API client, account re-enabled, identity created from a new IP",
     "offensive_code_in_commands": "instance metadata credential theft, reverse shell in a notebook, socket in a command, secret redaction bypass, offensive code, malicious notebook command",
     "one_new_ip_many_principals": "one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces",
     "refused_auth_spray": "failed logins across workspaces, token spray, IP access list denials from one source, brute force then success",
     "secret_bulk_read_burst": "bulk secret reads, secrets read in one hour, secret exfiltration, secrets read from outside Databricks",
     "secret_scope_enumeration": "secret scope enumeration, listing secrets across scopes, secret ACL listing, first time listing secrets",
+    "sql_burst_new_client_or_volume": "SQL from a new client, unusual query volume, bulk data dump by SQL, rows read spike, hash sharded reads",
+    "sql_credential_hunting": "searching tables for passwords, information_schema credential search, SELECT of credential columns, read_files grep for keys, secret() calls in SQL",
     "staged_code_one_time_run": "code uploaded and run once, one-time job run, create and run job then delete, staged payload, run output fetched",
     "suspicious_client_user_agent": "browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential",
     "token_multi_network_rotation": "token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s",
@@ -381,7 +386,8 @@ def build(root: Path = ROOT) -> dict[Path, str]:
               "-- Lakewatch run (90 minutes for hourly rules, 25 hours for daily ones) is the\n"
               "-- rule's own result before its allow-list.\n"
               "--\n"
-              "-- Reads system.access.audit.\n"
+              "-- Reads system.access.audit, and for some functions system.query.history,\n"
+              "-- system.serving.endpoint_usage or system.access.table_lineage.\n"
               "-- =============================================================================\n\n")
     sql = header + "\n".join(function_sql(r, columns[r["rule_name"]]) for r in rules)
     out = {root / FUNCTIONS_SQL.relative_to(ROOT): sql,
