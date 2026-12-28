@@ -102,8 +102,9 @@ RETURN
 -- -----------------------------------------------------------------------------
 -- detect_api_cluster_privileged_or_ephemeral: generated from lakewatch/rules/cwdf_api_cluster_privileged_or_ephemeral.yaml
 -- A cluster created or edited over the API with privilege-bearing
--- configuration -- instance profiles, no isolation, literal storage keys -- or
--- created and permanently deleted within the hour.
+-- configuration -- instance profiles, no isolation created by a service
+-- principal or from a public address, literal storage keys -- or created and
+-- permanently deleted within the hour.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_api_cluster_privileged_or_ephemeral(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -122,7 +123,7 @@ RETURNS TABLE (
   short_lived                  BIGINT     COMMENT 'short_lived (see lakewatch/rules/cwdf_api_cluster_privileged_or_ephemeral.yaml output)',
   clusters                     STRING     COMMENT 'clusters (see lakewatch/rules/cwdf_api_cluster_privileged_or_ephemeral.yaml output)'
 )
-COMMENT 'A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation, literal storage keys -- or created and permanently deleted within the hour. MITRE T1078.004, T1578.002. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_api_cluster_privileged_or_ephemeral. Use for: cluster created over the API with an instance profile, cluster with no isolation, storage keys in cluster config, cluster created and deleted quickly, ephemeral cluster, privileged cluster.'
+COMMENT 'A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation created by a service principal or from a public address, literal storage keys -- or created and permanently deleted within the hour. MITRE T1078.004, T1578.002. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_api_cluster_privileged_or_ephemeral. Use for: cluster created over the API with an instance profile, cluster with no isolation, storage keys in cluster config, cluster created and deleted quickly, ephemeral cluster, privileged cluster.'
 RETURN
   WITH c AS (
     SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.user_agent, a.event_time,
@@ -167,7 +168,9 @@ RETURN
            concat_ws(', ', slice(array_sort(collect_set(c.cluster_id)), 1, 5)) AS clusters
     FROM c LEFT JOIN d ON d.cluster_id = c.cluster_id
     GROUP BY c.actor, c.src_ip
-    HAVING count(DISTINCT c.instance_profile) >= 3 OR count_if(c.dsm = 'NONE') > 0 OR count_if(c.literal_key) > 0
+    HAVING count(DISTINCT c.instance_profile) >= 3
+        OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))
+        OR count_if(c.literal_key) > 0
         OR count_if(d.deleted_at <= c.event_time + INTERVAL 60 MINUTES) > 0
   )
   SELECT * FROM findings;
@@ -670,8 +673,9 @@ RETURN
 
 -- -----------------------------------------------------------------------------
 -- detect_discovery_breadth_or_novel_actions: generated from lakewatch/rules/cwdf_discovery_breadth_or_novel_actions.yaml
--- One principal suddenly surveys many surfaces -- several discovery families
--- from a new source IP, or several discovery actions it has never performed.
+-- One principal suddenly surveys many surfaces -- five or more discovery
+-- families from a new source IP, or several discovery actions it has never
+-- performed.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_discovery_breadth_or_novel_actions(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -689,7 +693,7 @@ RETURNS TABLE (
   actions                      STRING     COMMENT 'actions (see lakewatch/rules/cwdf_discovery_breadth_or_novel_actions.yaml output)',
   first_time                   TIMESTAMP  COMMENT 'first_time (see lakewatch/rules/cwdf_discovery_breadth_or_novel_actions.yaml output)'
 )
-COMMENT 'One principal suddenly surveys many surfaces -- several discovery families from a new source IP, or several discovery actions it has never performed. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_discovery_breadth_or_novel_actions. Use for: discovery activity, reconnaissance, user enumerating many services, new kinds of actions, account survey.'
+COMMENT 'One principal suddenly surveys many surfaces -- five or more discovery families from a new source IP, or several discovery actions it has never performed. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_discovery_breadth_or_novel_actions. Use for: discovery activity, reconnaissance, user enumerating many services, new kinds of actions, account survey.'
 RETURN
   WITH ev AS (
     SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.service_name, a.action_name,
@@ -769,7 +773,7 @@ RETURN
            actions,
            first_time
     FROM scored
-    WHERE (families >= 3 AND new_ip)
+    WHERE (families >= 5 AND new_ip)
        OR (new_action_types >= 3 AND (actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR non_browser))
   )
   SELECT * FROM findings;
@@ -1287,7 +1291,7 @@ RETURN
            concat_ws(', ', slice(array_sort(collect_set(principal)), 1, 10)) AS principal_list,
            max_by(user_agent, event_time) AS user_agent
     FROM refused GROUP BY src_ip
-    HAVING count(DISTINCT workspace_id) >= 3 OR count(*) >= 5
+    HAVING count(DISTINCT workspace_id) >= 3 OR (count(DISTINCT workspace_id) >= 2 AND count(*) >= 5)
   ),
   findings AS (
     SELECT s.last_refused AS event_time, s.principal_list AS actor,
@@ -2130,7 +2134,11 @@ RETURN
 -- A change that opens data beyond its boundary -- metastore external access
 -- toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all
 -- account users, a Delta Sharing share or recipient created, or a Lakebase
--- superuser role.
+-- superuser role. The cost of the tuning is that a service principal's ALL
+-- PRIVILEGES or MANAGE grant is not reported (routine automation), so
+-- SP-initiated ALL PRIVILEGES grants are not seen here. A user's ALL
+-- PRIVILEGES or MANAGE grant, and an SP's or user's EXTERNAL_USE grant, still
+-- reports.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_uc_privilege_or_exposure_change(
   window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -2148,7 +2156,7 @@ RETURNS TABLE (
   change_kind                  STRING     COMMENT 'change_kind (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
   securable                    STRING     COMMENT 'securable (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)'
 )
-COMMENT 'A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser.'
+COMMENT 'A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal''s ALL PRIVILEGES or MANAGE grant is not reported (routine automation), so SP-initiated ALL PRIVILEGES grants are not seen here. A user''s ALL PRIVILEGES or MANAGE grant, and an SP''s or user''s EXTERNAL_USE grant, still reports. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser.'
 RETURN
   WITH findings AS (
     SELECT a.event_time AS event_time, a.user_identity.email AS actor,

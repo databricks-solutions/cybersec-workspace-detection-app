@@ -1391,7 +1391,9 @@
           "             concat_ws(', ', slice(array_sort(collect_set(c.cluster_id)), 1, 5)) AS clusters\n",
           "      FROM c LEFT JOIN d ON d.cluster_id = c.cluster_id\n",
           "      GROUP BY c.actor, c.src_ip\n",
-          "      HAVING count(DISTINCT c.instance_profile) >= 3 OR count_if(c.dsm = 'NONE') > 0 OR count_if(c.literal_key) > 0\n",
+          "      HAVING count(DISTINCT c.instance_profile) >= 3\n",
+          "          OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))\n",
+          "          OR count_if(c.literal_key) > 0\n",
           "          OR count_if(d.deleted_at <= c.event_time + INTERVAL 60 MINUTES) > 0\n",
           "    )\n",
           "    SELECT * FROM findings\n",
@@ -1418,7 +1420,7 @@
           }
         ],
         "usage_guidance": [
-          "A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation, literal storage keys -- or created and permanently deleted within the hour. MITRE T1078.004, T1578.002. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_api_cluster_privileged_or_ephemeral. Use for: cluster created over the API with an instance profile, cluster with no isolation, storage keys in cluster config, cluster created and deleted quickly, ephemeral cluster, privileged cluster."
+          "A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation created by a service principal or from a public address, literal storage keys -- or created and permanently deleted within the hour. MITRE T1078.004, T1578.002. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_api_cluster_privileged_or_ephemeral. Use for: cluster created over the API with an instance profile, cluster with no isolation, storage keys in cluster config, cluster created and deleted quickly, ephemeral cluster, privileged cluster."
         ]
       },
       {
@@ -2242,7 +2244,7 @@
           }
         ],
         "usage_guidance": [
-          "A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser."
+          "A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported (routine automation), so SP-initiated ALL PRIVILEGES grants are not seen here. A user's ALL PRIVILEGES or MANAGE grant, and an SP's or user's EXTERNAL_USE grant, still reports. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser."
         ]
       },
       {
@@ -3680,7 +3682,7 @@
           "             actions,\n",
           "             first_time\n",
           "      FROM scored\n",
-          "      WHERE (families >= 3 AND new_ip)\n",
+          "      WHERE (families >= 5 AND new_ip)\n",
           "         OR (new_action_types >= 3 AND (actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR non_browser))\n",
           "    )\n",
           "    SELECT * FROM findings\n",
@@ -3707,7 +3709,7 @@
           }
         ],
         "usage_guidance": [
-          "One principal suddenly surveys many surfaces -- several discovery families from a new source IP, or several discovery actions it has never performed. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_discovery_breadth_or_novel_actions. Use for: discovery activity, reconnaissance, user enumerating many services, new kinds of actions, account survey."
+          "One principal suddenly surveys many surfaces -- five or more discovery families from a new source IP, or several discovery actions it has never performed. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_discovery_breadth_or_novel_actions. Use for: discovery activity, reconnaissance, user enumerating many services, new kinds of actions, account survey."
         ]
       },
       {
@@ -5150,7 +5152,7 @@
           "             concat_ws(', ', slice(array_sort(collect_set(principal)), 1, 10)) AS principal_list,\n",
           "             max_by(user_agent, event_time) AS user_agent\n",
           "      FROM refused GROUP BY src_ip\n",
-          "      HAVING count(DISTINCT workspace_id) >= 3 OR count(*) >= 5\n",
+          "      HAVING count(DISTINCT workspace_id) >= 3 OR (count(DISTINCT workspace_id) >= 2 AND count(*) >= 5)\n",
           "    ),\n",
           "    findings AS (\n",
           "      SELECT s.last_refused AS event_time, s.principal_list AS actor,\n",

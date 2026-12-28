@@ -22,19 +22,23 @@
 # MAGIC     name: UC Privilege Or Exposure Change
 # MAGIC     description: A change that opens data beyond its boundary -- metastore external access
 # MAGIC       toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users,
-# MAGIC       a Delta Sharing share or recipient created, or a Lakebase superuser role.
+# MAGIC       a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of
+# MAGIC       the tuning is that a service principal's ALL PRIVILEGES or MANAGE grant is not reported
+# MAGIC       (routine automation), so SP-initiated ALL PRIVILEGES grants are not seen here. A user's
+# MAGIC       ALL PRIVILEGES or MANAGE grant, and an SP's or user's EXTERNAL_USE grant, still reports.
 # MAGIC     objective: 'Each of these is rare and change-managed in normal operation. In the run window
 # MAGIC       the rule reports updateMetastore changing external_access_enabled; updatePermissions
 # MAGIC       that add an EXTERNAL_USE_* privilege (which lets outside engines vend credentials),
-# MAGIC       ALL_PRIVILEGES or MANAGE to a principal, or add any privilege to the principal ''account
-# MAGIC       users'' (privileges are matched as whole names in the add lists; a principal''s name
-# MAGIC       is never read as a privilege, and revokes do not count); createShare and createRecipient
-# MAGIC       (refused attempts included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER
-# MAGIC       or bypassrls, or refused. Databricks-internal control-plane services (by user agent,
-# MAGIC       from a private or absent source IP) and grants on the Databricks-managed system catalog
-# MAGIC       are excluded. An event feed: escalate when temporary credential vending or new-client
-# MAGIC       reads of the securable follow. False positives: planned platform changes (match them
-# MAGIC       to change tickets).'
+# MAGIC       ALL_PRIVILEGES or MANAGE to a principal (ALL_PRIVILEGES or MANAGE granted by a service
+# MAGIC       principal is not reported: service principals grant it routinely in automation), or
+# MAGIC       add any privilege to the principal ''account users'' (privileges are matched as whole
+# MAGIC       names in the add lists; a principal''s name is never read as a privilege, and revokes
+# MAGIC       do not count); createShare and createRecipient (refused attempts included); and Lakebase
+# MAGIC       createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or refused. Databricks-internal
+# MAGIC       control-plane services (by user agent, from a private or absent source IP) and grants
+# MAGIC       on the Databricks-managed system catalog are excluded. An event feed: escalate when
+# MAGIC       temporary credential vending or new-client reads of the securable follow. False positives:
+# MAGIC       planned platform changes (match them to change tickets).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     - MITRE.T1537.Transfer_Data_to_Cloud_Account

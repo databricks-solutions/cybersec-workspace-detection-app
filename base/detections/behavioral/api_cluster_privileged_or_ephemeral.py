@@ -21,23 +21,25 @@
 # MAGIC   detection:
 # MAGIC     name: API Cluster Privileged Or Ephemeral
 # MAGIC     description: A cluster created or edited over the API with privilege-bearing configuration
-# MAGIC       -- instance profiles, no isolation, literal storage keys -- or created and permanently
-# MAGIC       deleted within the hour.
+# MAGIC       -- instance profiles, no isolation created by a service principal or from a public address,
+# MAGIC       literal storage keys -- or created and permanently deleted within the hour.
 # MAGIC     objective: 'Actors create their own compute to reach the cloud role behind an instance
 # MAGIC       profile (then the metadata service), to escape Unity Catalog isolation, or to run a
 # MAGIC       tool briefly and erase it. Per principal and source IP in the run window, over clusters
 # MAGIC       create/edit by any client (Databricks'' own services, a service principal creating clusters
 # MAGIC       from a private source with the platform user agent, are excluded; a user agent alone
-# MAGIC       never excludes), the rule reports at least 3 distinct instance profiles, any cluster
-# MAGIC       with data_security_mode NONE, a storage credential in spark_conf given as a literal
-# MAGIC       value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*,
+# MAGIC       never excludes), the rule reports at least 3 distinct instance profiles, a cluster with
+# MAGIC       data_security_mode NONE when its creator is a service principal or its source address
+# MAGIC       is not private (a human''s no-isolation cluster from a private address is routine and
+# MAGIC       is not reported; a row with no source address does not match this arm), a storage credential
+# MAGIC       in spark_conf given as a literal value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*,
 # MAGIC       fs.s3a.secret.key, fs.s3a.access.key, the Google service-account private key; each key
 # MAGIC       is judged on its own, so a secret-scope reference on another key does not hide it),
 # MAGIC       or a cluster permanently deleted within 60 minutes of its creation. Job clusters are
 # MAGIC       not created this way and drop out by design. Instance profiles are AWS; Azure and GCP
 # MAGIC       equivalents are not covered. False positives: Terraform or platform automation creating
-# MAGIC       clusters (add them to the allow-list table); workspaces that still use no-isolation
-# MAGIC       clusters routinely.'
+# MAGIC       clusters (add them to the allow-list table); service principals and public-address users
+# MAGIC       on workspaces that still create no-isolation clusters routinely.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1578.Modify_Cloud_Compute_Infrastructure
@@ -119,7 +121,9 @@ def api_cluster_privileged_or_ephemeral(earliest: str = None, latest: str = None
                  concat_ws(', ', slice(array_sort(collect_set(c.cluster_id)), 1, 5)) AS clusters
           FROM c LEFT JOIN d ON d.cluster_id = c.cluster_id
           GROUP BY c.actor, c.src_ip
-          HAVING count(DISTINCT c.instance_profile) >= 3 OR count_if(c.dsm = 'NONE') > 0 OR count_if(c.literal_key) > 0
+          HAVING count(DISTINCT c.instance_profile) >= 3
+              OR (count_if(c.dsm = 'NONE') > 0 AND (c.actor RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' OR c.src_ip NOT RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'))
+              OR count_if(c.literal_key) > 0
               OR count_if(d.deleted_at <= c.event_time + INTERVAL 60 MINUTES) > 0
         )
         SELECT * FROM findings
