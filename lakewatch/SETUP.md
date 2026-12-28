@@ -252,7 +252,7 @@ classification + state and assigns the alert to you — approve only if you agre
 
 ## Step 9 — Deploy this repository's rules
 
-`lakewatch/rules/` holds 44 rules: 22 generated from this repository's detections (`cwda_*`) and 22 attack-family
+`lakewatch/rules/` holds 43 rules: 22 generated from this repository's detections (`cwda_*`) and 21 attack-family
 rules (`cwdf_*`, see [README](README.md#attack-family-rules-cwdf_)). Of the `cwda_*` rules, 15 cover detections the
 Content library does not have (session hijacking, token scanning, encoded commands, non-SSO logins, admin role
 grants, data movement, and more). Four replace Content library rules whose logic has a bug that this repository
@@ -302,7 +302,7 @@ rule you want to retire and delete it only after its alerts are no longer needed
 
 **Check:**
 ```bash
-databricks lakewatch list-rules <lakewatch_catalog> --profile <ws-profile> -o json   # the 44 cwda_* and cwdf_* rules
+databricks lakewatch list-rules <lakewatch_catalog> --profile <ws-profile> -o json   # the 43 cwda_* and cwdf_* rules
 ```
 Each rule gets its own job (**Jobs & Pipelines**, named `lakewatch-rule-batch-...`); its *Run as* is the service
 principal from Step 7. On our test workspace, rules deployed with `--enable` ran once within minutes of being

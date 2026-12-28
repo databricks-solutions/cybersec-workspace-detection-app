@@ -899,48 +899,6 @@
    "BIGINT"
   ]
  ],
- "cwdf_uc_privilege_or_exposure_change": [
-  [
-   "event_time",
-   "TIMESTAMP"
-  ],
-  [
-   "actor",
-   "STRING"
-  ],
-  [
-   "actor_kind",
-   "STRING"
-  ],
-  [
-   "src_ip",
-   "STRING"
-  ],
-  [
-   "user_agent",
-   "STRING"
-  ],
-  [
-   "workspace_id",
-   "STRING"
-  ],
-  [
-   "action",
-   "STRING"
-  ],
-  [
-   "status",
-   "INT"
-  ],
-  [
-   "change_kind",
-   "STRING"
-  ],
-  [
-   "securable",
-   "STRING"
-  ]
- ],
  "cwdf_workspace_export_burst": [
   [
    "event_time",

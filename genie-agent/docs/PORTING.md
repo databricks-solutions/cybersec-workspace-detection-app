@@ -51,7 +51,7 @@ calls them**, so all are SQL-portable today.
 | `02_identity_and_access.sql` | 15 | tokens, admin grants (account/workspace/metastore), user lifecycle, roles, passwords, MFA, groups, non-SSO + employee logon, SSO config |
 | `03_data_movement_and_secrets.sql` | 9 | storage credentials, COPY INTO, downloads, bulk notebook export, secrets discovery, credential scanners, token scanning, admin SQL spike, encoded command execution |
 | `04_sessions_and_config.sql` | 5 | session hijacking ×3, verbose-audit-logging evasion, workspace config |
-| `05_attack_families.sql` | 27 | generated from `lakewatch/rules/cwdf_*.yaml` by `lakewatch/tools/build_family_assets.py` (do not edit); one per attack-family rule |
+| `05_attack_families.sql` | 21 | generated from `lakewatch/rules/cwdf_*.yaml` by `lakewatch/tools/build_family_assets.py` (do not edit); one per attack-family rule |
 
 ### The investigation-triage asset (not a detection)
 

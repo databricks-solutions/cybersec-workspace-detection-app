@@ -7,7 +7,7 @@ table directly.
 | Path | What it is |
 |------|------------|
 | [`SETUP.md`](SETUP.md) | From a workspace with no Lakewatch to running rules: enablement, a locked-down environment, the run-as service principal, the Content library rules, this folder's rules, and investigation with Genie. Start here. |
-| `rules/` | 44 rule files: 22 generated from this repository's detections (`cwda_*`) and 22 attack-family rules (`cwdf_*`) |
+| `rules/` | 43 rule files: 22 generated from this repository's detections (`cwda_*`) and 21 attack-family rules (`cwdf_*`) |
 | `templates/` | A rule that needs data outside system tables (cloud storage access logs); copy it into `rules/` once that data is ingested |
 | `deploy.py` | Validates and deploys the rules (idempotent; leaves rules edited in the UI alone unless `--force`; creates the allow-list table; `--dry-run`, `--prune` disables orphans, `--prune-delete`, `--run-as`) |
 | `tools/build_rules.py` | Regenerates the `cwda_*` rules from `genie-agent/functions/` and the notebooks' metadata |
@@ -76,7 +76,7 @@ to turn off); two add thresholds.
 
 ## Attack-family rules (`cwdf_*`)
 
-These 22 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
+These 21 rules describe how credential-driven attacks on Databricks look in the audit log: each family is a
 behaviour that separates an attacker from normal activity (a credential used from a new network and client, one new
 IP signing in as many principals, secret harvesting, export sweeps, remote command execution, staged code, token
 rotation across networks, and so on). They are written directly as Lakewatch rules, mostly against each
@@ -106,7 +106,6 @@ and `uv run lakewatch/tools/backtest.py` to see what they would return on your d
 | `cwdf_temp_credential_vending_new_source` | Medium | 1h | T1530, T1567 | Temporary data-access credentials or download URLs issued in bulk, refused, or to a public IP and client new for the principal's credential vending. |
 | `cwdf_token_multi_network_rotation` | Medium | 1h | T1090, T1550 | One PAT or service principal credential authenticates from many networks in one run. |
 | `cwdf_uc_metadata_enumeration_burst` | Medium | 1h | T1526, T1619 | Unity Catalog metadata enumeration far above the principal's own baseline. |
-| `cwdf_uc_privilege_or_exposure_change` | High | 1h | T1098, T1537 | A change that opens data beyond its boundary. |
 | `cwdf_workspace_export_burst` | High | 1h | T1213, T1552, T1567 | Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported. |
 
 Family 22 (SQL result files downloaded from root storage by an unknown IP) needs your cloud storage access
