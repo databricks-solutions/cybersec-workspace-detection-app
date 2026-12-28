@@ -11,8 +11,9 @@ objective: >-
   listCatalogs, listSchemas, listTables, listTableSummaries, getTable, getInformationSchema,
   listStorageCredentials and listExternalLocations, the rule reports: more calls than both 200 and 10 times the
   principal's 99th-percentile bucket of the 32 days before; at least 100 distinct catalog.schema (from listTables,
-  listSchemas, listTableSummaries and getTable's full_name_arg; Databricks-internal temporary-table catalogs are not
-  counted) when the principal never touched more than 20 in a bucket before; or storage credential / external
+  listTableSummaries and getTable's full_name_arg; listSchemas adds to the call volume only, since it names a catalog
+  and no schema; Databricks-internal temporary-table catalogs are not counted) when the principal never touched more
+  than 20 in a bucket before; or storage credential / external
   location listings in at least 3 workspaces. Unity Catalog account-level rows carry workspace_id '0', so the
   workspace is read from request_params.workspace_id, and '0' is never counted as a workspace.
   The volume and breadth arms need at least 7 days of history for the principal (a new
