@@ -5,6 +5,8 @@
 # carries in-house OAuth sign-ins from several principals at service volume (Apps / serverless egress).
 # Planted: an SP's stolen token replayed 250 times from 192.0.2.60, plus one in-house sign-in with no principal (NULL).
 # The NULL is not a second principal, so 192.0.2.60 is not shared egress and the SP's commands fire.
+# Planted: a cluster-internal token used only from a private IPv6 unique-local address (fd00:1::5) by one principal; the
+# address is platform egress (private, cluster-internal), so the user's command there is not reported.
 rows:
 - t: -14400
   service_name: data-plane-router
@@ -132,6 +134,22 @@ rows:
   request_params:
     cluster_id: c6
     language: python
+- t: -400
+  action_name: tokenLogin
+  email: svc-int@corp.example
+  ip: 'fd00:1::5'
+  request_params:
+    tokenId: int-fd
+    authenticationMethod: API_INT_PAT_TOKEN
+- t: -12
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: ops@corp.example
+  ip: 'fd00:1::5'
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c7
+    language: python
 expect:
   hits:
   - actor: 55555555-6666-7777-8888-999999999999
@@ -146,5 +164,6 @@ expect:
     src_ip: 192.0.2.60
   misses:
   - actor: ide@corp.example
+  - actor: ops@corp.example
   - actor: job@corp.example
   - actor: 11111111-2222-3333-4444-555555555555

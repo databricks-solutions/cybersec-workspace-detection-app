@@ -165,6 +165,46 @@ rows:
   action_name: workspaceInHouseOAuthClientAuthentication
   email: app-b@corp.example
   ip: 198.18.0.32
+# Planted: a PAT whose third network is a private IPv6 address (fd00:1::9) that carries a cluster-internal token
+# from one principal. The address is platform egress, so only two of the token's new networks are outside.
+- t: -400
+  action_name: tokenLogin
+  email: svc-int2@corp.example
+  ip: 'fd00:1::9'
+  request_params:
+    tokenId: int-fd2
+    authenticationMethod: API_INT_PAT_TOKEN
+- t: -14400
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: 198.51.100.210
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -30
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: 'fd00:1::9'
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -29
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: 192.0.2.51
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
+- t: -28
+  action_name: tokenLogin
+  email: fdu@corp.example
+  ip: 198.18.0.52
+  user_agent: python-requests/2.32
+  request_params:
+    tokenId: t-fd
+    authenticationMethod: API_EXT_PAT_TOKEN
 expect:
   hits:
   - credential: t-rot
@@ -174,3 +214,4 @@ expect:
   misses:
   - credential: t-svc
   - credential: t-home
+  - credential: t-fd
