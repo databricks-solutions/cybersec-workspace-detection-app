@@ -1,5 +1,10 @@
 # Planted: a script creates a no-isolation cluster with an instance profile and deletes it in 30 minutes; a cluster with a
-# literal storage key. Near misses: a CLI cluster using a secret reference; a no-isolation cluster created in the UI.
+# literal storage key. Also planted: a secret reference on one storage key does not hide a literal S3 secret key on
+# another (create), and an edit that sets a literal Google service-account key.
+# Also: a mixed row (a suffixed storage key next to a secret reference), an unparseable spark_conf, an armeria user
+# agent from a private address by a user (evaluated) and by a service principal (excluded).
+# Near misses: a CLI cluster using a secret reference; a no-isolation cluster created in the UI; a cluster whose
+# storage keys are all references (a literal non-storage key does not count).
 rows:
 - t: -50
   service_name: clusters
@@ -42,6 +47,45 @@ rows:
 - t: -30
   service_name: clusters
   action_name: create
+  email: uma@corp.example
+  ip: 198.51.100.102
+  user_agent: Mozilla/5.0
+  result: '{"cluster_id": "c-ui"}'
+  request_params:
+    data_security_mode: NONE
+- t: -30
+  service_name: clusters
+  action_name: create
+  email: dan@corp.example
+  ip: 192.0.2.41
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-mask"}'
+  request_params:
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.azure.account.key.acct.dfs.core.windows.net": "{{secrets/s/k}}", "spark.hadoop.fs.s3a.secret.key": "PLAINTEXT-FIXTURE"}'
+- t: -30
+  service_name: clusters
+  action_name: edit
+  email: ed@corp.example
+  ip: 192.0.2.42
+  user_agent: databricks-cli/0.230
+  request_params:
+    cluster_id: c-edit
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.gs.auth.service.account.private.key": "LITERAL-FIXTURE", "spark.databricks.cluster.profile": "serverless"}'
+- t: -30
+  service_name: clusters
+  action_name: create
+  email: kim@corp.example
+  ip: 192.0.2.43
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-refs"}'
+  request_params:
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.azure.account.key.a.dfs.core.windows.net": "{{secrets/s/a}}", "fs.s3a.secret.key": "{{secrets/s/b}}", "spark.databricks.x": "literal-not-a-storage-key"}'
+- t: -30
+  service_name: clusters
+  action_name: create
   email: hider@corp.example
   ip: 198.51.100.103
   user_agent: databricks-cli/0.230
@@ -52,12 +96,33 @@ rows:
 - t: -30
   service_name: clusters
   action_name: create
-  email: uma@corp.example
-  ip: 198.51.100.102
-  user_agent: Mozilla/5.0
-  result: '{"cluster_id": "c-ui"}'
+  email: raw@corp.example
+  ip: 198.51.100.104
+  user_agent: databricks-cli/0.230
+  result: '{"cluster_id": "c-raw"}'
+  request_params:
+    data_security_mode: USER_ISOLATION
+    spark_conf: '{"fs.azure.account.key.x": "LITERAL",}'
+- t: -30
+  service_name: clusters
+  action_name: create
+  email: nina@corp.example
+  ip: 10.0.0.5
+  user_agent: armeria-cluster-manager
+  result: '{"cluster_id": "c-nina"}'
   request_params:
     data_security_mode: NONE
+    spark_conf: '{}'
+- t: -30
+  service_name: clusters
+  action_name: create
+  email: 11111111-2222-3333-4444-555555555555
+  ip: 10.0.0.6
+  user_agent: armeria-cluster-manager
+  result: '{"cluster_id": "c-platform"}'
+  request_params:
+    data_security_mode: NONE
+    spark_conf: '{}'
 expect:
   hits:
   - actor: mallory@corp.example
@@ -65,11 +130,21 @@ expect:
     short_lived: 1
   - actor: sam@corp.example
     literal_keys: 1
+  - actor: dan@corp.example
+    literal_keys: 1
+  - actor: hider@corp.example
+    literal_keys: 1
+  - actor: ed@corp.example
+    literal_keys: 1
   # A browser user agent no longer excludes a create: the caller sets it, so it would hide an API client.
   - actor: uma@corp.example
     no_isolation: 1
-  # A secret reference on one key does not hide a literal key on another (the old check excluded any row with one).
-  - actor: hider@corp.example
+  # The armeria user agent does not hide a user's own create from a private address: only a service principal is excluded.
+  - actor: nina@corp.example
+    no_isolation: 1
+  - actor: raw@corp.example
     literal_keys: 1
   misses:
   - actor: tia@corp.example
+  - actor: 11111111-2222-3333-4444-555555555555
+  - actor: kim@corp.example
