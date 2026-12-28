@@ -1,6 +1,7 @@
 # Planted: a principal with no breadth history lists tables in 120 schemas; an SP lists storage credentials in 3 workspaces;
 # an SP lists external locations in 3 workspaces through account-level rows (workspace_id '0', real id in request_params);
 # a principal reads getTable full_name_arg across 120 schemas.
+# Near miss: a principal with history that lists the schemas of 120 catalogs (listSchemas carries no schema): volume only.
 # Near misses: a crawler at its usual volume; account-level rows with no real workspace; getTable over 3 schemas;
 # Databricks-internal temp-table pushdowns.
 rows:
@@ -6216,6 +6217,127 @@ rows:
   ip: 10.0.0.8
   request_params:
     full_name_arg: __databricks_internal_catalog_temp_table_manager_1000.__databricks__internal__session_schema_119.lw_x119
+- {t: -11600, service_name: unityCatalog, action_name: listCatalogs, email: cat-lister@corp.example, ip: 10.0.0.9}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c0}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c1}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c2}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c3}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c4}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c5}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c6}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c7}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c8}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c9}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c10}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c11}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c12}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c13}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c14}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c15}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c16}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c17}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c18}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c19}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c20}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c21}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c22}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c23}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c24}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c25}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c26}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c27}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c28}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c29}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c30}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c31}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c32}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c33}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c34}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c35}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c36}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c37}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c38}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c39}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c40}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c41}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c42}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c43}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c44}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c45}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c46}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c47}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c48}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c49}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c50}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c51}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c52}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c53}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c54}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c55}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c56}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c57}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c58}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c59}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c60}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c61}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c62}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c63}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c64}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c65}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c66}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c67}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c68}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c69}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c70}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c71}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c72}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c73}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c74}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c75}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c76}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c77}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c78}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c79}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c80}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c81}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c82}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c83}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c84}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c85}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c86}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c87}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c88}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c89}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c90}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c91}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c92}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c93}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c94}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c95}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c96}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c97}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c98}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c99}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c100}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c101}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c102}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c103}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c104}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c105}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c106}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c107}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c108}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c109}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c110}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c111}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c112}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c113}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c114}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c115}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c116}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c117}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c118}}
+- {t: -20, service_name: unityCatalog, action_name: listSchemas, email: cat-lister@corp.example, ip: 10.0.0.9, request_params: {catalog_name: c119}}
 expect:
   hits:
   - actor: mapper@corp.example
@@ -6228,6 +6350,7 @@ expect:
     schemas: 120
   misses:
   - actor: crawler@corp.example
+  - actor: cat-lister@corp.example
   - actor: lister@corp.example
   - actor: getter@corp.example
   - actor: 66666666-7777-8888-9999-000000000000
