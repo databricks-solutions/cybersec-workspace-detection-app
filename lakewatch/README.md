@@ -99,7 +99,7 @@ and `uv run lakewatch/tools/backtest.py` to see what they would return on your d
 | `cwdf_foreign_catalog_federation_abuse` | High | 1h | T1021, T1087 | Lakehouse Federation abuse. |
 | `cwdf_identity_provisioning_anomaly` | High | 1h | T1098, T1136 | An identity is provisioned or elevated outside the normal path. |
 | `cwdf_offensive_code_in_commands` | High | 1h | T1059, T1552 | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
-| `cwdf_one_new_ip_many_principals` | High | 1h | T1078, T1110 | One public IP with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within one run. |
+| `cwdf_one_new_ip_many_principals` | High | 1h | T1078, T1110 | A public /24 with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. |
 | `cwdf_refused_auth_spray` | High | 1h | T1078, T1110 | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
 | `cwdf_run_output_and_query_history_harvest` | Medium | 1h | T1213, T1552 | Bulk harvest of other principals' SQL query history or job run output by one principal from a public IP. |
 | `cwdf_secret_bulk_read_burst` | High | 1h | T1552, T1555 | A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute. |
