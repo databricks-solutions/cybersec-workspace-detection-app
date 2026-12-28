@@ -19,8 +19,8 @@ objective: >-
   (privileges are matched as whole names in the add lists; a principal's name is never read as a privilege, and
   revokes do not count); createShare and createRecipient (refused attempts
   included); and Lakebase createRole/updateRole requesting DATABRICKS_SUPERUSER or bypassrls, or refused.
-  Databricks-internal control-plane services (by user agent, from a private or absent source IP) and grants on the
-  Databricks-managed system catalog are excluded. An event
+  Databricks-internal control-plane services (a service principal with a control-plane user agent, from a private
+  source IP) and grants on the Databricks-managed system catalog are excluded. A user agent alone never excludes. An event
   feed: escalate when temporary credential vending or new-client reads of the securable follow. False positives:
   planned platform changes (match them to change tickets).
 mitre:
@@ -59,9 +59,11 @@ batch:
         ) AS a
         WHERE IN_TIMERANGE(a.event_time)
           -- Databricks-internal control-plane services (they manage default grants on their own objects). The user
-          -- agent is set by the caller, so it excludes a row only when the source is also private or absent.
+          -- agent is set by the caller, so it excludes a row only when the actor is a service principal (an application
+          -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.
           AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'
-                   AND (a.source_ip_address IS NULL OR a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'))
+                   AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                   AND coalesce(a.source_ip_address, '') RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])')
           -- grants on the Databricks-managed system catalog
           AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'
           AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'

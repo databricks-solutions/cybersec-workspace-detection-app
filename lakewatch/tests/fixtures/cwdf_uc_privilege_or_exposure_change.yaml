@@ -4,6 +4,8 @@
 # A service principal granting ALL_PRIVILEGES to another group is routine automation and is not reported (miss); the same
 # principal granting EXTERNAL_USE_SCHEMA is still reported (hit); a user granting ALL_PRIVILEGES is still reported. An SP
 # granting ALL_PRIVILEGES to account users is reported (hit).
+# A user agent alone never excludes: a human on a private IP with the control-plane user agent granting ALL_PRIVILEGES
+# is reported (hit); an SP with that user agent on a private IP granting ALL_PRIVILEGES to another group is excluded (miss).
 rows:
 - t: -20
   service_name: unityCatalog
@@ -119,6 +121,24 @@ rows:
   request_params:
     securable_full_name: main.sales
     changes: '[{"principal":"account users","add":["ALL_PRIVILEGES"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: dev-human@corp.example
+  ip: 10.0.0.50
+  user_agent: DBHttpClient/controlPlaneClient
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"sec-ops","add":["ALL_PRIVILEGES"]}]'
+- t: -20
+  service_name: unityCatalog
+  action_name: updatePermissions
+  email: dddddddd-1111-2222-3333-444444444444
+  ip: 10.0.0.60
+  user_agent: Databricks-Service/driver
+  request_params:
+    securable_full_name: main.sales
+    changes: '[{"principal":"etl-writers","add":["ALL_PRIVILEGES"]}]'
 expect:
   hits:
   - change_kind: external_use_grant
@@ -128,6 +148,8 @@ expect:
     change_kind: all_privileges_grant
   - actor: owner2@corp.example
     change_kind: all_privileges_grant
+  - actor: dev-human@corp.example
+    change_kind: all_privileges_grant
   - actor: cccccccc-1111-2222-3333-444444444444
     change_kind: account_users_grant
   - actor: publisher@corp.example
@@ -136,6 +158,7 @@ expect:
     change_kind: external_use_grant
   misses:
   - actor: aaaaaaaa-1111-2222-3333-444444444444
+  - actor: dddddddd-1111-2222-3333-444444444444
   - actor: dba@corp.example
   - actor: grantor@corp.example
   - actor: ops@corp.example
