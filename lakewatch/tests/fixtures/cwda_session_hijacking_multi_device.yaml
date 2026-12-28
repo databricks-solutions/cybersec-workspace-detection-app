@@ -28,10 +28,23 @@ rows:
    request_params: {tokenId: pat-dana, authenticationMethod: API_EXT_PAT_TOKEN}}
 - {t: -110, service_name: accounts, action_name: tokenLogin, email: dana@corp.example, ip: 203.0.113.5,
    request_params: {tokenId: pat-dana, authenticationMethod: API_EXT_PAT_TOKEN}}
+# Runtime user agent: a token replayed from a second public IP with a spoofed Databricks-Runtime UA is still reported (hit);
+# the same UA from private addresses is excluded (miss).
+- {t: -300, service_name: accounts, action_name: tokenLogin, email: spoof-sp@corp.example, ip: 198.51.100.90, user_agent: Databricks-Runtime/15.4,
+   request_params: {tokenId: tok-spoof, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -299, service_name: accounts, action_name: tokenLogin, email: spoof-sp@corp.example, ip: 203.0.113.90, user_agent: Databricks-Runtime/15.4,
+   request_params: {tokenId: tok-spoof, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -300, service_name: accounts, action_name: tokenLogin, email: priv-rt@corp.example, ip: 10.9.9.9, user_agent: Databricks-Runtime/15.4,
+   request_params: {tokenId: tok-priv, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -299, service_name: accounts, action_name: tokenLogin, email: priv-rt@corp.example, ip: 10.9.9.10, user_agent: Databricks-Runtime/15.4,
+   request_params: {tokenId: tok-priv, authenticationMethod: API_EXT_PAT_TOKEN}}
+
 expect:
   hits:
   - {credential_id: sess-1, credential_type: session, distinct_ips: '2'}
   - {credential_id: oidc-2, credential_type: token, distinct_ips: '2'}
+  - {credential_id: tok-spoof, credential_type: token, distinct_ips: '2'}
   misses:
   - {credential_id: sess-2}
   - {credential_id: pat-dana}
+  - {credential_id: tok-priv}

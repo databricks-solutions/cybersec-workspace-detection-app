@@ -19,8 +19,16 @@ rows:
 - {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-a, ip: 198.51.100.200, repeat: 210}
 - {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-b, ip: 198.51.100.200, repeat: 210}
 - {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-c, ip: 198.51.100.200, repeat: 210}
+# Runtime user agent: a user signing in from five public addresses with a spoofed Databricks-Runtime UA is reported (hit).
+- {t: -300, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.61, user_agent: Databricks-Runtime/15.4}
+- {t: -299, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.62, user_agent: Databricks-Runtime/15.4}
+- {t: -298, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.63, user_agent: Databricks-Runtime/15.4}
+- {t: -297, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.64, user_agent: Databricks-Runtime/15.4}
+- {t: -296, service_name: accounts, action_name: login, email: spoof-fl@corp.example, ip: 198.51.100.65, user_agent: Databricks-Runtime/15.4}
+
 expect:
   hits:
   - {actor: roamer@corp.example, distinct_ips: '5'}
+  - {actor: spoof-fl@corp.example, distinct_ips: '5'}
   misses:
   - {actor: traveller@corp.example}

@@ -5,8 +5,9 @@
 --
 -- THE SESSION TRIO. base/detections/behavioral/ has three session-hijacking
 -- notebooks (frequent_logins, multi_device, session_count) that share the same
--- preamble: filter to interactive logins, drop RFC1918 source IPs, and drop a
--- known-service user_agent allowlist. They differ only in what they then count.
+-- preamble: filter to interactive logins, drop private source IPs, and drop a
+-- known-service user_agent allowlist -- but only for a private source, because a
+-- user agent is set by the caller. They differ only in what they then count.
 -- Those two filters are the reason the detections work at all -- without them
 -- every Databricks internal service and every VPN'd user is a false positive --
 -- so they are reproduced faithfully in each function below rather than factored
@@ -20,7 +21,8 @@
 -- The notebook's user_agent allowlist (Databricks-Service/driver,
 -- Databricks-Runtime, Delta-Sharing-SparkStructuredStreaming, RawDBHttpClient,
 -- wsfs/, mlflow-python, feature-store, dbr:) excludes platform services that
--- legitimately authenticate from many hosts. Dropping it would bury the signal.
+-- legitimately authenticate from many hosts, but only from a private source: a
+-- public IP with a spoofed runtime user agent is still reported.
 -- It is matched case-sensitively and deliberately has no bare 'databricks':
 -- that matched databricks-cli, databricks-sdk-* and the SQL connectors, which is
 -- exactly the tooling an actor with a stolen token uses.
@@ -39,7 +41,7 @@ RETURNS TABLE (
   first_seen   TIMESTAMP COMMENT 'First login (UTC)',
   last_seen    TIMESTAMP COMMENT 'Last login (UTC)'
 )
-COMMENT 'Identities that logged in from several distinct PUBLIC IP addresses within the window. MITRE T1078 Valid Accounts, T1550 Use Alternate Authentication Material. Private (RFC1918) IPs, known Databricks service user agents and Databricks platform egress (shared public IPs that carry service traffic) are excluded, because they legitimately appear from many hosts. Travel, VPN switching and mobile networks are common benign explanations -- geographic impossibility is the discriminator, and that needs IP geolocation this function does not do. Use for: session hijacking, logins from multiple IPs, impossible travel, account sharing, suspicious login locations, compromised credentials, one user many locations.'
+COMMENT 'Identities that logged in from several distinct PUBLIC IP addresses within the window. MITRE T1078 Valid Accounts, T1550 Use Alternate Authentication Material. Private IPs, known Databricks service user agents (only from a private source; a user agent is set by the caller) and Databricks platform egress (shared public IPs that carry service traffic) are excluded, because they legitimately appear from many hosts. Travel, VPN switching and mobile networks are common benign explanations -- geographic impossibility is the discriminator, and that needs IP geolocation this function does not do. Use for: session hijacking, logins from multiple IPs, impossible travel, account sharing, suspicious login locations, compromised credentials, one user many locations.'
 RETURN
   SELECT
     a.user_identity.email AS actor,
@@ -92,11 +94,11 @@ RETURN
     AND a.user_identity.email IS NOT NULL
     -- RFC 1918, CGNAT / Databricks-internal (100.64.0.0/10), loopback, link-local, IPv6 unique-local.
     AND NOT a.source_ip_address RLIKE
-        '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.|(?i)f[cd][0-9a-f]{2}:)'
+        '^(::ffff:)?(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.)|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
     -- Databricks-internal service clients only, case-sensitive. A bare 'databricks' (and lower())
     -- used to drop databricks-cli, databricks-sdk-* and the SQL connectors -- an actor's own tooling.
-    AND NOT COALESCE(a.user_agent, '') RLIKE
-        'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming|RawDBHttpClient|wsfs/|mlflow-python|feature-store|dbr:'
+    AND NOT (COALESCE(a.user_agent, '') RLIKE 'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming|RawDBHttpClient|wsfs/|mlflow-python|feature-store|dbr:'
+        AND a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
   GROUP BY a.user_identity.email
   HAVING COUNT(DISTINCT a.source_ip_address) >= min_ips;
 
@@ -130,7 +132,7 @@ RETURNS TABLE (
   last_seen       TIMESTAMP COMMENT 'Last activity (UTC)',
   events          BIGINT    COMMENT 'Logins with this credential'
 )
-COMMENT 'A single credential -- a browser session, or a personal access token / OAuth token / OAuth client -- used from more than one public IP (or, for a browser session, more than one user agent). MITRE T1550 Use Alternate Authentication Material, T1539 Steal Web Session Cookie. One session belongs to one browser on one machine, and one token replayed from a second network is the PAT/OAuth replay pattern. Token and OAuth login rows carry no session_id, so they are keyed by request_params tokenId / client_id. A token seen with two user agents from the same IP is normal (CLI plus a script) and is not reported. A credential is reported only when one of its logins came within 600 seconds of the previous login from another IP (the notebook threshold_secs), so a session seen from two places hours apart is not reported. Private IPs, Databricks service agents and Databricks platform egress (IPs that carry cluster-internal or in-house OAuth tokens, or in-house OAuth client sign-ins from a private IP or at service volume (shared by at least two principals on one day, one of them at least 200 times that day), e.g. a Databricks App relaying the user token) are excluded. Use for: session hijacking, stolen session, session cookie theft, token replay, PAT used from two IPs within minutes of each other (a replay, not a token that moved over hours), same token from different networks, hijacked session, session anomaly.'
+COMMENT 'A single credential -- a browser session, or a personal access token / OAuth token / OAuth client -- used from more than one public IP (or, for a browser session, more than one user agent). MITRE T1550 Use Alternate Authentication Material, T1539 Steal Web Session Cookie. One session belongs to one browser on one machine, and one token replayed from a second network is the PAT/OAuth replay pattern. Token and OAuth login rows carry no session_id, so they are keyed by request_params tokenId / client_id. A token seen with two user agents from the same IP is normal (CLI plus a script) and is not reported. A credential is reported only when one of its logins came within 600 seconds of the previous login from another IP (the notebook threshold_secs), so a session seen from two places hours apart is not reported. Private IPs, Databricks service agents (only from a private source) and Databricks platform egress (IPs that carry cluster-internal or in-house OAuth tokens, or in-house OAuth client sign-ins from a private IP or at service volume (shared by at least two principals on one day, one of them at least 200 times that day), e.g. a Databricks App relaying the user token) are excluded. Use for: session hijacking, stolen session, session cookie theft, token replay, PAT used from two IPs within minutes of each other (a replay, not a token that moved over hours), same token from different networks, hijacked session, session anomaly.'
 RETURN
   SELECT
     l.credential_id AS credential_id,
@@ -198,9 +200,9 @@ RETURN
                             'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
       AND COALESCE(a.session_id, a.request_params['tokenId'], a.request_params['client_id']) IS NOT NULL
       AND NOT a.source_ip_address RLIKE
-          '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.|(?i)f[cd][0-9a-f]{2}:)'
-      AND NOT COALESCE(a.user_agent, '') RLIKE
-          'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming'
+          '^(::ffff:)?(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.)|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
+      AND NOT (COALESCE(a.user_agent, '') RLIKE 'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming'
+          AND a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
   ) AS l
   -- Pacing, as the notebook threshold_secs: a credential is reported only when one of its logins came
   -- within 600 seconds of the previous login from another IP (or, for a browser session, another user agent).
@@ -237,7 +239,7 @@ RETURNS TABLE (
   last_seen        TIMESTAMP COMMENT 'Last activity (UTC)',
   events           BIGINT    COMMENT 'Total events from this IP'
 )
-COMMENT 'Public source IPs where an unusually high number of distinct credentials signed in (browser sessions, PATs, OAuth clients; short-lived OAuth tokens count as their client), with the count of distinct identities per IP. MITRE T1078 Valid Accounts, T1110 Brute Force. Many sessions for ONE identity suggests scripted re-authentication; many DISTINCT identities from one IP suggests a shared exit node, a proxy, or credential stuffing. Private IPs, Databricks service agents and Databricks platform egress IPs are excluded. Use for: many sessions from one IP, credential stuffing, brute force, suspicious IP activity, shared IP address, session count anomaly, proxy or VPN abuse.'
+COMMENT 'Public source IPs where an unusually high number of distinct credentials signed in (browser sessions, PATs, OAuth clients; short-lived OAuth tokens count as their client), with the count of distinct identities per IP. MITRE T1078 Valid Accounts, T1110 Brute Force. Many sessions for ONE identity suggests scripted re-authentication; many DISTINCT identities from one IP suggests a shared exit node, a proxy, or credential stuffing. Private IPs, Databricks service agents (only from a private source) and Databricks platform egress IPs are excluded. Use for: many sessions from one IP, credential stuffing, brute force, suspicious IP activity, shared IP address, session count anomaly, proxy or VPN abuse.'
 RETURN
   SELECT
     a.source_ip_address AS source_ip,
@@ -297,9 +299,9 @@ RETURN
                            THEN COALESCE(a.request_params['client_id'], CONCAT('oauth:', a.user_identity.email)) END,
                       a.request_params['tokenId'], a.request_params['client_id']) IS NOT NULL
     AND NOT a.source_ip_address RLIKE
-        '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.|(?i)f[cd][0-9a-f]{2}:)'
-    AND NOT COALESCE(a.user_agent, '') RLIKE
-        'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming|RawDBHttpClient|wsfs/|mlflow-python|feature-store'
+        '^(::ffff:)?(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.|127\\.|169\\.254\\.)|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
+    AND NOT (COALESCE(a.user_agent, '') RLIKE 'Databricks-Service/driver|Databricks-Runtime|Delta-Sharing-SparkStructuredStreaming|RawDBHttpClient|wsfs/|mlflow-python|feature-store'
+        AND a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
   GROUP BY a.source_ip_address
   HAVING COUNT(DISTINCT COALESCE(a.session_id,
                       CASE WHEN a.request_params['authenticationMethod'] = 'API_OIDC_TOKEN'

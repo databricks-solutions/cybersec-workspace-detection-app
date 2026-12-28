@@ -57,13 +57,17 @@ def session_hijack_session_count(earliest: str=None, latest: str = None):
     earliest = earliest or F.current_timestamp() - F.expr("INTERVAL 24 hours")
     latest = latest or F.current_timestamp()
 
-    # RFC 1918, CGNAT / Databricks-internal (100.64.0.0/10), loopback, link-local and IPv6 unique-local.
-    private_ip_regex = (r'^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.'
-                        r'|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|127\.|169\.254\.|(?i)f[cd][0-9a-f]{2}:)')
+    # Private: RFC 1918, CGNAT / Databricks-internal (100.64.0.0/10), loopback and link-local, IPv4-mapped (::ffff:)
+    # forms of those, and IPv6 unique-local (fc00::/7), link-local (fe80::/10) and loopback (::1).
+    private_ip_regex = (r'^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])'
+                        r'|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
 
     # Databricks-internal service clients only. A bare "databricks" used to be in this list; it
     # matched databricks-cli and the databricks-sdk-* clients (case-sensitive), so an actor's own
     # SDK/CLI traffic was dropped. Keep SDK, CLI and connector clients.
+    # A user agent is set by the caller. It excludes a row only from a private source (a cluster or in-VPC
+    # client that sets its own UA). From a public source it never excludes: a stolen PAT replayed with a
+    # spoofed runtime UA is still reported. Platform egress is excluded by the anti-join on platform_ips.
     known_user_agents = [
         "Databricks-Service/driver",
         "Databricks-Runtime",
@@ -120,7 +124,8 @@ def session_hijack_session_count(earliest: str=None, latest: str = None):
         .filter(F.col("credential").isNotNull()) \
         .withColumn("credential_type", F.when(F.col("session_id").isNotNull(), F.lit("session")).otherwise(F.lit("token"))) \
         .filter(~F.col("source_ip_address").rlike(private_ip_regex)) \
-        .filter(~F.coalesce(F.col("user_agent"), F.lit("")).rlike(known_ua_regex)) \
+        .filter(~(F.coalesce(F.col("user_agent"), F.lit("")).rlike(known_ua_regex)
+                  & F.col("source_ip_address").rlike(private_ip_regex))) \
         .select("event_time", "session_id", "credential", "credential_type", "user_identity.email",
                 "source_ip_address", "user_agent", "audit_level") \
         .join(platform_ips, F.col("source_ip_address") == F.col("platform_ip"), "left_anti")

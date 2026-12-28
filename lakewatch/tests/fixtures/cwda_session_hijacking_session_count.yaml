@@ -20,8 +20,16 @@ rows:
 - {t: -202, service_name: accounts, action_name: tokenLogin, email: app-c, ip: 198.51.100.200, request_params: {tokenId: tok-b3}}
 - {t: -203, service_name: accounts, action_name: tokenLogin, email: svc-6, ip: 198.51.100.200, request_params: {tokenId: tok-b4}}
 - {t: -204, service_name: accounts, action_name: tokenLogin, email: svc-7, ip: 198.51.100.200, request_params: {tokenId: tok-b5}}
+# Runtime user agent: five credentials signing in from 203.0.113.95 with a spoofed Databricks-Runtime UA are reported (hit).
+- {t: -200, service_name: accounts, action_name: tokenLogin, email: svc-s1@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s1}}
+- {t: -201, service_name: accounts, action_name: tokenLogin, email: svc-s2@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s2}}
+- {t: -202, service_name: accounts, action_name: tokenLogin, email: svc-s3@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s3}}
+- {t: -203, service_name: accounts, action_name: tokenLogin, email: svc-s4@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s4}}
+- {t: -204, service_name: accounts, action_name: tokenLogin, email: svc-s5@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s5}}
+
 expect:
   hits:
   - {source_ip: 203.0.113.50, distinct_sessions: '5'}
+  - {source_ip: 203.0.113.95, distinct_sessions: '5'}
   misses:
   - {source_ip: 198.51.100.200}

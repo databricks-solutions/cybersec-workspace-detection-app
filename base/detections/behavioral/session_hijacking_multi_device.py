@@ -54,9 +54,13 @@ def session_hijack_multi_session_multi_device(earliest: str, latest: str = None,
     earliest = earliest or F.current_timestamp() - F.expr("INTERVAL 24 hours")
     latest = latest or F.current_timestamp()
     
-    # RFC 1918, CGNAT / Databricks-internal (100.64.0.0/10), loopback, link-local and IPv6 unique-local.
-    private_ip_regex = (r'^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.'
-                        r'|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|127\.|169\.254\.|(?i)f[cd][0-9a-f]{2}:)')
+    # Private: RFC 1918, CGNAT / Databricks-internal (100.64.0.0/10), loopback and link-local, IPv4-mapped (::ffff:)
+    # forms of those, and IPv6 unique-local (fc00::/7), link-local (fe80::/10) and loopback (::1).
+    private_ip_regex = (r'^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.]|169[.]254[.])'
+                        r'|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+    # A user agent is set by the caller. It excludes a row only from a private source (a cluster or in-VPC
+    # client that sets its own UA). From a public source it never excludes: a stolen PAT replayed with a
+    # spoofed runtime UA is still reported. Platform egress is excluded by the anti-join on platform_ips.
     known_user_agents = [
         "Databricks-Service/driver",
         "Databricks-Runtime",
@@ -111,7 +115,8 @@ def session_hijack_multi_session_multi_device(earliest: str, latest: str = None,
         .filter(F.col("service_name") == "accounts") \
         .filter(F.col("action_name").isin(login_actions)) \
         .filter(~F.col("source_ip_address").rlike(private_ip_regex)) \
-        .filter(~F.coalesce(F.col("user_agent"), F.lit("")).rlike(known_ua_regex)) \
+        .filter(~(F.coalesce(F.col("user_agent"), F.lit("")).rlike(known_ua_regex)
+                  & F.col("source_ip_address").rlike(private_ip_regex))) \
         .withColumn("token_credential", F.coalesce(F.col("request_params.tokenId"), F.col("request_params.client_id"))) \
         .withColumn("credential_type", F.when(F.col("token_credential").isNotNull(), F.lit("token")).otherwise(F.lit("user"))) \
         .withColumn("credential", F.coalesce(F.col("token_credential"), F.col("user_identity.email"))) \
