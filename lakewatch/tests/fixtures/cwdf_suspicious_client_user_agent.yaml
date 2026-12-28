@@ -1,5 +1,6 @@
-# Planted: curl doing a client-credentials mint; a browser UA on 6 PAT logins; TruffleHog probing a token.
-# Near misses: an SDK client-credentials mint; a browser UA on only 2 PAT logins.
+# Planted: a browser UA on 6 PAT logins; TruffleHog probing a token.
+# Near misses: a curl client-credentials mint and a browser UA on a service principal login (no longer reported: those
+# branches were removed as noise); an SDK client-credentials mint; a browser UA on only 2 PAT logins.
 rows:
 - t: -20
   action_name: mintOAuthToken
@@ -90,14 +91,21 @@ rows:
   request_params:
     tokenId: tk-gil
     authenticationMethod: API_EXT_PAT_TOKEN
+- t: -20
+  action_name: aadTokenLogin
+  email: 14141414-3434-5656-7878-909090909090
+  ip: 203.0.113.163
+  user_agent: Mozilla/5.0 (Windows NT 10.0)
+  request_params:
+    tokenId: aad-sp-browser
 expect:
   hits:
-  - reason: non_sdk_m2m_mint
-    actor_kind: sp
   - reason: browser_ua_on_pat
     actor: dee@corp.example
   - reason: offensive_tool
     actor: gil@corp.example
   misses:
+  - actor: 12121212-3434-5656-7878-909090909090
+  - actor: 14141414-3434-5656-7878-909090909090
   - actor: 13131313-3434-5656-7878-909090909090
   - actor: fin@corp.example
