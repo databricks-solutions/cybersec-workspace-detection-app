@@ -93,7 +93,10 @@ def identity_provisioning_anomaly(earliest: str = None, latest: str = None):
           SELECT DISTINCT s.source_ip_address AS ip
           FROM {audit} AS s
           WHERE s.event_time >= (CAST(:window_start AS TIMESTAMP) - INTERVAL 45990 MINUTES) AND s.event_time < (CAST(:window_start AS TIMESTAMP) - INTERVAL 30 MINUTES)
-            AND s.service_name = 'accounts'
+            -- successful sign-ins only: a refused attempt does not make a brute-force source known.
+            -- mintOAuthToken is logged under the workspace service.
+            AND s.response.status_code = 200
+            AND (s.service_name = 'accounts' OR s.action_name = 'mintOAuthToken')
             AND s.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
                                   'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
         ),

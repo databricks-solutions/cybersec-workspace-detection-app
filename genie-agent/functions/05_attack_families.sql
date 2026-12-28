@@ -632,7 +632,7 @@ RETURN
            count(DISTINCT a.service_name || '/' || a.action_name) AS refused_actions,
            count(DISTINCT a.workspace_id) AS workspaces,
            count_if(a.action_name = 'updatePermissions'
-                    AND coalesce(a.request_params['changes'], '') LIKE concat('%', a.user_identity.email, '%')) AS self_grant_attempts,
+                    AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) AS self_grant_attempts,
            concat_ws(', ', slice(array_sort(collect_set(a.service_name || '/' || a.action_name)), 1, 15)) AS actions,
            min(a.event_time) AS first_time
     FROM system.access.audit AS a
@@ -647,7 +647,7 @@ RETURN
     GROUP BY a.user_identity.email, a.source_ip_address
     HAVING count(DISTINCT a.service_name || '/' || a.action_name) >= 4
         OR count_if(a.action_name = 'updatePermissions'
-                    AND coalesce(a.request_params['changes'], '') LIKE concat('%', a.user_identity.email, '%')) > 0
+                    AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) > 0
         OR (count(DISTINCT a.workspace_id) >= 3
             AND count_if(a.action_name IN ('create', 'createWarehouse', 'createCatalog', 'put')) >= 3)
   )
@@ -955,7 +955,10 @@ RETURN
     SELECT DISTINCT s.source_ip_address AS ip
     FROM system.access.audit AS s
     WHERE s.event_time >= (window_start - INTERVAL 45990 MINUTES) AND s.event_time < (window_start - INTERVAL 30 MINUTES)
-      AND s.service_name = 'accounts'
+      -- successful sign-ins only: a refused attempt does not make a brute-force source known.
+      -- mintOAuthToken is logged under the workspace service.
+      AND s.response.status_code = 200
+      AND (s.service_name = 'accounts' OR s.action_name = 'mintOAuthToken')
       AND s.action_name IN ('login', 'tokenLogin', 'samlLogin', 'jwtLogin', 'aadTokenLogin', 'oidcTokenAuthorization',
                             'aadBrowserLogin', 'oidcBrowserLogin', 'mintOAuthToken')
   ),
@@ -1300,7 +1303,8 @@ RETURN
   WITH findings AS (
     SELECT max(a.event_time) AS event_time, a.user_identity.email AS actor,
            CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
-           a.source_ip_address AS src_ip, a.action_name AS action,
+           a.source_ip_address AS src_ip,
+           CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END AS action,
            count(*) AS events,
            count(DISTINCT a.request_params['run_id']) AS distinct_runs,
            round(avg(CASE WHEN a.response.status_code = 200 THEN 0 ELSE 1 END), 2) AS fail_ratio,
@@ -1309,9 +1313,11 @@ RETURN
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
       AND a.action_name IN ('listHistoryQueries', 'getHistoryQuery', 'getRunOutput')
       AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
-    GROUP BY a.user_identity.email, a.source_ip_address, a.action_name
-    HAVING (a.action_name <> 'getRunOutput' AND count(*) >= 200)
-        OR (a.action_name = 'getRunOutput' AND count(DISTINCT a.request_params['run_id']) >= 100)
+    -- listHistoryQueries and getHistoryQuery count together: 150 of each is 300 query-history calls
+    GROUP BY a.user_identity.email, a.source_ip_address,
+             CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END
+    HAVING (max(a.action_name) <> 'getRunOutput' AND count(*) >= 200)
+        OR (max(a.action_name) = 'getRunOutput' AND count(DISTINCT a.request_params['run_id']) >= 100)
   )
   SELECT * FROM findings;
 

@@ -70,7 +70,8 @@ def run_output_and_query_history_harvest(earliest: str = None, latest: str = Non
         WITH findings AS (
           SELECT max(a.event_time) AS event_time, a.user_identity.email AS actor,
                  CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
-                 a.source_ip_address AS src_ip, a.action_name AS action,
+                 a.source_ip_address AS src_ip,
+                 CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END AS action,
                  count(*) AS events,
                  count(DISTINCT a.request_params['run_id']) AS distinct_runs,
                  round(avg(CASE WHEN a.response.status_code = 200 THEN 0 ELSE 1 END), 2) AS fail_ratio,
@@ -79,9 +80,11 @@ def run_output_and_query_history_harvest(earliest: str = None, latest: str = Non
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             AND a.action_name IN ('listHistoryQueries', 'getHistoryQuery', 'getRunOutput')
             AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])'
-          GROUP BY a.user_identity.email, a.source_ip_address, a.action_name
-          HAVING (a.action_name <> 'getRunOutput' AND count(*) >= 200)
-              OR (a.action_name = 'getRunOutput' AND count(DISTINCT a.request_params['run_id']) >= 100)
+          -- listHistoryQueries and getHistoryQuery count together: 150 of each is 300 query-history calls
+          GROUP BY a.user_identity.email, a.source_ip_address,
+                   CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END
+          HAVING (max(a.action_name) <> 'getRunOutput' AND count(*) >= 200)
+              OR (max(a.action_name) = 'getRunOutput' AND count(DISTINCT a.request_params['run_id']) >= 100)
         )
         SELECT * FROM findings
     """
