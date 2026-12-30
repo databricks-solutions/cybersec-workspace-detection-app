@@ -32,7 +32,7 @@
 # MAGIC       is out of scope (see cwdf_anomalous_credential_minting).
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A seasonal or quarterly job that runs again after a long idle period.

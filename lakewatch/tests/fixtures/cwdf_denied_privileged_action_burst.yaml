@@ -60,6 +60,40 @@ rows:
   status: 403
   request_params:
     changes: '[{"principal": "axb@corp.example", "add": ["SELECT"]}]'
+# hit (scenario refused-creates-across-workspaces): creates refused in three workspaces, below four distinct action types
+- {t: -30, service_name: clusters, action_name: create, email: zed@corp.example, ip: 203.0.113.213, status: 403, workspace_id: '1001'}
+- {t: -30, service_name: jobs, action_name: create, email: zed@corp.example, ip: 203.0.113.213, status: 403, workspace_id: '1002'}
+- {t: -30, service_name: sql, action_name: createWarehouse, email: zed@corp.example, ip: 203.0.113.213, status: 403, workspace_id: '1003'}
+# hit (evasion, scenario refused-self-grant-spaced-and-cased): the principal named in another case, with spaced JSON
+- {t: -30, service_name: unityCatalog, action_name: updatePermissions, email: evader@corp.example, ip: 203.0.113.215, status: 403,
+   request_params: {changes: '[{ "principal" : "EVADER@corp.example", "add" : ["ALL_PRIVILEGES"] }]'}}
+# hit (evasion, scenario refused-actions-across-address-spellings): one address written in two IPv6 spellings; four refused
+# actions in total, two per spelling
+- {t: -30, service_name: unityCatalog, action_name: getTable, email: v6@corp.example, ip: '2001:db8::7', status: 403}
+- {t: -29, service_name: unityCatalog, action_name: listTables, email: v6@corp.example, ip: '2001:db8::7', status: 403}
+- {t: -28, service_name: unityCatalog, action_name: createCatalog, email: v6@corp.example, ip: '2001:DB8:0:0:0:0:0:7', status: 403}
+- {t: -27, service_name: unityCatalog, action_name: createShare, email: v6@corp.example, ip: '2001:DB8:0:0:0:0:0:7', status: 403}
+# near miss: three refused reads of different objects in one workspace (below the threshold)
+- {t: -30, service_name: unityCatalog, action_name: getTable, email: careful@corp.example, ip: 198.51.100.140, status: 403}
+- {t: -30, service_name: unityCatalog, action_name: getSchema, email: careful@corp.example, ip: 198.51.100.140, status: 403}
+- {t: -30, service_name: unityCatalog, action_name: listTables, email: careful@corp.example, ip: 198.51.100.140, status: 403}
+# near miss: the same kinds of probe, all succeeding (200), are not refused
+- {t: -30, service_name: unityCatalog, action_name: getTable, email: ok@corp.example, ip: 198.51.100.141, status: 200}
+- {t: -30, service_name: unityCatalog, action_name: getSchema, email: ok@corp.example, ip: 198.51.100.141, status: 200}
+- {t: -30, service_name: unityCatalog, action_name: listTables, email: ok@corp.example, ip: 198.51.100.141, status: 200}
+- {t: -30, service_name: unityCatalog, action_name: listAcls, email: ok@corp.example, ip: 198.51.100.141, status: 200}
+- {t: -30, service_name: unityCatalog, action_name: createShare, email: ok@corp.example, ip: 198.51.100.141, status: 200}
+# pinned by design (not reported): the same four refusals spread over four source addresses; the rule groups by address
+- {t: -30, service_name: unityCatalog, action_name: getTable, email: split@corp.example, ip: 198.51.100.142, status: 403}
+- {t: -30, service_name: unityCatalog, action_name: getSchema, email: split@corp.example, ip: 198.51.100.143, status: 403}
+- {t: -30, service_name: unityCatalog, action_name: listTables, email: split@corp.example, ip: 198.51.100.144, status: 403}
+- {t: -30, service_name: unityCatalog, action_name: createShare, email: split@corp.example, ip: 198.51.100.145, status: 403}
+# pinned by design (not reported): slow pacing. Four refusals before the 90-minute run window, one inside it
+- {t: -300, service_name: unityCatalog, action_name: getTable, email: slow@corp.example, ip: 198.51.100.146, status: 403}
+- {t: -240, service_name: unityCatalog, action_name: getSchema, email: slow@corp.example, ip: 198.51.100.146, status: 403}
+- {t: -180, service_name: unityCatalog, action_name: listTables, email: slow@corp.example, ip: 198.51.100.146, status: 403}
+- {t: -120, service_name: unityCatalog, action_name: createShare, email: slow@corp.example, ip: 198.51.100.146, status: 403}
+- {t: -30, service_name: unityCatalog, action_name: getTable, email: slow@corp.example, ip: 198.51.100.146, status: 403}
 expect:
   hits:
   - actor: mallory@corp.example
@@ -68,6 +102,21 @@ expect:
   - actor: self@corp.example
     self_grant_attempts: 1
     scenario: refused-self-grant
+  - actor: zed@corp.example
+    workspaces: 3
+    scenario: refused-creates-across-workspaces
+  - actor: evader@corp.example
+    self_grant_attempts: 1
+    scenario: refused-self-grant-spaced-and-cased
+    evasion: true
+  - actor: v6@corp.example
+    refused_actions: 4
+    scenario: refused-actions-across-address-spellings
+    evasion: true
   misses:
   - actor: a_b@corp.example
   - actor: user@corp.example
+  - actor: careful@corp.example
+  - actor: ok@corp.example
+  - actor: split@corp.example
+  - actor: slow@corp.example

@@ -12,8 +12,8 @@ The detections are ranked by tier (how thoroughly they were tested on synthetic 
 | A | [api_cluster_privileged_or_ephemeral](base/detections/behavioral/api_cluster_privileged_or_ephemeral.py) | High · code execution | Quiet | all documented | Comprehensive | within about 2 h |
 | A | [command_execution_api_public_ip](base/detections/behavioral/command_execution_api_public_ip.py) | High · code execution | Quiet | all documented | Comprehensive | within about 2 h |
 | A | [credential_pivot_same_source](base/detections/behavioral/credential_pivot_same_source.py) | High · credential use | Quiet | all documented | Comprehensive | within about 2 h |
+| A | [dormant_credential_reactivation](base/detections/behavioral/dormant_credential_reactivation.py) | High · credential use | Quiet | all documented | Comprehensive | within about a day |
 | A | [offensive_code_in_commands](base/detections/event-based/offensive_code_in_commands.py) | High · code execution | Quiet | all documented | Comprehensive | within about 2 h |
-| A | [one_new_ip_many_principals](base/detections/behavioral/one_new_ip_many_principals.py) | High · credential use | Quiet | all documented | Comprehensive | within about 2 h |
 
 The full priority order, with every detection and what each tier means, is in [DETECTIONS.md](DETECTIONS.md).
 <!-- END GENERATED -->
