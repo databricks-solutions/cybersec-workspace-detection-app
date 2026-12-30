@@ -126,6 +126,12 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
     scenarios = [{"scenario": _clean_prose(s.get("scenario")), "allowlist_hint": str(s.get("allowlist_hint", "none"))}
                  for s in (det.get("benign_scenarios") or []) if isinstance(s, dict)]
 
+    # Public evidence fields (lakewatch/tools/build_evidence.py writes them; words only)
+    ev_path = repo_root / "lakewatch" / "evidence" / f"{path.stem}.json"
+    if not ev_path.is_file():
+        raise FileNotFoundError(f"no evidence file for {path.stem}: run lakewatch/tools/build_evidence.py")
+    evidence = json.loads(ev_path.read_text(encoding="utf-8"))
+
     fn_match = _DETECT_FN.search(text)
     tables = sorted(set(_SPARK_TABLE.findall(text)))
 
@@ -144,6 +150,12 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         "consequence": det.get("consequence", ""),
         "impact": impact_value,
         "fidelity": det.get("fidelity", "unknown"),
+        "tier": evidence["tier"],
+        "noise": evidence["noise"],
+        "scenarios": evidence["scenarios"],
+        "depth": evidence["depth"],
+        "speed": evidence["speed"],
+        "status": evidence["status"],
         "taxonomy": det.get("taxonomy") or [],
         "benign_scenarios": scenarios,
         # One line of prose for consumers that read a single string; the structured list above is the source.

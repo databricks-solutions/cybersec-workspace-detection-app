@@ -6,7 +6,7 @@ rule_name: cwda_access_token_deleted
 description: Detects access tokens being revoked via the accounts service.
 severity: Low
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_INVESTIGATIVE
 objective: Monitor for explicit revocation of access tokens to track potentially suspicious cleanup activity, such
   as unauthorized credential invalidation or the concealment of prior access.
 benign_scenarios:

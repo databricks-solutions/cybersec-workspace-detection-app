@@ -25,7 +25,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0007.Discovery
 # MAGIC       - MITRE.T1526.Cloud_Service_Discovery
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A secrets management tool that lists scopes and reads many secrets during a scheduled sync.

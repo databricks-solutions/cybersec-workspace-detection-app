@@ -7,7 +7,7 @@ description: Detects when a principal exports an anomalously high number of dist
   to their own historical baseline, which may indicate bulk source-code exfiltration.
 severity: High
 category: Behavioral
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: Identify potential intellectual property or source-code exfiltration through bulk notebook exports. Each
   principal is measured against their own history using a per-user IQR-based fence (Q3 + iqr_multiplier * max(IQR,
   iqr_floor)), so a user who never bulk-exports is flagged at a far lower volume than an automated backup account.

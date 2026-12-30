@@ -15,7 +15,7 @@
 # MAGIC     name: Group Deleted
 # MAGIC     description: Detects the deletion of user or role groups through the accounts
 # MAGIC       service.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor group deletions to detect unauthorized dismantling of access
 # MAGIC       control structures, which could indicate privilege abuse, insider threats, or

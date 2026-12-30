@@ -42,7 +42,7 @@
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.T1562.Impair_Defenses
 # MAGIC       - MITRE.T1098.Account_Manipulation
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A planned network change made through an approved change process that deletes or loosens a network policy or IP access list.

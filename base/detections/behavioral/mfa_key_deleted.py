@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: Mfa Key Deleted
 # MAGIC     description: Detects deletion of multi-factor authentication keys from user accounts.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor for MFA key deletion events to detect potential weakening of
 # MAGIC       account protection mechanisms, which may indicate malicious tampering, user

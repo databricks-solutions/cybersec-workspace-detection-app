@@ -28,7 +28,7 @@
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1567.Exfiltration_Over_Web_Service
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A scheduled backup or migration job that exports many notebooks in one day.

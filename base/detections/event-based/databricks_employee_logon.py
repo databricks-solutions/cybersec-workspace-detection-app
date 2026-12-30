@@ -15,7 +15,7 @@
 # MAGIC     name: Databricks Employee Logon
 # MAGIC     description: Detects successful GENIE_AUTH logins that occurred without verbose
 # MAGIC       auditing at the workspace level.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Identify successful authentication events from Databricks employees
 # MAGIC       to ensure compliance with policies.

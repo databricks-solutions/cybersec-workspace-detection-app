@@ -6,7 +6,7 @@ rule_name: cwda_group_created_or_member_added
 description: Detects the addition of a user or service principal to a group.
 severity: Medium
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_INVESTIGATIVE
 objective: Monitor group membership assignments to detect unauthorized privilege escalation or role provisioning,
   which may signal insider misuse or preparatory steps in a broader attack.
 benign_scenarios:

@@ -35,7 +35,7 @@
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1090.Proxy
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A credential shared across CI runners in several clouds, each with its own

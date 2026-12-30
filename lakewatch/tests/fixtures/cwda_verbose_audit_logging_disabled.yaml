@@ -32,10 +32,10 @@ rows:
    request_params: {workspaceConfKeys: 'enableVerboseAuditLogs', workspaceConfValues: 'true'}}
 expect:
   hits:
-  - {actor: admin@corp.example, set_to: 'false', severity: 'CRITICAL - audit logging disabled, visibility gap starts here'}
-  - {actor: bundler@corp.example, set_to: 'false'}
-  - {actor: upper@corp.example, set_to: 'false'}
-  - {actor: spaced@corp.example, set_to: 'false'}
+  - {actor: admin@corp.example, set_to: 'false', severity: 'CRITICAL - audit logging disabled, visibility gap starts here', scenario: plain-disable}
+  - {actor: bundler@corp.example, set_to: 'false', scenario: bundled-comma-disable, evasion: true}
+  - {actor: upper@corp.example, set_to: 'false', scenario: plain-disable-upper-case, evasion: true}
+  - {actor: spaced@corp.example, set_to: 'false', scenario: bundled-spaced-lists-disable, evasion: true}
   misses:
   - {actor: ops@corp.example}
   - {actor: unknown@corp.example}

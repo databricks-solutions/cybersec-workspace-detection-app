@@ -38,8 +38,8 @@ rows:
 
 expect:
   hits:
-  - {actor: roamer@corp.example, distinct_ips: '5'}
-  - {actor: spoof-fl@corp.example, distinct_ips: '5'}
+  - {actor: roamer@corp.example, distinct_ips: '5', scenario: five-public-addresses}
+  - {actor: spoof-fl@corp.example, distinct_ips: '5', scenario: spoofed-runtime-agent, evasion: true}
   misses:
   - {actor: traveller@corp.example}
   - {actor: portfl@corp.example}

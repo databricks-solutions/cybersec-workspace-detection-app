@@ -15,7 +15,7 @@
 # MAGIC     name: Spike In Table Admin Activity
 # MAGIC     description: Detects abnormal increases in unique admin-level queries executed
 # MAGIC       by users.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: POLICY
 # MAGIC     objective: Identify spikes in administrative command usage by calculating deviations
 # MAGIC       from a user average query volume, helping detect potential misuse of privileges,

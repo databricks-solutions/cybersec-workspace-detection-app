@@ -6,7 +6,7 @@ rule_name: cwda_user_account_created
 description: Detects new user accounts created via the admin console.
 severity: Medium
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify user account creation events through the admin console to detect unauthorized provisioning activity,
   potential insider threats, or abuse of administrative privileges. Account creation is also a key way to maintain
   persistence.

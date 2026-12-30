@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: Principal Removed From Group
 # MAGIC     description: Detects the removal of a user or service principal from a group
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor group membership changes to detect unauthorized removal of
 # MAGIC       users or service principals from access groups, which may indicate privilege

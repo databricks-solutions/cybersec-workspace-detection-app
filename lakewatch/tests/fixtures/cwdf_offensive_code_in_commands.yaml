@@ -296,24 +296,41 @@ expect:
   hits:
   - technique: imds_credential
     actor_kind: sp
+    scenario: imds-credential-sp
   - technique: reverse_shell
     actor: eve@corp.example
+    scenario: reverse-shell-notebook
   - technique: secret_redaction_bypass
     actor: leak@corp.example
+    scenario: secret-printed-encoded
+    evasion: true
   - technique: secret_redaction_bypass
     actor: mallory@corp.example
+    scenario: secret-encoded-marker-hidden
+    evasion: true
   - technique: reverse_shell
     actor: shell@corp.example
+    scenario: reverse-shell-socket-subprocess
+    evasion: true
   - technique: secret_redaction_bypass
     actor: varleak@corp.example
+    scenario: secret-variable-encoded
+    evasion: true
   - technique: secret_redaction_bypass
     actor: chars@corp.example
+    scenario: secret-split-characters
+    evasion: true
   - technique: secret_redaction_bypass
     actor: hexleak@corp.example
+    scenario: secret-hex-variable
+    evasion: true
   - technique: imds_credential
     actor: copycat@corp.example
+    scenario: imds-copied-runner-text
+    evasion: true
   - technique: imds_credential
     actor: curl-attacker@corp.example
+    scenario: imds-curl-instance-role
   misses:
   - actor: lakewatch-rule-runner
   - actor: allowlisted@corp.example

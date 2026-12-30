@@ -31,7 +31,7 @@
 # MAGIC       - MITRE.T1027.Obfuscated_Files_or_Information
 # MAGIC       - MITRE.TA0002.Execution
 # MAGIC       - MITRE.T1059.Command_and_Scripting_Interpreter
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A data engineer who uses UNHEX to decode binary columns in a processing job.

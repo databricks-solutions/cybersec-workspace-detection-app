@@ -48,9 +48,9 @@ rows:
 
 expect:
   hits:
-  - {credential_id: sess-1, credential_type: session, distinct_ips: '2'}
-  - {credential_id: oidc-2, credential_type: token, distinct_ips: '2'}
-  - {credential_id: tok-spoof, credential_type: token, distinct_ips: '2'}
+  - {credential_id: sess-1, credential_type: session, distinct_ips: '2', scenario: browser-session-two-networks}
+  - {credential_id: oidc-2, credential_type: token, distinct_ips: '2', scenario: token-replay-masked-by-volume, evasion: true}
+  - {credential_id: tok-spoof, credential_type: token, distinct_ips: '2', scenario: spoofed-runtime-agent, evasion: true}
   misses:
   - {credential_id: sess-2}
   - {credential_id: pat-dana}

@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: User Role Modified
 # MAGIC     description: Detects changes to user roles or administrative group membership.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Track modifications to user roles or elevation to administrative groups
 # MAGIC       to identify potential privilege escalation, unauthorized access provisioning,

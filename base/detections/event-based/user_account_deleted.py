@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: User Account Deleted
 # MAGIC     description: Detects user account deletions initiated through the accounts service.
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor user deletions to detect potential insider threats or unauthorized
 # MAGIC       administrative actions that could be used to erase accounts and disrupt auditing

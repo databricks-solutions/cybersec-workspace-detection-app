@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: Access Token Deleted
 # MAGIC     description: Detects access tokens being revoked via the accounts service.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor for explicit revocation of access tokens to track potentially
 # MAGIC       suspicious cleanup activity, such as unauthorized credential invalidation or

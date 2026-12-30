@@ -6,7 +6,7 @@ description: A cluster created or edited over the API with privilege-bearing con
   deleted within the hour.
 severity: High
 category: Behavioral
-fidelity: FIDELITY_MEDIUM
+fidelity: FIDELITY_HIGH
 objective: >-
   Actors create their own compute to reach the cloud role behind an instance profile (then the metadata service), to
   escape Unity Catalog isolation, or to run a tool briefly and erase it. Per principal and source IP in the run

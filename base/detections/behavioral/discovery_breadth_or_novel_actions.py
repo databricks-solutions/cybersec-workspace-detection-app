@@ -36,7 +36,7 @@
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1526.Cloud_Service_Discovery
 # MAGIC     - MITRE.T1619.Cloud_Storage_Object_Discovery
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A new admin or platform engineer surveying workspace metadata while learning

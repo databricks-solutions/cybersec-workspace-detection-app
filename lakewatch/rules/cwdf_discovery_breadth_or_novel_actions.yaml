@@ -5,7 +5,7 @@ description: One principal suddenly surveys many surfaces -- five or more discov
   several discovery actions it has never performed.
 severity: Medium
 category: Behavioral
-fidelity: FIDELITY_MEDIUM
+fidelity: FIDELITY_HIGH
 objective: >-
   Reconnaissance after a credential is taken. An attacker with a new credential surveys every surface in minutes
   (secrets, storage credentials and external locations, connections, Unity Catalog metadata, Delta Sharing, query

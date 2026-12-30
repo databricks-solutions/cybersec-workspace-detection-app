@@ -29,7 +29,7 @@
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0003.Persistence
 # MAGIC       - MITRE.T1098.Account_Manipulation
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: An authorized account admin granting account admin to a new administrator during onboarding or a role change.

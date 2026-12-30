@@ -9,7 +9,7 @@ description: Front-end ingress protection weakened -- a context-based ingress (n
   after a change.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: 'An attacker holding an admin credential widens front-end access before using it from their own network:
   they delete or loosen the context-based ingress policy (for example an allow rule for all IP ranges), rebind a
   workspace to the default policy, or switch off the account IP access list. The audit log records that a policy

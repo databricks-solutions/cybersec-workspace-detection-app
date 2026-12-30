@@ -15,7 +15,7 @@
 # MAGIC     name: Session Hijacking Session Count
 # MAGIC     description: Detects user sessions reused across multiple public IPs or devices
 # MAGIC       within a short timeframe.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify suspicious reuse of authenticated sessions by tracking access
 # MAGIC       patterns that involve multiple distinct public IP addresses or user agents within

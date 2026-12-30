@@ -15,7 +15,7 @@
 # MAGIC     name: Session Hijacking Multi Device
 # MAGIC     description: Detects rapid user session reuse across different IP addresses or
 # MAGIC       user agents
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify potential session hijacking by flagging a login that comes from
 # MAGIC       a different IP or device within 600 seconds (threshold_secs) of the previous login

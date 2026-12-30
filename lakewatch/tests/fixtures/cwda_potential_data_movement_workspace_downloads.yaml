@@ -1519,8 +1519,8 @@ rows:
 - {t: -300, service_name: accounts, action_name: downloadQueryResult, email: query-dl, ip: 203.0.113.72, repeat: 210}
 expect:
   hits:
-  - {actor: dl-quiet, action: filesGet, day_distinct_objects: '210'}
-  - {actor: ci-spike, action: filesGet, day_distinct_objects: '300'}
+  - {actor: dl-quiet, action: filesGet, day_distinct_objects: '210', scenario: first-seen-bulk-download}
+  - {actor: ci-spike, action: filesGet, day_distinct_objects: '300', scenario: steady-baseline-spike}
   misses:
   - {actor: dl-quiet-near}
   - {actor: ci-steady}

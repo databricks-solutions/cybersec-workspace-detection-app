@@ -6,7 +6,7 @@ rule_name: cwda_token_scanning_activity
 description: Detects anomalously low activity from API tokens across multiple IP addresses.
 severity: High
 category: Behavioral
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: Identify suspicious low-usage patterns of API tokens (PATs, Entra ID and Databricks OAuth tokens) across
   varying IPs or user agents, which may indicate brute-force attempts to scan for valid tokens or abuse of leaked
   credentials. API connectivity using a token for scanning appears as a single login event, - with no further actions..

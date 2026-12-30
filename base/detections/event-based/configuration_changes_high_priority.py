@@ -29,7 +29,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0004.Privilege_Escalation
 # MAGIC       - MITRE.T1484.Domain_or_Tenant_Policy_Modification
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: An admin reconfiguring a workspace's audit logging, IP access list, or login settings during routine administration.

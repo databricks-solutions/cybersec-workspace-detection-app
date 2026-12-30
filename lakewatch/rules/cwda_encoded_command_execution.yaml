@@ -9,7 +9,7 @@ description: Detects SQL statements or notebook commands that use encoding/decod
   cells, where no single statement or command holds the payload.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: Identify SQL or notebook commands that contain encoded payloads decoded at runtime — a classic command-injection
   obfuscation technique. Encoded commands are used to hide curl exfiltration, reverse shells, and credential harvesting
   from plain-text keyword detections. Maps to MITRE ATT&CK TA0005 - Defense Evasion - T1027 - Obfuscated Files or

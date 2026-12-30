@@ -202,29 +202,44 @@ expect:
   - actor: mallory@corp.example
     no_isolation: 1
     short_lived: 1
+    scenario: short-lived-no-isolation-cluster
+    evasion: true
   - actor: sam@corp.example
     literal_keys: 1
+    scenario: literal-storage-keys-created
   - actor: dan@corp.example
     literal_keys: 1
+    scenario: literal-storage-keys-edited
   - actor: hider@corp.example
     literal_keys: 1
+    scenario: secret-reference-hides-literal-key
+    evasion: true
   - actor: ed@corp.example
     literal_keys: 1
+    scenario: literal-service-account-key
   # A browser user agent no longer excludes a create: the caller sets it, so it would hide an API client.
   - actor: uma@corp.example
     no_isolation: 1
+    scenario: browser-agent-does-not-exclude
+    evasion: true
   # A service principal creating a no-isolation cluster from a private address is still reported.
   - actor: 22222222-3333-4444-5555-666666666666
     no_isolation: 1
+    scenario: service-principal-local-address
   # A human's no-isolation create with no source address is reported: the address cannot be judged private.
   - actor: noaddr@corp.example
     no_isolation: 1
+    scenario: no-source-address
+    evasion: true
   - actor: raw@corp.example
     literal_keys: 1
+    scenario: literal-key-unstructured
   - actor: sas-user@corp.example
     literal_keys: 1
+    scenario: sas-token-literal
   - actor: oauth-user@corp.example
     literal_keys: 1
+    scenario: oauth-secret-literal
   misses:
   - actor: tia@corp.example
   # A human's no-isolation create from a private address (IPv4 or ULA) is routine. The armeria user agent does not

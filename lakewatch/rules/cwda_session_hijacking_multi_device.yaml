@@ -6,7 +6,7 @@ rule_name: cwda_session_hijacking_multi_device
 description: Detects rapid user session reuse across different IP addresses or user agents
 severity: High
 category: Behavioral
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: Identify potential session hijacking by flagging a login that comes from a different IP or device within
   600 seconds (threshold_secs) of the previous login for the same session or token, which may indicate credential
   theft, account compromise, or abuse of persistent sessions. A token replayed hours apart from a second network

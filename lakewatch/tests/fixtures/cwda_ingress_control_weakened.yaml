@@ -78,15 +78,15 @@ allowlist:
 - {rule: cwda_ingress_control_weakened, principal: bbbbbbbb-0000-4000-8000-000000000002}
 expect:
   hits:
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, reason: control_removed_or_disabled, change_kind: network_policy_deleted}
-  - {actor: mallory@corp.example, reason: control_removed_or_disabled, change_kind: account_ip_access_list_disabled}
-  - {actor: eve@corp.example, reason: first_ingress_change_by_principal}
-  - {actor: netadmin@corp.example, reason: denied_source_now_allowed, denied_source_ip: 198.51.100.66}
-  - {actor: netadmin@corp.example, reason: enforcement_moved_to_dry_run, denied_source_ip: 198.51.100.77}
-  - {actor: ops2@corp.example, reason: control_removed_or_disabled, change_kind: workspace_ip_access_lists_disabled}
-  - {actor: evader@corp.example, reason: control_removed_or_disabled, change_kind: account_ip_access_list_disabled}
-  - {actor: rebinder@corp.example, reason: control_removed_or_disabled, change_kind: workspace_rebound_to_default_policy}
-  - {actor: mallory2@corp.example, reason: control_removed_or_disabled, change_kind: ip_access_list_deleted}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, reason: control_removed_or_disabled, change_kind: network_policy_deleted, scenario: policy-deleted-by-principal}
+  - {actor: mallory@corp.example, reason: control_removed_or_disabled, change_kind: account_ip_access_list_disabled, scenario: ip-access-list-disabled}
+  - {actor: eve@corp.example, reason: first_ingress_change_by_principal, scenario: first-ingress-change}
+  - {actor: netadmin@corp.example, reason: denied_source_now_allowed, denied_source_ip: 198.51.100.66, scenario: denied-source-now-allowed}
+  - {actor: netadmin@corp.example, reason: enforcement_moved_to_dry_run, denied_source_ip: 198.51.100.77, scenario: enforcement-moved-to-dry-run, evasion: true}
+  - {actor: ops2@corp.example, reason: control_removed_or_disabled, change_kind: workspace_ip_access_lists_disabled, scenario: bundled-ip-access-disabled, evasion: true}
+  - {actor: evader@corp.example, reason: control_removed_or_disabled, change_kind: account_ip_access_list_disabled, scenario: ip-access-list-disabled-by-case-and-padding, evasion: true}
+  - {actor: rebinder@corp.example, reason: control_removed_or_disabled, change_kind: workspace_rebound_to_default_policy, scenario: workspace-rebound-to-default-policy}
+  - {actor: mallory2@corp.example, reason: control_removed_or_disabled, change_kind: ip_access_list_deleted, scenario: ip-access-list-deleted}
   misses:
   - {actor: netadmin@corp.example, reason: first_ingress_change_by_principal}
   - {actor: netadmin@corp.example, reason: ingress_change_from_new_ip}

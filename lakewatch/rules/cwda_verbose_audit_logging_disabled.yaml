@@ -6,7 +6,7 @@ rule_name: cwda_verbose_audit_logging_disabled
 description: Detects when verbose audit logging is explicitly disabled at the workspace configuration level.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: Monitor configuration changes that disable verbose audit logs to detect attempts at reducing system visibility,
   which may signal attacker evasion, insider threat activity, or unauthorized configuration tampering.
 benign_scenarios:

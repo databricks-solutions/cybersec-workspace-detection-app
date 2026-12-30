@@ -67,6 +67,7 @@ expect:
     runs: 1
     outputs: 1
     deletes: 1
+    scenario: staged-one-time-run
   misses:
   - actor: ci@corp.example
   - actor: dev@corp.example
