@@ -26,7 +26,7 @@
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0003.Persistence
 # MAGIC       - MITRE.T1098.Account_Manipulation
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: Legitimate administrative actions by authorized account or
 # MAGIC       metastore admins during normal user provisioning, role changes, or data

@@ -6,7 +6,7 @@ rule_name: cwda_non_sso_login_detected
 description: Detects successful user logins that bypass SSO-based authentication methods.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify authentication events that do not use the approved browser-based SAML SSO method, which may
   signal use of service credentials, misconfigured identity settings, or potential account compromise.
 deduplication: DEDUPLICATION_ENABLED

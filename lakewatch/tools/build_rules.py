@@ -35,6 +35,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_evidence  # noqa: E402  lakewatch/tools/build_evidence.py: tier -> fidelity
 import impact  # noqa: E402  lakewatch/tools/impact.py
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -120,7 +121,6 @@ TECH_TACTIC = {"T1098": "Persistence", "T1078": "Initial Access", "T1537": "Exfi
                "T1059": "Execution", "T1027": "Defense Evasion", "T1550": "Defense Evasion", "T1562": "Defense Evasion",
                "T1185": "Collection", "T1110": "Credential Access", "T1552": "Credential Access",
                "T1136": "Persistence", "T1531": "Impact", "T1484": "Defense Evasion", "T1526": "Discovery"}
-FIDELITY = {"low": "FIDELITY_INVESTIGATIVE", "medium": "FIDELITY_MEDIUM", "high": "FIDELITY_HIGH"}
 ACTOR_COLS = ("actor", "executed_as", "actors")
 IP_COLS = ("source_ip", "source_ips")
 SKIP_CONTEXT = {"request_params"}  # maps do not render in a summary/context template
@@ -310,6 +310,7 @@ def build(root: Path = ROOT) -> dict[str, str]:
     calls = {}
     for m in re.finditer(r"(detect_\w+)\(([^)]*)\)", flat):
         calls.setdefault(m.group(1), [x.strip() for x in m.group(2).split(",") if x.strip()])
+    tiers = build_evidence.tiers(root)  # fidelity is derived from the computed tier, never typed
     out = {}
     for key, spec in SPECS.items():
         func = funcs[spec["fn"]]
@@ -349,7 +350,7 @@ def build(root: Path = ROOT) -> dict[str, str]:
             # severity is the impact of the notebook's consequence class (lakewatch/impact_classes.yaml)
             "severity": impact.impact_of(det.get("consequence"), f"base/detections/{spec['nb']}.py"),
             "category": "Behavioral" if spec["kind"] == "agg" else "Static Signature",
-            "fidelity": FIDELITY.get(str(det.get("fidelity", "low")).lower(), "FIDELITY_INVESTIGATIVE"),
+            "fidelity": build_evidence.FIDELITY_FOR_TIER[tiers[Path(spec["nb"]).name]],
             "objective": str(det.get("objective") or "").strip(),
         }
         mitre = mitre_from(det.get("taxonomy") or [])

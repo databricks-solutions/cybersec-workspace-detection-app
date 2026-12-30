@@ -134,6 +134,6 @@ rows:
 - {t: -250, service_name: workspace, action_name: workspaceExport, email: exporter@corp.example, ip: 198.51.100.200, request_params: {notebookFullPath: '/Workspace/Users/exporter@corp.example/nb-59', workspaceExportFormat: SOURCE}}
 expect:
   hits:
-  - {actor: owner-sp, self_home_new_network: '60'}
+  - {actor: owner-sp, self_home_new_network: '60', scenario: stolen-token-own-home, evasion: true}
   misses:
   - {actor: exporter@corp.example}

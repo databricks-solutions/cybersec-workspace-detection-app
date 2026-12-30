@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: Group Created
 # MAGIC     description: Detects the creation of user groups within the accounts service.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Track group creation events to detect unauthorized role or permission
 # MAGIC       group provisioning, which could indicate privilege escalation or lateral movement

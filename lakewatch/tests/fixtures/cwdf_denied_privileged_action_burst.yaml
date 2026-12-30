@@ -64,8 +64,10 @@ expect:
   hits:
   - actor: mallory@corp.example
     refused_actions: 5
+    scenario: refused-privileged-actions
   - actor: self@corp.example
     self_grant_attempts: 1
+    scenario: refused-self-grant
   misses:
   - actor: a_b@corp.example
   - actor: user@corp.example

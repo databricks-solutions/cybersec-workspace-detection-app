@@ -26,7 +26,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1567.Exfiltration_Over_Web_Service
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: A principal with high normal daily volume is judged against its own baseline. A
 # MAGIC       first-seen principal is judged against min_objects, so tune min_objects per environment. Cross-home

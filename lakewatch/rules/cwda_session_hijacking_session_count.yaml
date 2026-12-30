@@ -6,7 +6,7 @@ rule_name: cwda_session_hijacking_session_count
 description: Detects user sessions reused across multiple public IPs or devices within a short timeframe.
 severity: High
 category: Behavioral
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: Identify suspicious reuse of authenticated sessions by tracking access patterns that involve multiple
   distinct public IP addresses or user agents within a 24-hour period, indicating potential session hijacking or
   credential sharing.

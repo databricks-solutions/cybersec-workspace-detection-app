@@ -5,7 +5,7 @@ description: A client user agent that does not belong on the credential -- a bro
   offensive tool.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: >-
   PATs are used by people and tools, not browsers, so a browser string on a PAT login is a spoof or a human holding a
   token. In the run window the rule reports: a known offensive or scanning tool user agent (trufflehog, gitleaks, nuclei,

@@ -5,7 +5,7 @@ description: One PAT or service principal credential authenticates from many net
   public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential.
 severity: High
 category: Behavioral
-fidelity: FIDELITY_MEDIUM
+fidelity: FIDELITY_HIGH
 objective: >-
   A token lives in one place; a leaked one is replayed through proxy pools, Tor, rotating hosting exits or several
   actors at once. Per credential (an external PAT's tokenId, or a service principal -- its short-lived OAuth tokens

@@ -80,15 +80,24 @@ expect:
   hits:
   - actor: mallory@corp.example
     encoding_technique: xxd decode
+    scenario: xxd-decode-in-comment
+    evasion: true
   - actor: mallory@corp.example
     encoding_technique: UNHEX
+    scenario: unhex-literal
   # A computed or variable UNHEX( argument is a call too (the narrowed hex-literal match missed these).
   - actor: eve@corp.example
     encoding_technique: UNHEX
+    scenario: unhex-computed-argument
+    evasion: true
   - actor: ivy@corp.example
     encoding_technique: UNHEX
+    scenario: unhex-variable-argument
+    evasion: true
   - actor: copycat@corp.example
     encoding_technique: xxd decode
+    scenario: banner-copied-by-other-identity
+    evasion: true
   misses:
   - actor: lakewatch-rule-runner
   - actor: dev@corp.example

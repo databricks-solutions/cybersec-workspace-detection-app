@@ -102,8 +102,10 @@ expect:
   hits:
   - reason: browser_ua_on_pat
     actor: dee@corp.example
+    scenario: browser-agent-on-pat-logins
   - reason: offensive_tool
     actor: gil@corp.example
+    scenario: offensive-tool-probe
   misses:
   - actor: 12121212-3434-5656-7878-909090909090
   - actor: 14141414-3434-5656-7878-909090909090

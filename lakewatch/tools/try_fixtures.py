@@ -17,7 +17,9 @@ Each lakewatch/tests/fixtures/<rule_name>.yaml has:
       hits:   [{actor: a@x.com, src_ip: 198.51.100.7}]   # each must match at least one output row
       misses: [{actor: b@x.com}]                         # none may match an output row
 
-A row matches when every key/value given equals the output column of that name (as strings). The rule
+A row matches when every key/value given equals the output column of that name (as strings). Two keys are labels,
+not output columns, and are ignored for matching: `scenario` (the named scenario a must-fire case belongs to, used by
+build_evidence.py) and `evasion: true` (the case is an evasion variant). The rule
 runs as one Lakewatch run ending at the anchor: IN_TIMERANGE(x) becomes (x >= anchor - window AND
 x < anchor), half-open like the platform, with window = schedule + extend_lookback, and TIMERANGE_NOW() becomes the anchor, the
 same rewrite the demo's `auditdemo try-rule` uses. Nothing is written anywhere; the rows exist only
@@ -165,8 +167,11 @@ def statement(rule: dict, fixture: dict, anchor: datetime) -> str:
     return f"WITH {cte}\nSELECT * FROM (\n{query}\n) AS rule_output"
 
 
+LABEL_KEYS = ("scenario", "evasion")
+
+
 def matches(row: dict, want: dict) -> bool:
-    return all(str(row.get(k)) == str(v) for k, v in want.items())
+    return all(str(row.get(k)) == str(v) for k, v in want.items() if k not in LABEL_KEYS)
 
 
 def main() -> int:
@@ -175,6 +180,8 @@ def main() -> int:
     ap.add_argument("--warehouse-id", required=True)
     ap.add_argument("--only", default="")
     ap.add_argument("--show-sql", action="store_true")
+    ap.add_argument("--record", type=Path, help="write a words-only pass record (fixture status and the names of the "
+                    "scenarios whose must-fire cases did not show up); no row data. build_evidence.py reads it.")
     a = ap.parse_args()
     from databricks.sdk import WorkspaceClient
     from databricks.sdk.service.sql import StatementState
@@ -183,6 +190,7 @@ def main() -> int:
     only = {x.strip() for x in a.only.split(",") if x.strip()}
     paths = sorted(p for p in FIXTURES.glob("*.yaml") if not only or p.stem in only)
     failed = 0
+    record: dict[str, dict] = {}
     for path in paths:
         fixture = yaml.safe_load(path.read_text())
         rule = yaml.safe_load((RULES / f"{path.stem}.yaml").read_text())
@@ -195,7 +203,7 @@ def main() -> int:
         if res.status.state != StatementState.SUCCEEDED:
             failed += 1
             print(f"ERROR {path.stem}: {res.status.error.message[:600] if res.status.error else res.status.state}")
-            continue
+            continue  # no record: the fixture counts as not tested
         cols = [c.name for c in res.manifest.schema.columns]
         out = [dict(zip(cols, r)) for r in (res.result.data_array or [])] if res.result else []
         exp = fixture.get("expect") or {}
@@ -203,12 +211,17 @@ def main() -> int:
         unwanted = [m for m in exp.get("misses", []) if any(matches(r, m) for r in out)]
         ok = not missing and not unwanted
         failed += 0 if ok else 1
+        record[path.stem] = {"status": "pass" if ok else "fail",
+                             "missing": sorted({h.get("scenario", "unlabelled") for h in missing})}
         print(f"{'PASS ' if ok else 'FAIL '} {path.stem}: {len(out)} row(s)"
               + (f"; missing {missing}" if missing else "") + (f"; unwanted {unwanted}" if unwanted else ""))
         if not ok:
             for r in out[:5]:
                 print("       ", json.dumps({k: r[k] for k in list(r)[:8]}))
     print(f"{len(paths) - failed}/{len(paths)} fixtures pass")
+    if a.record:
+        a.record.write_text(yaml.safe_dump({"fixtures": record}, sort_keys=True))
+        print(f"wrote {a.record}")
     return 1 if failed else 0
 
 

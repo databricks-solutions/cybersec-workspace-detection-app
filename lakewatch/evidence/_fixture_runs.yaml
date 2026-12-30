@@ -1,0 +1,88 @@
+fixtures:
+  cwda_bulk_notebook_export:
+    missing: []
+    status: pass
+  cwda_configuration_changes_high_priority:
+    missing: []
+    status: pass
+  cwda_encoded_command_execution:
+    missing: []
+    status: pass
+  cwda_ingress_control_weakened:
+    missing: []
+    status: pass
+  cwda_potential_data_movement_workspace_downloads:
+    missing: []
+    status: pass
+  cwda_session_hijacking_frequent_logins:
+    missing: []
+    status: pass
+  cwda_session_hijacking_multi_device:
+    missing: []
+    status: pass
+  cwda_session_hijacking_session_count:
+    missing: []
+    status: pass
+  cwda_spike_in_table_admin_activity:
+    missing: []
+    status: pass
+  cwda_token_scanning_activity:
+    missing: []
+    status: pass
+  cwda_verbose_audit_logging_disabled:
+    missing: []
+    status: pass
+  cwdf_anomalous_credential_minting:
+    missing: []
+    status: pass
+  cwdf_api_cluster_privileged_or_ephemeral:
+    missing: []
+    status: pass
+  cwdf_command_execution_api_public_ip:
+    missing: []
+    status: pass
+  cwdf_credential_new_network_and_client:
+    missing: []
+    status: pass
+  cwdf_credential_pivot_same_source:
+    missing: []
+    status: pass
+  cwdf_denied_privileged_action_burst:
+    missing: []
+    status: pass
+  cwdf_discovery_breadth_or_novel_actions:
+    missing: []
+    status: pass
+  cwdf_dormant_credential_reactivation:
+    missing: []
+    status: pass
+  cwdf_identity_provisioning_anomaly:
+    missing: []
+    status: pass
+  cwdf_offensive_code_in_commands:
+    missing: []
+    status: pass
+  cwdf_one_new_ip_many_principals:
+    missing: []
+    status: pass
+  cwdf_refused_auth_spray:
+    missing: []
+    status: pass
+  cwdf_secret_bulk_read_burst:
+    missing: []
+    status: pass
+  cwdf_secret_scope_enumeration:
+    missing: []
+    status: pass
+  cwdf_staged_code_one_time_run:
+    missing: []
+    status: pass
+  cwdf_suspicious_client_user_agent:
+    missing: []
+    status: pass
+  cwdf_token_multi_network_rotation:
+    missing: []
+    status: pass
+  cwdf_workspace_export_burst:
+    missing: []
+    status: pass

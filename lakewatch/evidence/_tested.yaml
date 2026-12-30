@@ -1,0 +1,103 @@
+# Fixed words only: noise, noise_testing, review and missed scenario names per detection. in_progress lists
+# the detections whose full validation is under way. Written by build_evidence.py --import-words.
+detections:
+  anomalous_credential_minting:
+    missed_scenarios: []
+    noise: Moderate
+    noise_testing: extended
+    review: independent
+  api_cluster_privileged_or_ephemeral:
+    missed_scenarios: []
+    noise: Quiet
+    noise_testing: extended
+    review: independent
+  command_execution_api_public_ip:
+    missed_scenarios: []
+    noise: Quiet
+    noise_testing: extended
+    review: independent
+  credential_new_network_and_client:
+    missed_scenarios: []
+    noise: Low
+    noise_testing: extended
+    review: independent
+  credential_pivot_same_source:
+    missed_scenarios: []
+    noise: Quiet
+    noise_testing: extended
+    review: independent
+  denied_privileged_action_burst:
+    missed_scenarios: []
+    noise: Moderate
+    noise_testing: extended
+    review: independent
+  discovery_breadth_or_novel_actions:
+    missed_scenarios: []
+    noise: Moderate
+    noise_testing: extended
+    review: independent
+  dormant_credential_reactivation:
+    missed_scenarios: []
+    noise: Quiet
+    noise_testing: extended
+    review: independent
+  identity_provisioning_anomaly:
+    missed_scenarios: []
+    noise: Moderate
+    noise_testing: extended
+    review: independent
+  offensive_code_in_commands:
+    missed_scenarios: []
+    noise: Quiet
+    noise_testing: extended
+    review: independent
+  one_new_ip_many_principals:
+    missed_scenarios: []
+    noise: Quiet
+    noise_testing: extended
+    review: independent
+  refused_auth_spray:
+    missed_scenarios: []
+    noise: Moderate
+    noise_testing: extended
+    review: independent
+  secret_bulk_read_burst:
+    missed_scenarios: []
+    noise: Low
+    noise_testing: extended
+    review: independent
+  secret_scope_enumeration:
+    missed_scenarios: []
+    noise: Low
+    noise_testing: extended
+    review: independent
+  staged_code_one_time_run:
+    missed_scenarios: []
+    noise: Elevated
+    noise_testing: extended
+    review: independent
+  suspicious_client_user_agent:
+    missed_scenarios: []
+    noise: Low
+    noise_testing: extended
+    review: independent
+  token_multi_network_rotation:
+    missed_scenarios: []
+    noise: Moderate
+    noise_testing: extended
+    review: independent
+  workspace_export_burst:
+    missed_scenarios: []
+    noise: Low
+    noise_testing: extended
+    review: independent
+in_progress:
+- account_admin_privileged_role_assignment
+- ingress_control_weakened
+- metastore_admin_privilege_granted
+- potential_data_movement_explicit_creds
+- potential_data_movement_sql_queries
+- sso_config_changed
+- trufflehog_scan_detected
+- verbose_audit_logging_disabled
+- workspace_admin_privileged_role_assignment

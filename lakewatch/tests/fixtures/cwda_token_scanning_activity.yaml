@@ -45,10 +45,10 @@ rows:
    request_params: {tokenId: pat-port, authenticationMethod: API_EXT_PAT_TOKEN}}
 expect:
   hits:
-  - {token_id: oidc-tok-1, distinct_ips: '2'}
-  - {token_id: pat-victim, distinct_ips: '2'}
-  - {token_id: pat-v6, distinct_ips: '2'}
-  - {token_id: oidc-tok-2, distinct_ips: '2'}
+  - {token_id: oidc-tok-1, distinct_ips: '2', scenario: token-seen-from-masked-own-address, evasion: true}
+  - {token_id: pat-victim, distinct_ips: '2', scenario: pat-replayed-from-public-address}
+  - {token_id: pat-v6, distinct_ips: '2', scenario: ip-literal-addresses, evasion: true}
+  - {token_id: oidc-tok-2, distinct_ips: '2', scenario: token-replay-null-principal, evasion: true}
   misses:
   - {token_id: pat-dana}
   - {token_id: pat-port}

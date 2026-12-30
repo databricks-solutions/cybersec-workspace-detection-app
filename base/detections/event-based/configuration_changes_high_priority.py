@@ -29,7 +29,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0004.Privilege_Escalation
 # MAGIC       - MITRE.T1484.Domain_or_Tenant_Policy_Modification
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: admins reconfiguring workspaces. Consider coping to production or sensitive workspaces.
 # MAGIC     severity: high

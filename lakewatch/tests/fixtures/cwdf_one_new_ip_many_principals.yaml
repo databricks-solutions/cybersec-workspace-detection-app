@@ -130,15 +130,15 @@ allowlist:
 
 expect:
   hits:
-    - {net24: "2001:db8:122:0", principals: 4}
-    - {net24: "2001:db8:124:0", workspaces: 5, reasons: workspaces}
-    - {net24: "2001:db8:ee:1", principals: 3}
-    - {net24: "2001:db8:ff:0", principals: 3}
-    - {net24: "2001:db8:127:0", principals: 3}
-    - {"net24": "2001:db8:120:0", "principals": 3}
-    - {"net24": "2001:db8:118:0", "principals": 3}
-    - {src_ip: 203.0.113.7, principals: 4}
-    - {net24: "2001:db8:115:0", principals: 4}
+    - {net24: "2001:db8:122:0", principals: 4, scenario: pre-wave-validation, evasion: true}
+    - {net24: "2001:db8:124:0", workspaces: 5, reasons: workspaces, scenario: known-principal-sweeps-workspaces}
+    - {net24: "2001:db8:ee:1", principals: 3, scenario: ip-literal-rotation-one-prefix, evasion: true}
+    - {net24: "2001:db8:ff:0", principals: 3, scenario: ip-literal-written-three-ways, evasion: true}
+    - {net24: "2001:db8:127:0", principals: 3, scenario: null-user-agent-principals, evasion: true}
+    - {"net24": "2001:db8:120:0", "principals": 3, scenario: three-principals-new-network}
+    - {"net24": "2001:db8:118:0", "principals": 3, scenario: three-principals-other-network}
+    - {src_ip: 203.0.113.7, principals: 4, scenario: four-principals-validated-tokens}
+    - {net24: "2001:db8:115:0", principals: 4, scenario: four-principals-other-network}
   misses:
     - {net24: "2001:db8:123:0"}
     - {net24: "2001:db8:126:0"}

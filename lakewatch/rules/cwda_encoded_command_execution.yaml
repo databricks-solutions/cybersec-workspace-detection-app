@@ -9,7 +9,7 @@ description: Detects SQL statements or notebook commands that use encoding/decod
   cells, where no single statement or command holds the payload.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: Identify SQL or notebook commands that contain encoded payloads decoded at runtime — a classic command-injection
   obfuscation technique observed in Databricks pen tests and red-team exercises. Encoded commands are used to hide
   curl exfiltration, reverse shells, and credential harvesting from plain-text keyword detections. Maps to MITRE

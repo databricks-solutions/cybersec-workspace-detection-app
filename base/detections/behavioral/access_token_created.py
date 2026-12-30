@@ -16,7 +16,7 @@
 # MAGIC     description: Detects access tokens created from unknown IPs or user agents. Tokens
 # MAGIC       with no expiry (null, zero or negative tokenExpirationTime) are kept and labelled
 # MAGIC       NO_EXPIRY.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: 'Identify potentially suspicious access token creation events by filtering
 # MAGIC       for: the `generateDbToken` action within the `accounts` service, tokens created

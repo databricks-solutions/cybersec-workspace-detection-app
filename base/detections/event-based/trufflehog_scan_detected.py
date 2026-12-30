@@ -15,7 +15,7 @@
 # MAGIC     name: TruffleHog Scan Detected
 # MAGIC     description: Detects when TruffleHog scanning tool is used, indicating potential
 # MAGIC       credential scanning activity and likely credential leakage.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify when TruffleHog scanning tool is used in the environment,
 # MAGIC       which typically indicates an attacker is scanning for hardcoded credentials,

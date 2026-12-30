@@ -12,7 +12,7 @@ rows:
    request_params: {workspaceConfKeys: 'enableIpAccessLists,allowedRanges', workspaceConfValues: 'true,10.0.0.0/8,192.0.2.0/24'}}
 expect:
   hits:
-  - {actor: bundler@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled', config_change: 'enableIpAccessLists: N/A'}
-  - {actor: admin2@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled', config_change: 'enableIpAccessLists: false'}
+  - {actor: bundler@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled', config_change: 'enableIpAccessLists: N/A', scenario: bundled-comma-hides-disable, evasion: true}
+  - {actor: admin2@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled', config_change: 'enableIpAccessLists: false', scenario: plain-disable}
   misses:
   - {actor: ops@corp.example, severity: 'CRITICAL - Audit Logging or IP Access Lists Disabled'}

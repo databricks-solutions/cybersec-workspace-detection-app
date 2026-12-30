@@ -307,13 +307,17 @@ expect:
   - src_ip: 203.0.113.170
     workspaces: 4
     succeeded_after: 1
+    scenario: refusals-across-workspaces-then-login
   - src_ip: 192.0.2.54
     workspaces: 2
     refused: 5
+    scenario: refused-five-across-two-workspaces
   - src_ip: 192.0.2.51
     actor: obj-b
     principals: 1
     refused: 3
+    scenario: allow-listed-principal-remaining-spray
+    evasion: true
   misses:
   - actor: obj-a, obj-b
     src_ip: 192.0.2.51

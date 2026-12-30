@@ -14,7 +14,7 @@
 # MAGIC     name: Token Scanning Activity
 # MAGIC     description: Detects anomalously low activity from API tokens across multiple
 # MAGIC       IP addresses.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify suspicious low-usage patterns of API tokens (PATs, Entra ID and Databricks OAuth tokens)
 # MAGIC       across varying IPs or user agents, which may indicate brute-force attempts to
