@@ -42,7 +42,7 @@
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.T1562.Impair_Defenses
 # MAGIC       - MITRE.T1098.Account_Manipulation
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: planned network changes and infrastructure-as-code rollouts (allow-list
 # MAGIC       the deploying principal), a network that was denied and has just been added on purpose.

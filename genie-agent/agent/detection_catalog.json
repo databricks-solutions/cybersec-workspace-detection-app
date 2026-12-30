@@ -11,7 +11,13 @@
       "severity": "high",
       "consequence": "code_execution",
       "impact": "High",
-      "fidelity": "medium",
+      "fidelity": "high",
+      "tier": "A",
+      "noise": "Quiet",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1078.Valid_Accounts",
         "MITRE.T1578.Modify_Cloud_Compute_Infrastructure"
@@ -34,7 +40,13 @@
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -56,7 +68,13 @@
       "severity": "low",
       "consequence": "hygiene",
       "impact": "Low",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -79,6 +97,12 @@
       "consequence": "credential_exposure",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Moderate",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1098.Account_Manipulation",
         "MITRE.T1550.Use_Alternate_Authentication_Material"
@@ -101,7 +125,13 @@
       "severity": "high",
       "consequence": "data_exfiltration",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1567.Exfiltration_Over_Web_Service"
@@ -125,6 +155,12 @@
       "consequence": "code_execution",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Quiet",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1059.Command_and_Scripting_Interpreter",
         "MITRE.T1651.Cloud_Administration_Command"
@@ -148,6 +184,12 @@
       "consequence": "credential_use",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Low",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1078.Valid_Accounts",
         "MITRE.T1550.Use_Alternate_Authentication_Material"
@@ -171,6 +213,12 @@
       "consequence": "credential_use",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Quiet",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1550.Use_Alternate_Authentication_Material",
         "MITRE.T1552.Unsecured_Credentials"
@@ -194,6 +242,12 @@
       "consequence": "access_attempt",
       "impact": "Medium",
       "fidelity": "medium",
+      "tier": "B",
+      "noise": "Moderate",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1069.Permission_Groups_Discovery",
         "MITRE.T1098.Account_Manipulation"
@@ -216,7 +270,13 @@
       "severity": "medium",
       "consequence": "reconnaissance",
       "impact": "Medium",
-      "fidelity": "medium",
+      "fidelity": "high",
+      "tier": "A",
+      "noise": "Moderate",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1526.Cloud_Service_Discovery",
         "MITRE.T1619.Cloud_Storage_Object_Discovery"
@@ -240,6 +300,12 @@
       "consequence": "credential_use",
       "impact": "High",
       "fidelity": "medium",
+      "tier": "B",
+      "noise": "Quiet",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "MITRE.T1078.Valid_Accounts"
       ],
@@ -261,7 +327,13 @@
       "severity": "high",
       "consequence": "code_execution",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Extended",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0005.Defense_Evasion",
         "MITRE.T1027.Obfuscated_Files_or_Information",
@@ -287,7 +359,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -310,6 +388,12 @@
       "consequence": "identity_change",
       "impact": "Medium",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Moderate",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1136.Create_Account",
         "MITRE.T1098.Account_Manipulation"
@@ -333,6 +417,12 @@
       "consequence": "identity_change",
       "impact": "Medium",
       "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -354,7 +444,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -376,7 +472,13 @@
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -399,6 +501,12 @@
       "consequence": "credential_use",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Quiet",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1078.Valid_Accounts",
         "MITRE.T1110.Brute_Force"
@@ -421,7 +529,13 @@
       "severity": "high",
       "consequence": "data_exfiltration",
       "impact": "High",
-      "fidelity": "medium",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "full validation in progress",
       "taxonomy": [
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1537.Transfer_Data_to_Cloud_Account"
@@ -444,7 +558,13 @@
       "severity": "high",
       "consequence": "data_exfiltration",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "full validation in progress",
       "taxonomy": [
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1537.Transfer_Data_to_Cloud_Account"
@@ -467,7 +587,13 @@
       "severity": "high",
       "consequence": "data_exfiltration",
       "impact": "High",
-      "fidelity": "low",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1567.Exfiltration_Over_Web_Service"
@@ -490,7 +616,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -513,6 +645,12 @@
       "consequence": "access_attempt",
       "impact": "Medium",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Moderate",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1110.Brute_Force",
         "MITRE.T1078.Valid_Accounts"
@@ -536,6 +674,12 @@
       "consequence": "credential_exposure",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Low",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1552.Unsecured_Credentials",
         "MITRE.T1555.Credentials_from_Password_Stores"
@@ -559,6 +703,12 @@
       "consequence": "reconnaissance",
       "impact": "Medium",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Low",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1526.Cloud_Service_Discovery",
         "MITRE.T1555.Credentials_from_Password_Stores"
@@ -581,7 +731,13 @@
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0007.Discovery",
         "MITRE.T1526.Cloud_Service_Discovery"
@@ -604,7 +760,13 @@
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
-      "fidelity": "low",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -626,7 +788,13 @@
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
-      "fidelity": "low",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Extended",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -648,7 +816,13 @@
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
-      "fidelity": "low",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -670,7 +844,13 @@
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
-      "fidelity": "low",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -693,6 +873,12 @@
       "consequence": "code_execution",
       "impact": "High",
       "fidelity": "medium",
+      "tier": "B",
+      "noise": "Elevated",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1651.Cloud_Administration_Command",
         "MITRE.T1070.Indicator_Removal"
@@ -715,7 +901,13 @@
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
-      "fidelity": "medium",
+      "fidelity": "high",
+      "tier": "A",
+      "noise": "Moderate",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1550.Use_Alternate_Authentication_Material",
         "MITRE.T1090.Proxy"
@@ -738,7 +930,13 @@
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
-      "fidelity": "low",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Extended",
+      "speed": "within about a day",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -760,7 +958,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1098.Account_Manipulation",
         "MITRE.T1098.001.Account_Manipulation.Create_Account",
@@ -785,7 +989,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -808,6 +1018,12 @@
       "consequence": "data_exfiltration",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Low",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1213.Data_from_Information_Repositories",
         "MITRE.T1567.Exfiltration_Over_Web_Service",
@@ -831,7 +1047,13 @@
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "full validation in progress",
       "taxonomy": [
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
@@ -855,6 +1077,12 @@
       "consequence": "configuration_change",
       "impact": "Medium",
       "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0004.Privilege_Escalation",
         "MITRE.T1484.Domain_or_Tenant_Policy_Modification"
@@ -878,6 +1106,12 @@
       "consequence": "privilege_grant",
       "impact": "High",
       "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
@@ -900,7 +1134,13 @@
       "severity": "medium",
       "consequence": "access_attempt",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -922,7 +1162,13 @@
       "severity": "low",
       "consequence": "hygiene",
       "impact": "Low",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -944,7 +1190,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -966,7 +1218,13 @@
       "severity": "high",
       "consequence": "control_weakened",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0004.Privilege_Escalation",
         "MITRE.T1484.Domain_or_Tenant_Policy_Modification"
@@ -989,7 +1247,13 @@
       "severity": "high",
       "consequence": "control_weakened",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Extended",
+      "speed": "within about 2 h",
+      "status": "full validation in progress",
       "taxonomy": [
         "MITRE.T1562.Impair_Defenses",
         "MITRE.T1098.Account_Manipulation"
@@ -1013,7 +1277,13 @@
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "full validation in progress",
       "taxonomy": [
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
@@ -1037,6 +1307,12 @@
       "consequence": "code_execution",
       "impact": "High",
       "fidelity": "high",
+      "tier": "A",
+      "noise": "Quiet",
+      "scenarios": "all documented",
+      "depth": "Comprehensive",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1552.Unsecured_Credentials",
         "MITRE.T1059.Command_and_Scripting_Interpreter"
@@ -1059,7 +1335,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -1081,7 +1363,13 @@
       "severity": "high",
       "consequence": "control_weakened",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "full validation in progress",
       "taxonomy": [
         "none"
       ],
@@ -1103,7 +1391,13 @@
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "Low",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about 2 h",
+      "status": "",
       "taxonomy": [
         "MITRE.T1550.Use_Alternate_Authentication_Material",
         "MITRE.T1595.Active_Scanning"
@@ -1126,7 +1420,13 @@
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "full validation in progress",
       "taxonomy": [
         "MITRE.TA0007.Discovery",
         "MITRE.T1526.Cloud_Service_Discovery"
@@ -1149,7 +1449,13 @@
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
-      "fidelity": "medium",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -1171,7 +1477,13 @@
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "none"
       ],
@@ -1193,7 +1505,13 @@
       "severity": "high",
       "consequence": "control_weakened",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "medium",
+      "tier": "B",
+      "noise": "not yet tested",
+      "scenarios": "all documented",
+      "depth": "Basic",
+      "speed": "within about 2 h",
+      "status": "full validation in progress",
       "taxonomy": [
         "none"
       ],
@@ -1215,7 +1533,13 @@
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
-      "fidelity": "high",
+      "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "within about 2 h",
+      "status": "full validation in progress",
       "taxonomy": [
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
@@ -1239,6 +1563,12 @@
       "consequence": "configuration_change",
       "impact": "Medium",
       "fidelity": "low",
+      "tier": "C",
+      "noise": "not yet tested",
+      "scenarios": "not yet tested",
+      "depth": "None",
+      "speed": "\u2014",
+      "status": "",
       "taxonomy": [
         "MITRE.TA0004.Privilege_Escalation",
         "MITRE.T1484.Domain_or_Tenant_Policy_Modification"

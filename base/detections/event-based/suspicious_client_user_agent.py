@@ -35,7 +35,7 @@
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1595.Active_Scanning
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: see objective
 # MAGIC     severity: high

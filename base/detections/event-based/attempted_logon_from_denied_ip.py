@@ -15,7 +15,7 @@
 # MAGIC     name: Attempted Logon From Denied Ip
 # MAGIC     description: Detects blocked login attempts from IP addresses denied by workspace
 # MAGIC       access control policies.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: POLICY
 # MAGIC     objective: Identify logon attempts from explicitly denied IPs that bypass known
 # MAGIC       service agents and telemetry paths, which may indicate unauthorized scanning

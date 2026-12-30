@@ -30,7 +30,7 @@
 # MAGIC       - MITRE.T1027.Obfuscated_Files_or_Information
 # MAGIC       - MITRE.TA0002.Execution
 # MAGIC       - MITRE.T1059.Command_and_Scripting_Interpreter
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: legitimate data-engineering use of UNHEX for binary data processing,
 # MAGIC       developer testing of encoding functions, or hex literals in data migration scripts.

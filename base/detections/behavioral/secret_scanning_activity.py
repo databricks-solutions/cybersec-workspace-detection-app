@@ -24,7 +24,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0007.Discovery
 # MAGIC       - MITRE.T1526.Cloud_Service_Discovery
-# MAGIC     fidelity: high
+# MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: Adjust scopes_threshold and secrets_threshold to manage false positives for your environment. Real world testing shows this behavior is rare.
 # MAGIC     severity: high

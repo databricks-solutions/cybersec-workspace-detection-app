@@ -15,7 +15,7 @@
 # MAGIC     name: Verbose Audit Logging Disabled
 # MAGIC     description: Detects when verbose audit logging is explicitly disabled at the
 # MAGIC       workspace configuration level.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor configuration changes that disable verbose audit logs to detect
 # MAGIC       attempts at reducing system visibility, which may signal attacker evasion, insider

@@ -107,12 +107,17 @@ expect:
   hits:
   - target: jit-both@corp.example
     reasons: 'refused_login, jit_from_new_ip'
+    scenario: jit-after-refused-sign-in
   - target: aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
     reasons: jit_application
+    scenario: application-jit-provisioned
   - target: backdoor@corp.example
     reasons: api_client
+    scenario: script-group-add
   - target: ghost@corp.example
     on_refused_login: 'true'
+    scenario: refused-login-only-source
+    evasion: true
   misses:
   - target: hire@corp.example
   - target: contractor@corp.example

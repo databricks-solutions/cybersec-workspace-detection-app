@@ -15,7 +15,7 @@
 # MAGIC     name: Session Hijacking Frequent Logins
 # MAGIC     description: Detects a high volume of login events from different public IPs and
 # MAGIC       user agents in a short time window.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify burst login activity that may indicate session hijacking or
 # MAGIC       automated attempts to reuse stolen credentials, by tracking users logging in

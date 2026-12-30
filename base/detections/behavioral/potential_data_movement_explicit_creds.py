@@ -24,7 +24,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1537.Transfer_Data_to_Cloud_Account
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: normal user behavior that involves copying data, and normal admin activity that should generally be reviewed.
 # MAGIC     severity: high

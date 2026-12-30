@@ -332,10 +332,15 @@ expect:
   hits:
   - credential: t-rot
     new_nets24: 4
+    scenario: four-new-networks
   - credential: t-hider
     new_nets24: 3
+    scenario: stolen-token-masked-by-volume
+    evasion: true
   - credential: t-v6
     new_nets24: 3
+    scenario: new-prefix-networks
+    evasion: true
   misses:
   - credential: t-svc
   - credential: t-home

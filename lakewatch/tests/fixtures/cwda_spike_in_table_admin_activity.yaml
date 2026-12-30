@@ -54,6 +54,7 @@ rows:
 expect:
   hits:
   - actor: dba@corp.example
+    scenario: admin-ddl-spike
   misses:
   - actor: lakewatch-rule-runner
   - actor: dba2@corp.example

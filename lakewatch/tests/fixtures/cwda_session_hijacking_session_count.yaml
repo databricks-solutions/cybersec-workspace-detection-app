@@ -38,8 +38,8 @@ rows:
 
 expect:
   hits:
-  - {source_ip: 203.0.113.50, distinct_sessions: '5'}
-  - {source_ip: 203.0.113.95, distinct_sessions: '5'}
+  - {source_ip: 203.0.113.50, distinct_sessions: '5', scenario: own-address-null-principal, evasion: true}
+  - {source_ip: 203.0.113.95, distinct_sessions: '5', scenario: spoofed-runtime-agent, evasion: true}
   misses:
   - {source_ip: 198.51.100.200}
   - {source_ip: '198.51.100.201:443'}

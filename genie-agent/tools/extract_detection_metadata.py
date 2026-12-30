@@ -121,6 +121,12 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         print(f"  WARN {exc}", file=sys.stderr)
         return None
 
+    # Public evidence fields (lakewatch/tools/build_evidence.py writes them; words only)
+    ev_path = repo_root / "lakewatch" / "evidence" / f"{path.stem}.json"
+    if not ev_path.is_file():
+        raise FileNotFoundError(f"no evidence file for {path.stem}: run lakewatch/tools/build_evidence.py")
+    evidence = json.loads(ev_path.read_text(encoding="utf-8"))
+
     fn_match = _DETECT_FN.search(text)
     tables = sorted(set(_SPARK_TABLE.findall(text)))
 
@@ -139,6 +145,12 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         "consequence": det.get("consequence", ""),
         "impact": impact_value,
         "fidelity": det.get("fidelity", "unknown"),
+        "tier": evidence["tier"],
+        "noise": evidence["noise"],
+        "scenarios": evidence["scenarios"],
+        "depth": evidence["depth"],
+        "speed": evidence["speed"],
+        "status": evidence["status"],
         "taxonomy": det.get("taxonomy") or [],
         "false_positives": _clean_prose(det.get("false_positives")),
         "source_tables": tables,

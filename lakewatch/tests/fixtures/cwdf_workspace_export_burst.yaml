@@ -722,18 +722,21 @@ rows:
 - {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p24", workspaceExportFormat: SOURCE}}
 expect:
   hits:
-  - {actor: exp-routine@corp.example, src_ip: 203.0.113.120, other_homes: 3}
-  - {actor: exp-nua@corp.example, src_ip: 203.0.113.130, paths: 20, new_source: "true"}
-  - {actor: nulsrc@corp.example, src_ip: 192.0.2.90, new_source: "true"}
-  - {"actor": "66666666-7777-8888-9999-aaaaaaaaaaaa", "other_homes": 4}
-  - {"actor": "sd@corp.example", "new_source": "true"}
+  - {actor: exp-routine@corp.example, src_ip: 203.0.113.120, other_homes: 3, scenario: routine-exporter-new-network, evasion: true}
+  - {actor: exp-nua@corp.example, src_ip: 203.0.113.130, paths: 20, new_source: "true", scenario: new-source-own-notebooks}
+  - {actor: nulsrc@corp.example, src_ip: 192.0.2.90, new_source: "true", scenario: null-principal-new-source, evasion: true}
+  - {"actor": "66666666-7777-8888-9999-aaaaaaaaaaaa", "other_homes": 4, scenario: service-account-other-homes}
+  - {"actor": "sd@corp.example", "new_source": "true", scenario: browser-new-source-export}
   - actor: mallory@corp.example
     other_homes: 4
+    scenario: other-homes-export
   - actor: trent@corp.example
     credential_paths: 1
+    scenario: credential-file-export
   - actor: dave@corp.example
     new_source: 'true'
-  - {actor: "thief@corp.example", credential_paths: 1}
+    scenario: new-source-export-chrome
+  - {actor: "thief@corp.example", credential_paths: 1, scenario: credential-file-export-second}
   misses:
   - {actor: exp-home@corp.example}
   - {"actor": "55555555-6666-7777-8888-999999999999"}

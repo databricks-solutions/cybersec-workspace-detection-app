@@ -27,7 +27,7 @@
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1567.Exfiltration_Over_Web_Service
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: Automated backup, migration, or platform tooling that legitimately
 # MAGIC       exports many notebooks. Tune iqr_multiplier, iqr_floor, and no_baseline_threshold
