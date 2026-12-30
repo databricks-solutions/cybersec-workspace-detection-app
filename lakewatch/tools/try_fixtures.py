@@ -19,7 +19,7 @@ Each lakewatch/tests/fixtures/<rule_name>.yaml has:
 
 A row matches when every key/value given equals the output column of that name (as strings). The rule
 runs as one Lakewatch run ending at the anchor: IN_TIMERANGE(x) becomes (x >= anchor - window AND
-x < anchor), half-open like the platform, with window = schedule + extend_lookback, and TIMERANGE_NOW() becomes the anchor, the
+x < anchor), half-open like the platform, with window = schedule + extend_lookback (30 minutes of lookback in this repository's rules), and TIMERANGE_NOW() becomes the anchor, the
 same rewrite the demo's `auditdemo try-rule` uses. Nothing is written anywhere; the rows exist only
 inside the statement.
 """

@@ -216,8 +216,9 @@ no datasource or parser needed.
      log delivery and federation policy changes) more often, for example hourly.
    - **Rule active:** on (Execution section). Save, then confirm the status reads *Active*.
    - **Deduplication:** on. From pack version 3, each rule scans its own run window (`IN_TIMERANGE`): the schedule
-     plus 15 minutes for late audit events, so a shorter schedule also shortens the scan, and deduplication stops an
-     event in the 15-minute overlap from alerting twice. Earlier versions look back a fixed 13 hours (the query has
+     plus the rule's extend lookback (`timerange.extend_lookback`, which is 30 minutes in every rule in this repository,
+     for late audit events), so a shorter schedule also shortens the scan, and deduplication stops an event in the
+     overlap from alerting twice. Earlier versions look back a fixed 13 hours (the query has
      `CURRENT_TIMESTAMP() - INTERVAL 13 HOURS`); with those, if you shorten the schedule, set **Deduplication time
      window → Custom** to at least 13 hours, or each run re-signals the same events.
 
@@ -276,8 +277,22 @@ fixes, and two (bulk notebook export, workspace downloads) add thresholds the pa
    Or, in Lakewatch **Query**, paste a rule's SQL (with `{{audit_table}}` replaced by `system.access.audit`) and pick a
    time range. A rule that returns many rows of known-good activity needs tuning for your environment first (see
    *Tuning* below).
-5. Enable the rules you reviewed, in the UI (**Detection rules** → rule → *Rule active*) or with
-   `--enable --only cwda_<name>,cwda_<name>`.
+   Better than a single back-test: calibrate every rule over its own schedule, then review the scorecard:
+   ```bash
+   uv run lakewatch/tools/calibrate.py --profile <ws-profile> --warehouse-id <warehouse-id> \
+     --catalog <lakewatch_catalog> --schema detection --write        # hourly rules 7 days, daily rules 14 days
+   uv run lakewatch/deploy.py --profile <ws-profile> --catalog <lakewatch_catalog> --schema detection \
+     --warehouse-id <warehouse-id> --report
+   ```
+   Calibration replays every scheduled run with Lakewatch's own window, read-only. It prints the statement count first
+   and asks for `--yes` above 200 statements. It measures noise: it cannot show the environment is clean, and it never
+   suppresses anything. Proposed allow-list rows appear in `cwd_allowlist_proposals`; copy one into the allow-list only
+   after a person has confirmed the activity is expected.
+5. Enable the rules you reviewed, in the UI (**Detection rules** → rule → *Rule active*), with
+   `--enable --only cwda_<name>,cwda_<name>`, or within your alert budget with `--enable --budget <alerts per week>`.
+   The budget counts the rules already enabled first, enables only rules with complete calibration, never re-enables a
+   rule you disabled in Lakewatch unless you add `--force-enable`, and warns about any rule without a scorecard row.
+   `--budget` alone only prints the plan.
 6. **Turn off the Content library rules these replace**, or you get two alerts for one event:
 
    | Content library rule | Replaced by | Why |
