@@ -7,7 +7,7 @@ description: Detects configuration changes including verbose audit logging modif
   and customer-approved workspace login configuration updates that could impact security posture.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: Monitor configuration changes that could weaken security controls, modify access policies, or reduce
   system visibility. This includes verbose audit logging being disabled, IP access list modifications, and customer-approved
   workspace login configuration changes which may signal attacker evasion, insider threat activity, or unauthorized

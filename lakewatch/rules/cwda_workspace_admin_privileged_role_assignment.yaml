@@ -7,7 +7,7 @@ description: Detects when workspace admin privileges are assigned to users/SPNs 
   grants or additions to the workspace admins group.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: 'Identify workspace admin privilege grants through two mechanisms: (1) Direct admin entitlement assignment
   (setAdmin, addAdmin) which automatically adds principals to the admins group, or (2) Direct addition of users/SPNs
   to the system reserved "admins" group. The "admins" group is a fixed system group in every Databricks workspace

@@ -6,9 +6,15 @@ rule_name: cwda_sso_config_changed
 description: Detects creation or update of single sign-on (SSO) configuration settings.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: Monitor for changes to SSO configuration to detect unauthorized identity provider tampering, which could
   allow attackers to redirect authentication flows or weaken enterprise access controls.
+benign_scenarios:
+- scenario: An identity administrator updating single sign-on settings during a planned identity-provider migration
+    or certificate rotation.
+  allowlist_hint: principal
+- scenario: An administrator re-saving an unchanged single sign-on configuration during routine review.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

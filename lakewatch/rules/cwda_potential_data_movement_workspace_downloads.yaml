@@ -7,7 +7,7 @@ description: Detects downloads from the workspace including exports, large query
   artifacts that could indicate data exfiltration attempts.
 severity: High
 category: Behavioral
-fidelity: FIDELITY_MEDIUM
+fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify potentially suspicious download activities that could indicate data exfiltration attempts. This
   includes large query result downloads, workspace exports (all formats), file downloads, MLflow artifact/trace
   reads and model version downloads, aggregated per principal, source IP and hour. These activities may indicate

@@ -24,7 +24,7 @@
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0003.Persistence
 # MAGIC       - MITRE.T1098.Account_Manipulation
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: An authorized account or metastore admin granting metastore admin during normal user provisioning or a role change.

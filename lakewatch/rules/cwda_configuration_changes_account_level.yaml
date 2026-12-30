@@ -7,7 +7,7 @@ description: Detects when users modify account-level settings, which could indic
   or unauthorized administrative changes to tenant-wide configurations.
 severity: Medium
 category: Static Signature
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: Identify potentially suspicious account-level configuration changes that could affect the entire Databricks
   tenant. These modifications might indicate attempts to escalate privileges, weaken security controls, or establish
   persistence at the tenant level. Maps to MITRE ATT&CK TA0004 - Privilege Escalation - T1484 - Domain or Tenant

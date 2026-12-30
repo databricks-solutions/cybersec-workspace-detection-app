@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: User Account Created
 # MAGIC     description: Detects new user accounts created via the admin console.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: POLICY
 # MAGIC     objective: Identify user account creation events through the admin console to
 # MAGIC       detect unauthorized provisioning activity, potential insider threats, or abuse

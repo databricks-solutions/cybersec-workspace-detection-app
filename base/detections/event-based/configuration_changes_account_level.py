@@ -24,7 +24,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0004.Privilege_Escalation
 # MAGIC       - MITRE.T1484.Domain_or_Tenant_Policy_Modification
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: An account admin adjusting a routine account setting, such as a display or billing preference, during administration.

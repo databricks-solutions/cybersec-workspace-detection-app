@@ -27,7 +27,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1567.Exfiltration_Over_Web_Service
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A user who downloads several of their own exports or result sets during routine reporting.

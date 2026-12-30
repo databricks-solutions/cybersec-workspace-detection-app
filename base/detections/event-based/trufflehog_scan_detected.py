@@ -15,7 +15,7 @@
 # MAGIC     name: TruffleHog Scan Detected
 # MAGIC     description: Detects when the TruffleHog scanning tool is used, indicating credential
 # MAGIC       scanning activity.
-# MAGIC     fidelity: high
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify when the TruffleHog scanner runs, which means someone is searching
 # MAGIC       for hardcoded credentials, API keys or other secrets. The user agent is set by the

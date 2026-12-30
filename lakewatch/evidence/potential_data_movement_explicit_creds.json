@@ -1,8 +1,8 @@
 {
   "noise": "not yet tested",
-  "scenarios": "not yet tested",
-  "depth": "None",
+  "scenarios": "all documented",
+  "depth": "Extended",
   "speed": "within about 2 h",
-  "tier": "C",
+  "tier": "B",
   "status": "full validation in progress"
 }

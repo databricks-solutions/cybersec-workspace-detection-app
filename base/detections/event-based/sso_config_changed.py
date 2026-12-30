@@ -15,7 +15,7 @@
 # MAGIC     name: Sso Config Changed
 # MAGIC     description: Detects creation or update of single sign-on (SSO) configuration
 # MAGIC       settings.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor for changes to SSO configuration to detect unauthorized identity
 # MAGIC       provider tampering, which could allow attackers to redirect authentication flows

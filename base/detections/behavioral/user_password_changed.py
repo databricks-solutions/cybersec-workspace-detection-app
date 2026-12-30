@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: User Password Changed
 # MAGIC     description: Detects password change events performed through the accounts service.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: POLICY
 # MAGIC     objective: Track password changes across user accounts to identify potentially
 # MAGIC       unauthorized credential resets, which could indicate account takeover attempts,

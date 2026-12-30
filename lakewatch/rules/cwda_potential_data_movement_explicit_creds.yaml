@@ -7,7 +7,7 @@ description: Detects events where users execute commands that could involve expl
   operations, such as DBFS mounts, storage credential operations, or connection management.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: Identify potentially suspicious data movement activities where explicit credentials might be provided
   instead of using existing secure configurations. These operations could indicate data exfiltration attempts or
   unauthorized data movement to external cloud accounts. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1537 - Transfer

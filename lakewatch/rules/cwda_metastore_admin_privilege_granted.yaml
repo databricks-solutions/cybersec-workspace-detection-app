@@ -6,12 +6,18 @@ rule_name: cwda_metastore_admin_privilege_granted
 description: Detects when metastore ownership is changed (updateMetastore with an owner set).
 severity: High
 category: Static Signature
-fidelity: FIDELITY_HIGH
+fidelity: FIDELITY_MEDIUM
 objective: 'Identify metastore ownership changes (updateMetastore with an owner set), which hand complete Unity
   Catalog control of the metastore to a new owner. The rule reports direct ownership changes only: no metastore
   admin group names are configured in the rule, so group membership adds are not reported. To also catch them, set
   the admin group list in the notebook (metastore_admin_groups) and in the agent. Unauthorized ownership changes
   can indicate privilege escalation or persistence.'
+benign_scenarios:
+- scenario: An authorized account or metastore admin granting metastore admin during normal user provisioning or
+    a role change.
+  allowlist_hint: principal
+- scenario: An approved set of users moved into a monitored metastore admin group during a data governance restructuring.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Persistence

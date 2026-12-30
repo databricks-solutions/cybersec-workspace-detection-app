@@ -15,7 +15,7 @@
 # MAGIC     name: Non Sso Login Detected
 # MAGIC     description: Detects successful user logins that bypass SSO-based authentication
 # MAGIC       methods.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: POLICY
 # MAGIC     objective: Identify authentication events that do not use the approved browser-based
 # MAGIC       SAML SSO method, which may signal use of service credentials, misconfigured

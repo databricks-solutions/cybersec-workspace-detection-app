@@ -7,7 +7,7 @@ description: Detects SQL queries that contain COPY INTO statements with explicit
   data exfiltration attempts using SQL commands with embedded credentials.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: Identify potentially suspicious SQL queries that use COPY INTO commands with explicit credentials instead
   of using secure, pre-configured storage credentials. These queries could indicate attempts to exfiltrate data
   to external locations using embedded credentials in SQL statements. Maps to MITRE ATT&CK TA0010 - Exfiltration

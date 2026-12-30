@@ -7,7 +7,7 @@ description: Detects when account admin privileges are assigned to specific user
   direct privilege grants, or when users/SPNs are added to designated account admin groups.
 severity: High
 category: Static Signature
-fidelity: FIDELITY_INVESTIGATIVE
+fidelity: FIDELITY_MEDIUM
 objective: Identify targeted and granular account admin privilege grants through direct assignment to individual
   principals (setAccountAdmin, setAdmin), account ownership changes (changeAccountOwner), or by adding specific
   users/SPNs to monitored account admin groups. Uses a configurable widget to specify known account admin group

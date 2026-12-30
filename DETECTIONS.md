@@ -36,50 +36,50 @@
 | # | Detection | Impact · class | Noise | Scenarios | Depth | Speed | Status |
 |---|---|---|---|---|---|---|---|
 | 18 | [staged_code_one_time_run](base/detections/behavioral/staged_code_one_time_run.py) | High · code execution | Elevated | all documented | Comprehensive | within about 2 h | — |
-| 19 | [bulk_notebook_export](base/detections/behavioral/bulk_notebook_export.py) | High · data exfiltration | not yet tested | all documented | Basic | within about a day | — |
-| 20 | [configuration_changes_high_priority](base/detections/event-based/configuration_changes_high_priority.py) | High · control weakened | not yet tested | all documented | Basic | within about 2 h | — |
-| 21 | [encoded_command_execution](base/detections/behavioral/encoded_command_execution.py) | High · code execution | not yet tested | all documented | Extended | within about 2 h | — |
-| 22 | [ingress_control_weakened](base/detections/event-based/ingress_control_weakened.py) | High · control weakened | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
-| 23 | [potential_data_movement_workspace_downloads](base/detections/behavioral/potential_data_movement_workspace_downloads.py) | High · data exfiltration | not yet tested | all documented | Basic | within about a day | — |
-| 24 | [session_hijacking_frequent_logins](base/detections/behavioral/session_hijacking_frequent_logins.py) | High · credential use | not yet tested | all documented | Basic | within about a day | — |
-| 25 | [session_hijacking_multi_device](base/detections/behavioral/session_hijacking_multi_device.py) | High · credential use | not yet tested | all documented | Extended | within about a day | — |
-| 26 | [session_hijacking_session_count](base/detections/behavioral/session_hijacking_session_count.py) | High · credential use | not yet tested | all documented | Basic | within about a day | — |
-| 27 | [spike_in_table_admin_activity](base/detections/behavioral/spike_in_table_admin_activity.py) | High · privilege grant | not yet tested | all documented | Basic | within about a day | — |
-| 28 | [token_scanning_activity](base/detections/behavioral/token_scanning_activity.py) | High · credential use | not yet tested | all documented | Extended | within about a day | — |
-| 29 | [verbose_audit_logging_disabled](base/detections/event-based/verbose_audit_logging_disabled.py) | High · control weakened | not yet tested | all documented | Basic | within about 2 h | full validation in progress |
+| 19 | [account_admin_privileged_role_assignment](base/detections/event-based/account_admin_privileged_role_assignment.py) | High · privilege grant | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 20 | [bulk_notebook_export](base/detections/behavioral/bulk_notebook_export.py) | High · data exfiltration | not yet tested | all documented | Basic | within about a day | — |
+| 21 | [configuration_changes_high_priority](base/detections/event-based/configuration_changes_high_priority.py) | High · control weakened | not yet tested | all documented | Basic | within about 2 h | — |
+| 22 | [encoded_command_execution](base/detections/behavioral/encoded_command_execution.py) | High · code execution | not yet tested | all documented | Extended | within about 2 h | — |
+| 23 | [ingress_control_weakened](base/detections/event-based/ingress_control_weakened.py) | High · control weakened | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 24 | [metastore_admin_privilege_granted](base/detections/event-based/metastore_admin_privilege_granted.py) | High · privilege grant | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 25 | [non_sso_login_detected](base/detections/behavioral/non_sso_login_detected.py) | High · credential use | not yet tested | all documented | Basic | within about 2 h | — |
+| 26 | [potential_data_movement_explicit_creds](base/detections/behavioral/potential_data_movement_explicit_creds.py) | High · data exfiltration | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 27 | [potential_data_movement_sql_queries](base/detections/behavioral/potential_data_movement_sql_queries.py) | High · data exfiltration | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 28 | [secret_scanning_activity](base/detections/behavioral/secret_scanning_activity.py) | High · credential exposure | not yet tested | all documented | Basic | within about a day | — |
+| 29 | [session_hijacking_frequent_logins](base/detections/behavioral/session_hijacking_frequent_logins.py) | High · credential use | not yet tested | all documented | Basic | within about a day | — |
+| 30 | [session_hijacking_multi_device](base/detections/behavioral/session_hijacking_multi_device.py) | High · credential use | not yet tested | all documented | Extended | within about a day | — |
+| 31 | [session_hijacking_session_count](base/detections/behavioral/session_hijacking_session_count.py) | High · credential use | not yet tested | all documented | Basic | within about a day | — |
+| 32 | [spike_in_table_admin_activity](base/detections/behavioral/spike_in_table_admin_activity.py) | High · privilege grant | not yet tested | all documented | Basic | within about a day | — |
+| 33 | [sso_config_changed](base/detections/event-based/sso_config_changed.py) | High · control weakened | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 34 | [token_scanning_activity](base/detections/behavioral/token_scanning_activity.py) | High · credential use | not yet tested | all documented | Extended | within about a day | — |
+| 35 | [trufflehog_scan_detected](base/detections/event-based/trufflehog_scan_detected.py) | High · credential exposure | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 36 | [verbose_audit_logging_disabled](base/detections/event-based/verbose_audit_logging_disabled.py) | High · control weakened | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 37 | [workspace_admin_privileged_role_assignment](base/detections/event-based/workspace_admin_privileged_role_assignment.py) | High · privilege grant | not yet tested | all documented | Extended | within about 2 h | full validation in progress |
+| 38 | [configuration_changes_account_level](base/detections/event-based/configuration_changes_account_level.py) | Medium · configuration change | not yet tested | all documented | Basic | within about 2 h | — |
+| 39 | [principal_added_to_group](base/detections/behavioral/principal_added_to_group.py) | Medium · identity change | not yet tested | all documented | Basic | within about 2 h | — |
+| 40 | [user_account_created](base/detections/behavioral/user_account_created.py) | Medium · identity change | not yet tested | all documented | Basic | within about 2 h | — |
+| 41 | [user_password_changed](base/detections/behavioral/user_password_changed.py) | Medium · identity change | not yet tested | all documented | Basic | within about 2 h | — |
+| 42 | [access_token_deleted](base/detections/behavioral/access_token_deleted.py) | Low · hygiene | not yet tested | all documented | Basic | within about 2 h | — |
 
 <details>
-<summary>Tier C: unverified (26)</summary>
+<summary>Tier C: unverified (13)</summary>
 
 No usable tests yet: no fixture with both a must-fire and a must-not-fire case, or no recorded passing run. It may be fine; nothing has shown it yet.
 
 | # | Detection | Impact · class | Looks for | Status |
 |---|---|---|---|---|
-| 30 | [access_token_created](base/detections/behavioral/access_token_created.py) | High · credential exposure | Detects access tokens created from unknown IPs or user agents. | — |
-| 31 | [account_admin_privileged_role_assignment](base/detections/event-based/account_admin_privileged_role_assignment.py) | High · privilege grant | Detects when account admin privileges are assigned to specific users or service principals through direct privilege grants, or when users/SPNs are added to designated account admin groups. | full validation in progress |
-| 32 | [metastore_admin_privilege_granted](base/detections/event-based/metastore_admin_privilege_granted.py) | High · privilege grant | Detects when metastore ownership is changed or when users/SPNs are added to designated metastore admin groups. | full validation in progress |
-| 33 | [non_sso_login_detected](base/detections/behavioral/non_sso_login_detected.py) | High · credential use | Detects successful user logins that bypass SSO-based authentication methods. | — |
-| 34 | [potential_data_movement_explicit_creds](base/detections/behavioral/potential_data_movement_explicit_creds.py) | High · data exfiltration | Detects events where users execute commands that could involve explicit credentials for data movement operations, such as DBFS mounts, storage credential operations, or connection management. | full validation in progress |
-| 35 | [potential_data_movement_sql_queries](base/detections/behavioral/potential_data_movement_sql_queries.py) | High · data exfiltration | Detects SQL queries that contain COPY INTO statements with explicit credentials, which could indicate data exfiltration attempts using SQL commands with embedded credentials. | full validation in progress |
-| 36 | [secret_scanning_activity](base/detections/behavioral/secret_scanning_activity.py) | High · credential exposure | Detects when someone enumerates what secrets exist in the environment by looking for principals who list secret scopes, secrets or ACLs and read many distinct secrets on the same day. | — |
-| 37 | [sso_config_changed](base/detections/event-based/sso_config_changed.py) | High · control weakened | Detects creation or update of single sign-on (SSO) configuration settings. | full validation in progress |
-| 38 | [trufflehog_scan_detected](base/detections/event-based/trufflehog_scan_detected.py) | High · credential exposure | Detects when TruffleHog scanning tool is used, indicating potential credential scanning activity and likely credential leakage. | full validation in progress |
-| 39 | [user_admin_account_change](base/detections/event-based/user_admin_account_change.py) | High · privilege grant | Detects when users modify admin-level privileges or admin group memberships, which could indicate privilege escalation attempts or unauthorized administrative access modifications. | — |
-| 40 | [user_role_modified](base/detections/event-based/user_role_modified.py) | High · privilege grant | Detects changes to user roles or administrative group membership. | — |
-| 41 | [workspace_admin_privileged_role_assignment](base/detections/event-based/workspace_admin_privileged_role_assignment.py) | High · privilege grant | Detects when workspace admin privileges are assigned to users/SPNs through direct admin entitlement grants or additions to the workspace admins group. | full validation in progress |
-| 42 | [attempted_logon_from_denied_ip](base/detections/event-based/attempted_logon_from_denied_ip.py) | Medium · access attempt | Detects blocked login attempts from IP addresses denied by workspace access control policies. | — |
-| 43 | [configuration_changes_account_level](base/detections/event-based/configuration_changes_account_level.py) | Medium · configuration change | Detects when users modify account-level settings, which could indicate privilege escalation attempts or unauthorized administrative changes to tenant-wide configurations. | — |
-| 44 | [configuration_changes_workspace_level](base/detections/event-based/configuration_changes_workspace_level.py) | Medium · configuration change | Detects when users modify workspace-level configurations, including security-relevant settings such as export restrictions and other workspace policies that could affect security posture. | — |
-| 45 | [group_created](base/detections/behavioral/group_created.py) | Medium · identity change | Detects the creation of user groups within the accounts service. | — |
-| 46 | [group_deleted](base/detections/event-based/group_deleted.py) | Medium · identity change | Detects the deletion of user or role groups through the accounts service. | — |
-| 47 | [mfa_key_added](base/detections/behavioral/mfa_key_added.py) | Medium · identity change | Detects the addition of multi-factor authentication keys to user accounts. | — |
-| 48 | [mfa_key_deleted](base/detections/behavioral/mfa_key_deleted.py) | Medium · identity change | Detects deletion of multi-factor authentication keys from user accounts. | — |
-| 49 | [principal_added_to_group](base/detections/behavioral/principal_added_to_group.py) | Medium · identity change | Detects the addition of a user or service principal to a group. | — |
-| 50 | [principal_removed_from_group](base/detections/event-based/principal_removed_from_group.py) | Medium · identity change | Detects the removal of a user or service principal from a group | — |
-| 51 | [user_account_created](base/detections/behavioral/user_account_created.py) | Medium · identity change | Detects new user accounts created via the admin console. | — |
-| 52 | [user_account_deleted](base/detections/event-based/user_account_deleted.py) | Medium · identity change | Detects user account deletions initiated through the accounts service. | — |
-| 53 | [user_password_changed](base/detections/behavioral/user_password_changed.py) | Medium · identity change | Detects password change events performed through the accounts service. | — |
-| 54 | [access_token_deleted](base/detections/behavioral/access_token_deleted.py) | Low · hygiene | Detects access tokens being revoked via the accounts service. | — |
+| 43 | [access_token_created](base/detections/behavioral/access_token_created.py) | High · credential exposure | Detects access tokens created from unknown IPs or user agents. | — |
+| 44 | [potential_data_movement_workspace_downloads](base/detections/behavioral/potential_data_movement_workspace_downloads.py) | High · data exfiltration | Detects downloads from the workspace including exports, large query results, file downloads, and model artifacts that could indicate data exfiltration attempts. | — |
+| 45 | [user_admin_account_change](base/detections/event-based/user_admin_account_change.py) | High · privilege grant | Detects when users modify admin-level privileges or admin group memberships, which could indicate privilege escalation attempts or unauthorized administrative access modifications. | — |
+| 46 | [user_role_modified](base/detections/event-based/user_role_modified.py) | High · privilege grant | Detects changes to user roles or administrative group membership. | — |
+| 47 | [attempted_logon_from_denied_ip](base/detections/event-based/attempted_logon_from_denied_ip.py) | Medium · access attempt | Detects blocked login attempts from IP addresses denied by workspace access control policies. | — |
+| 48 | [configuration_changes_workspace_level](base/detections/event-based/configuration_changes_workspace_level.py) | Medium · configuration change | Detects when users modify workspace-level configurations, including security-relevant settings such as export restrictions and other workspace policies that could affect security posture. | — |
+| 49 | [group_created](base/detections/behavioral/group_created.py) | Medium · identity change | Detects the creation of user groups within the accounts service. | — |
+| 50 | [group_deleted](base/detections/event-based/group_deleted.py) | Medium · identity change | Detects the deletion of user or role groups through the accounts service. | — |
+| 51 | [mfa_key_added](base/detections/behavioral/mfa_key_added.py) | Medium · identity change | Detects the addition of multi-factor authentication keys to user accounts. | — |
+| 52 | [mfa_key_deleted](base/detections/behavioral/mfa_key_deleted.py) | Medium · identity change | Detects deletion of multi-factor authentication keys from user accounts. | — |
+| 53 | [principal_removed_from_group](base/detections/event-based/principal_removed_from_group.py) | Medium · identity change | Detects the removal of a user or service principal from a group | — |
+| 54 | [user_account_deleted](base/detections/event-based/user_account_deleted.py) | Medium · identity change | Detects user account deletions initiated through the accounts service. | — |
 | 55 | [databricks_employee_logon](base/detections/event-based/databricks_employee_logon.py) | Low · hygiene | Detects successful GENIE_AUTH logins that occurred without verbose auditing at the workspace level. | — |
 
 </details>
@@ -98,16 +98,16 @@ How many detections at each tier cover each stage of the attack, so gaps show. D
 | Stage | A | B | C | D |
 |---|---|---|---|---|
 | Execution | 3 | 2 | 0 | 0 |
-| Initial access | 6 | 4 | 1 | 0 |
-| Credential access | 2 | 0 | 3 | 0 |
-| Collection and exfiltration | 1 | 2 | 2 | 0 |
+| Initial access | 6 | 5 | 0 | 0 |
+| Credential access | 2 | 2 | 1 | 0 |
+| Collection and exfiltration | 1 | 3 | 1 | 0 |
 | Discovery | 2 | 0 | 0 | 0 |
 | Initial access or privilege escalation (attempted) | 2 | 0 | 1 | 0 |
-| Persistence | 1 | 0 | 9 | 0 |
-| Defense evasion | 0 | 3 | 1 | 0 |
-| Privilege escalation | 0 | 1 | 5 | 0 |
-| Defense evasion (possible) | 0 | 0 | 2 | 0 |
-| none (posture) | 0 | 0 | 2 | 0 |
+| Persistence | 1 | 3 | 6 | 0 |
+| Privilege escalation | 0 | 4 | 2 | 0 |
+| Defense evasion | 0 | 4 | 0 | 0 |
+| Defense evasion (possible) | 0 | 1 | 1 | 0 |
+| none (posture) | 0 | 1 | 1 | 0 |
 
 ## Legend
 

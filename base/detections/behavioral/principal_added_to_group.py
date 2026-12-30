@@ -14,7 +14,7 @@
 # MAGIC   detection:
 # MAGIC     name: Principal Added To Group
 # MAGIC     description: Detects the addition of a user or service principal to a group.
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: POLICY
 # MAGIC     objective: Monitor group membership assignments to detect unauthorized privilege
 # MAGIC       escalation or role provisioning, which may signal insider misuse or preparatory

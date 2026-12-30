@@ -24,7 +24,7 @@
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1537.Transfer_Data_to_Cloud_Account
-# MAGIC     fidelity: low
+# MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: An analyst who runs COPY INTO with a credential clause to load a partner file.
