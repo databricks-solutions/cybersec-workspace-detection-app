@@ -237,7 +237,7 @@ def test_no_text_marker_switches_a_rule_off(path):
 # scoped to the identity that runs the SQL: '{{runner_principal}}' in a Lakewatch rule, current_user() in a Genie
 # function or notebook (its analyst, or the notebook runner). Anyone can put a marker in a comment.
 SKIP_MARKERS = ("encoding_technique", "schema_searches", "secret_redaction_bypass", "PROVIDER_METADATA_QUERY",
-                "hash_shards", "self_marker")
+                "hash_shards", "self_marker", "copy_into_self_check")
 SKIP_IDENTITIES = ("current_user()", "{{runner_principal}}")
 
 

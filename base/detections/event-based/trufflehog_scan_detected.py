@@ -13,15 +13,18 @@
 # MAGIC   content_type: detection
 # MAGIC   detection:
 # MAGIC     name: TruffleHog Scan Detected
-# MAGIC     description: Detects when TruffleHog scanning tool is used, indicating potential
-# MAGIC       credential scanning activity and likely credential leakage.
+# MAGIC     description: Detects when the TruffleHog scanning tool is used, indicating credential
+# MAGIC       scanning activity.
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     objective: Identify when TruffleHog scanning tool is used in the environment,
-# MAGIC       which typically indicates an attacker is scanning for hardcoded credentials,
-# MAGIC       API keys, or other secrets. The match is on the TruffleHog user agent string.
+# MAGIC     objective: Identify when the TruffleHog scanner runs, which means someone is searching
+# MAGIC       for hardcoded credentials, API keys or other secrets. The user agent is set by the
+# MAGIC       client, so any client can send it. Treat a hit as a signal to confirm who ran the
+# MAGIC       scan and whether it was sanctioned, not as proof of an attack.
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: An authorized security team's scheduled secret-scanning run that uses the same tool.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A developer running TruffleHog against their own repositories.
 # MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_exposure

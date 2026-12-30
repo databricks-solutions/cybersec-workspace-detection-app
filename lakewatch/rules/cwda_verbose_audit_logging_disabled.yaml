@@ -32,7 +32,7 @@ batch:
         -- Outer SELECT names every output column (the Lakewatch rule runtime drops an unnamed derived column).
           SELECT
             x.event_time AS event_time,
-            x.set_to AS set_to,
+            lower(x.set_to) AS set_to,
             CASE WHEN lower(x.set_to) = 'false' THEN 'CRITICAL - audit logging disabled, visibility gap starts here'
                  WHEN lower(x.set_to) = 'true' THEN 'INFO - audit logging enabled'
                  ELSE 'REVIEW - audit logging value unknown: the bundled change could not be paired with its values' END AS severity,

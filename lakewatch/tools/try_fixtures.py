@@ -101,6 +101,7 @@ def query_row_sql(r: dict, anchor: datetime) -> str:
             f"{lit(r.get('client_application', 'Databricks SQL Editor'))} AS client_application, {ts(t)} AS start_time, "
             f"{lit(r.get('statement_id', 'stmt'))} AS statement_id, {lit(r.get('statement_text'))} AS statement_text, "
             f"CAST({int(r.get('produced_rows', 1))} AS BIGINT) AS produced_rows, "
+            f"CAST({int(r.get('total_duration_ms', 1000))} AS BIGINT) AS total_duration_ms, "
             f"CAST({int(r.get('read_bytes', 1000))} AS BIGINT) AS read_bytes, "
             f"named_struct('warehouse_id', {lit(r.get('warehouse_id', 'wh1'))}) AS compute")
 

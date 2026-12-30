@@ -1,0 +1,24 @@
+# Logins that bypass SSO. Documented scenarios. Attack: a password login to the account console (login, PASSWORD);
+# an authentication by a JWT assertion from a script (jwtLogin, a non-SSO path). Near misses: a SAML login through the
+# browser BYO identity provider (SSO, not reported); a failed login (status 401, not a successful login); an SSO login via
+# the browser with the method left blank.
+rows:
+# hit (Attack, password login to the console from a public address)
+- {t: -30, service_name: accounts, action_name: login, email: mallory@corp.example, ip: 203.0.113.41,
+   request_params: {authentication_method: PASSWORD}}
+# hit (Attack, JWT assertion login from a script)
+- {t: -40, service_name: accounts, action_name: jwtLogin, email: aaaaaaaa-0000-4000-8000-000000000001,
+   ip: 203.0.113.40, user_agent: python-requests/2.32, request_params: {authentication_method: JWT_BEARER}}
+# miss (Near miss, SAML login through the browser identity provider)
+- {t: -50, service_name: accounts, action_name: samlLogin, email: dev@corp.example, ip: 192.0.2.11,
+   request_params: {authentication_method: BROWSER_BYO_IDP_SAML}}
+# miss (Near miss, a failed password login)
+- {t: -60, service_name: accounts, action_name: login, email: dev2@corp.example, ip: 203.0.113.42,
+   status: 401, request_params: {authentication_method: PASSWORD}}
+expect:
+  hits:
+  - {actor: mallory@corp.example, auth_method: PASSWORD, action: login}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, auth_method: JWT_BEARER, action: jwtLogin}
+  misses:
+  - {actor: dev@corp.example}
+  - {actor: dev2@corp.example}

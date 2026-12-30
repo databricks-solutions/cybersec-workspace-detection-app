@@ -13,16 +13,14 @@
 # MAGIC   content_type: detection
 # MAGIC   detection:
 # MAGIC     name: Metastore Admin Privilege Granted
-# MAGIC     description: Detects when metastore ownership is changed or when users/SPNs
-# MAGIC       are added to designated metastore admin groups.
-# MAGIC     objective: 'Identify metastore admin privilege grants through metastore
-# MAGIC       ownership changes (updateMetastore with owner field) or by adding specific
-# MAGIC       users/SPNs/nested groups to monitored metastore admin groups. Uses a configurable 
-# MAGIC       widget to specify known metastore admin group names (comma-separated). Metastore
-# MAGIC       admin is a Unity Catalog privilege that grants complete control
-# MAGIC       over managing catalogs, schemas, tables, views, and all data access permissions.
-# MAGIC       Unauthorized grants could indicate privilege escalation attempts, insider threats,
-# MAGIC       or compromised accounts attempting to establish persistence and gain unauthorized data access.'
+# MAGIC     description: Detects when metastore ownership is changed (updateMetastore with
+# MAGIC       an owner set).
+# MAGIC     objective: 'Identify metastore ownership changes (updateMetastore with an owner set),
+# MAGIC       which hand complete Unity Catalog control of the metastore to a new owner. The rule
+# MAGIC       reports direct ownership changes only: no metastore admin group names are configured in
+# MAGIC       the rule, so group membership adds are not reported. To also catch them, set the admin
+# MAGIC       group list in the notebook (metastore_admin_groups) and in the agent. Unauthorized
+# MAGIC       ownership changes can indicate privilege escalation or persistence.'
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0003.Persistence
 # MAGIC       - MITRE.T1098.Account_Manipulation

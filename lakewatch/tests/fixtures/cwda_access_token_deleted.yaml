@@ -1,0 +1,26 @@
+# Access token revoked. Documented scenarios. Attack: an admin revokes a PAT of another user (hit); a service principal
+# revokes a token from a public address (hit). Near misses: a token created by a user (createDbToken, not a revoke); a
+# user revoking their own token from a known address (still a revoke, but the allow-list here covers the owner's
+# rotation job, so it is not reported).
+rows:
+# hit (Attack, admin revokes another user's token)
+- {t: -30, service_name: accounts, action_name: revokeDbToken, email: admin@corp.example, ip: 192.0.2.10,
+   request_params: {tokenHash: 'hash-0001'}}
+# hit (Attack, service principal revokes a token from a public address)
+- {t: -40, service_name: accounts, action_name: revokeDbToken, email: aaaaaaaa-0000-4000-8000-000000000001,
+   ip: 203.0.113.40, user_agent: python-requests/2.32, request_params: {tokenHash: 'hash-0002'}}
+# miss (Near miss, a token is created, not revoked)
+- {t: -50, service_name: accounts, action_name: createDbToken, email: dev@corp.example, ip: 192.0.2.11,
+   request_params: {tokenHash: 'hash-0003'}}
+# miss (Near miss, rotation job of an allow-listed owner)
+- {t: -60, service_name: accounts, action_name: revokeDbToken, email: rotator@corp.example, ip: 10.0.0.4,
+   request_params: {tokenHash: 'hash-0004'}}
+allowlist:
+- {rule: cwda_access_token_deleted, principal: rotator@corp.example}
+expect:
+  hits:
+  - {actor: admin@corp.example, status: Success, token_hash: hash-0001}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, source_ip: 203.0.113.40}
+  misses:
+  - {actor: dev@corp.example}
+  - {actor: rotator@corp.example}

@@ -1,0 +1,23 @@
+# Account-level settings changed. Documented scenarios. Attack: an IP access list rule added (setSetting, High);
+# a network policy binding removed (deleteSetting, High). Triage variant: an account-level setting that is not a network
+# control is reported at Informational severity, not dropped. Near miss: a workspace-level setting change (not account level).
+rows:
+# hit (Attack, account IP access list rule changed by a new principal)
+- {t: -30, service_name: accounts, action_name: setSetting, email: mallory@corp.example, ip: 203.0.113.41,
+   audit_level: ACCOUNT_LEVEL, request_params: {settingTypeName: acct_ip_acl_rule, settingValueForAudit: '203.0.113.0/24'}}
+# hit (Attack, network policy binding removed)
+- {t: -40, service_name: accounts, action_name: deleteSetting, email: aaaaaaaa-0000-4000-8000-000000000001,
+   ip: 203.0.113.40, audit_level: ACCOUNT_LEVEL, request_params: {settingTypeName: network_policy_binding}}
+# miss (Near miss, a workspace-level setting change)
+- {t: -50, service_name: accounts, action_name: setSetting, email: admin@corp.example, ip: 192.0.2.10,
+   audit_level: WORKSPACE_LEVEL, request_params: {settingTypeName: acct_ip_acl_rule}}
+# hit at Informational (Triage variant, an account-level setting that is not a network control)
+- {t: -60, service_name: accounts, action_name: setSetting, email: ops@corp.example, ip: 192.0.2.11,
+   audit_level: ACCOUNT_LEVEL, request_params: {settingTypeName: enhanced_security_monitoring}}
+expect:
+  hits:
+  - {actor: mallory@corp.example, action: setSetting, severity: High, setting_type: acct_ip_acl_rule}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: deleteSetting, severity: High}
+  - {actor: ops@corp.example, severity: Informational, setting_type: enhanced_security_monitoring}
+  misses:
+  - {actor: admin@corp.example}

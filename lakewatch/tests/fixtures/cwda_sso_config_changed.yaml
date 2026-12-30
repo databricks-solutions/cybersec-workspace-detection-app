@@ -1,0 +1,37 @@
+# SSO configuration changes. Attack variants: an SSO config update that repoints the IdP (ssoConfigBackend); an SSO
+# config disabled; an SSO key bundled into a workspace config edit; a SAML configuration change in the accounts service;
+# an SSO config deleted (service ssoConfigBackend, action delete: evasion by using the delete verb). Near misses: reading
+# the SSO config; a SAML login; an unrelated workspace config change; an allow-listed IaC principal updating SSO.
+rows:
+- {t: -30, service_name: ssoConfigBackend, action_name: update, email: admin@corp.example, ip: 192.0.2.10,
+   user_agent: Mozilla/5.0, request_params: {status: ENABLED, config: 'https://idp.corp.example/saml'}}
+- {t: -40, service_name: ssoConfigBackend, action_name: update, email: mallory@corp.example, ip: 203.0.113.41,
+   request_params: {status: DISABLED}}
+- {t: -50, service_name: accounts, action_name: workspaceConfEdit, email: ops@corp.example, ip: 203.0.113.42,
+   request_params: {workspaceConfKeys: 'enableVerboseAuditLogs,enableSsoAuthentication', workspaceConfValues: 'true,false'}}
+- {t: -60, service_name: accounts, action_name: updateSamlConfig, email: eve@corp.example, ip: 203.0.113.43,
+   request_params: {}}
+- {t: -70, service_name: ssoConfigBackend, action_name: delete, email: mallory@corp.example, ip: 203.0.113.41,
+   request_params: {}}
+- {t: -80, service_name: ssoConfigBackend, action_name: get, email: auditor@corp.example, ip: 192.0.2.20,
+   request_params: {}}
+- {t: -90, service_name: accounts, action_name: samlLogin, email: dev@corp.example, ip: 192.0.2.21,
+   request_params: {}}
+- {t: -100, service_name: accounts, action_name: workspaceConfEdit, email: ops2@corp.example, ip: 192.0.2.22,
+   request_params: {workspaceConfKeys: 'enableVerboseAuditLogs', workspaceConfValues: 'true'}}
+- {t: -110, service_name: ssoConfigBackend, action_name: update, email: idp-sync@corp.example, ip: 10.0.0.8,
+   request_params: {status: ENABLED}}
+allowlist:
+- {rule: cwda_sso_config_changed, principal: idp-sync@corp.example}
+expect:
+  hits:
+  - {actor: admin@corp.example, action: update}
+  - {actor: mallory@corp.example, action: update, status: Success}
+  - {actor: ops@corp.example, action: workspaceConfEdit}
+  - {actor: eve@corp.example, action: updateSamlConfig}
+  - {actor: mallory@corp.example, action: delete}
+  misses:
+  - {actor: auditor@corp.example}
+  - {actor: dev@corp.example}
+  - {actor: ops2@corp.example}
+  - {actor: idp-sync@corp.example}
