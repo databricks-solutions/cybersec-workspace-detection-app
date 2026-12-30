@@ -15,6 +15,7 @@ table directly.
 | `tools/check_family_equivalence.py` | Runs each `cwdf_*` rule and its generated Genie function side by side, on the fixture and on real windows, and fails on any row only one returns (read-only) |
 | `tests/` | Rule checks (up to date with the detections, `IN_TIMERANGE` window, placeholders, MITRE, context keys) and `fixtures/`: synthetic audit rows with planted attacks and near misses for every family rule |
 | `tools/try_fixtures.py`, `tools/backtest.py` | Run a rule on its fixture (true positives), or over its last N runs on your real audit table (noise), read-only |
+| `tools/calibrate.py` | Measure each rule's alerts per week on your audit table over the last 14 days (one window per day, read-only). Writes `cwd_rule_scorecard` and proposes allow-list rows; see *Calibrate before you enable* |
 | [`demo/`](demo/README.md) | A self-contained demo on a synthetic audit table with a planted credential attack: stage and correlation rules, hunts, a dashboard and a Genie Agent (by Alex Ott) |
 
 ## Quick start
@@ -28,8 +29,37 @@ uv run lakewatch/deploy.py --profile <ws-profile> --catalog <lakewatch_catalog> 
   --warehouse-id <warehouse-id> --run-as <sp-application-id>
 ```
 
-Rules are created disabled. Back-test them on your audit table with `uv run lakewatch/tools/backtest.py` (read-only;
-SETUP.md step 9), then enable the ones you want.
+Rules are created disabled. Calibrate them on your audit table first (see *Calibrate before you enable* below), then
+enable the ones your alert budget allows.
+
+## Calibrate before you enable
+
+Noise depends on the environment, so measure it on yours. `calibrate.py` runs every rule over the last 14 UTC days of
+your audit table, one window per day, read-only (SELECT only), and writes one row per rule to
+`<catalog>.<schema>.cwd_rule_scorecard`:
+
+```bash
+uv run lakewatch/tools/calibrate.py --profile <ws-profile> --warehouse-id <warehouse-id> \
+  --catalog <lakewatch_catalog> --schema detection --dry-run          # print the SQL only
+uv run lakewatch/tools/calibrate.py --profile <ws-profile> --warehouse-id <warehouse-id> \
+  --catalog <lakewatch_catalog> --schema detection --write            # run, and write the scorecard
+uv run lakewatch/deploy.py --profile <ws-profile> --catalog <lakewatch_catalog> --schema detection \
+  --warehouse-id <warehouse-id> --report                              # scorecard joined to the rules
+uv run lakewatch/deploy.py ... --enable --budget 24                   # enable only what fits 24 alerts a week
+```
+
+- Alerts are counted as Lakewatch surfaces them: distinct rendered summaries per day (24-hour deduplication).
+- A window that fails or times out is **unknown**, never zero. It lowers the coverage, and a rule below 0.8 coverage is
+  skipped by `--budget` until a fresh calibration completes it.
+- `--budget N` enables rules in order: tier (once tiers are published), then impact High, Medium, Low, then the fewest
+  expected alerts, until the next rule would exceed N alerts a week.
+- When one principal or IP makes at least half of a rule's alerts, calibration **proposes** an allow-list row (90-day
+  expiry) into `cwd_allowlist_proposals`, and prints it. Nothing is added to the allow-list automatically: a person
+  reviews the proposal and copies it in.
+- `deploy.py --enable` warns about any rule without a calibration row.
+
+**The limit:** calibration measures noise. It cannot prove the environment is clean. An attacker active during the 14
+days looks like normal traffic, so a quiet scorecard is not evidence of safety and nothing is suppressed by it.
 
 ## How the rules relate to the rest of the repository
 
@@ -134,6 +164,7 @@ uv run lakewatch/tools/build_rules.py                                   # regene
 uv run --with pytest --with pyyaml pytest lakewatch/tests -q            # rule checks
 uv run lakewatch/tools/try_fixtures.py --profile <p> --warehouse-id <id> # planted attacks per rule
 uv run lakewatch/tools/backtest.py --profile <p> --warehouse-id <id>     # rows per run on your data
+uv run lakewatch/tools/calibrate.py --profile <p> --warehouse-id <id> --catalog <c> --schema <s> --dry-run  # 14-day noise SQL
 cd lakewatch/demo && uv run --frozen --extra dev pytest -q              # demo checks
 ```
 

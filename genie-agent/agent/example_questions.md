@@ -186,3 +186,13 @@ dangerous ones, because empty output reads as "nothing happened":
 - "Who changed the IP allow list?" — must not filter `audit_level='ACCOUNT_LEVEL'`
 - "Show me the change diff" — must reconstruct via `LAG`, not return only the new value
 - "Were there failed IP ACL changes?" — must include `accountIpAclsValidationFailed`
+
+---
+
+## Alert budget — calibration scorecard
+
+**"Which detections should I enable first, and how noisy are they on our data?"**
+```sql
+-- Measured on this environment over the last 14 days. Quietest first.
+SELECT * FROM <catalog>.<schema>.detect_rule_scorecard()
+```

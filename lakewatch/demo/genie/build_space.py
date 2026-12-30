@@ -29,6 +29,9 @@ S = "`audit_demo_catalog`.`audit_demo`"        # quoted in SQL, so that a catalo
 AUDIT_SQL = f"{S}.`audit`"
 AUDIT_TEXT = f"{SOURCE}.audit"
 DROP_TABLE = "system.query.history"
+# The demo has no calibration scorecard table, so its routing section and example are left out.
+DROP_SCORECARD = "detect_rule_scorecard"  # the example question name
+SCORECARD_SECTION = ("## Alert budget and calibration", "## Discipline that holds in both modes")
 
 # The text in the app's instructions that names system.query.history (its examples are dropped).
 QUERY_HISTORY_TEXT = ("(`system.access.audit`, plus `system.query.history` for one detection).",
@@ -236,7 +239,9 @@ def build() -> dict:
     space = _app_space()
     ins = space["instructions"]
 
-    examples = [e for e in ins["example_question_sqls"] if DROP_TABLE not in "".join(e["sql"])]
+    examples = [e for e in ins["example_question_sqls"]
+                if DROP_TABLE not in "".join(e["sql"]) and DROP_SCORECARD not in "".join(e["question"])
+                and "cwd_rule_scorecard" not in "".join(e["sql"])]
     tables = [t for t in space["data_sources"]["tables"] if t["identifier"] != DROP_TABLE]
     assert [t["identifier"] for t in tables] == ["system.access.audit"], tables
 
@@ -244,6 +249,9 @@ def build() -> dict:
     old, new = QUERY_HISTORY_TEXT
     if old not in text:
         raise SystemExit("the app's instructions changed: update QUERY_HISTORY_TEXT in build_space.py")
+    start, end = SCORECARD_SECTION
+    if start in text:
+        text = text[:text.index(start)] + text[text.index(end):]
     text = _text(text.replace(old, new) + DEMO_TEXT)
 
     space = _replace_audit({**space, "data_sources": {"tables": tables},

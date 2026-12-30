@@ -276,8 +276,19 @@ fixes, and two (bulk notebook export, workspace downloads) add thresholds the pa
    Or, in Lakewatch **Query**, paste a rule's SQL (with `{{audit_table}}` replaced by `system.access.audit`) and pick a
    time range. A rule that returns many rows of known-good activity needs tuning for your environment first (see
    *Tuning* below).
-5. Enable the rules you reviewed, in the UI (**Detection rules** → rule → *Rule active*) or with
-   `--enable --only cwda_<name>,cwda_<name>`.
+   Better than a single back-test: calibrate every rule over the last 14 days and keep the scorecard, then review it:
+   ```bash
+   uv run lakewatch/tools/calibrate.py --profile <ws-profile> --warehouse-id <warehouse-id> \
+     --catalog <lakewatch_catalog> --schema detection --write
+   uv run lakewatch/deploy.py --profile <ws-profile> --catalog <lakewatch_catalog> --schema detection \
+     --warehouse-id <warehouse-id> --report
+   ```
+   Calibration reads only, and it measures noise: it cannot show the environment is clean, and it never suppresses
+   anything. Proposed allow-list rows appear in `cwd_allowlist_proposals`; copy one into the allow-list only after a
+   person has confirmed the activity is expected.
+5. Enable the rules you reviewed, in the UI (**Detection rules** → rule → *Rule active*), with
+   `--enable --only cwda_<name>,cwda_<name>`, or within your alert budget with `--enable --budget <alerts per week>`
+   (it enables only rules with complete calibration and warns about any without a scorecard row).
 6. **Turn off the Content library rules these replace**, or you get two alerts for one event:
 
    | Content library rule | Replaced by | Why |
