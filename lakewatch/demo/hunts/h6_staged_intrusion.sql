@@ -23,8 +23,8 @@
 -- MAGIC **Expected result:** 6a returns `maria.lopez@corp.example`, 6b returns `maria.lopez` and
 -- MAGIC `sp-etl-prod` on the same attacker IP, with the scopes and keys that were read.
 -- MAGIC
--- MAGIC This is a hunt only: the Lakewatch rule API does not accept `MATCH_RECOGNIZE`. The rules
--- MAGIC `ada_secret_harvest_chain` and `ada_identity_pivot_chain` find the same thing with joins.
+-- MAGIC The rules find the parts of this chain one by one: `ada_secret_harvest_chain` uses
+-- MAGIC `MATCH_RECOGNIZE` for the harvest, and `ada_identity_pivot_chain` joins the two identities.
 -- MAGIC Set the `catalog` and `schema` widgets to the demo schema.
 
 -- COMMAND ----------

@@ -7,8 +7,8 @@ the demo stay in this module.
 Rule kinds come from the file names: `adp_*` are ported pack rules, `ada_*` are stage rules, except
 the `ada_*` files whose `output.context.stage` is `corr`: they are correlation rules over the signals
 view. `deploy` applies stage and ported rules first. When it enables them, it can wait for the signals that the
-scenarios expect from them before it applies the correlation rules (a create or PATCH starts one run at once, and that
-run must see the signals). The reset waits; the `auditdemo rules` command does not wait unless --wait.
+scenarios expect from them before it applies the correlation rules (a create starts one run at once; for a PATCH,
+`start_runs` starts the Job itself; that run must see the signals). The reset waits; the `auditdemo rules` command does not wait unless --wait.
 """
 
 from __future__ import annotations
@@ -206,6 +206,58 @@ def wait_for_signals(sql, cfg: DemoConfig, names: list[str], *, since: datetime 
         sleep(poll_s)
 
 
+def start_runs(api, names_ids: list[tuple[str, str]], *, sleep=time.sleep, timeout_s: int = 300,
+               poll_s: int = 10) -> list[str]:
+    """Start one run of each updated rule now. Returns the names that were started.
+
+    Since 2026-12-03 an update of a rule only refreshes its Job and does not start a run (the
+    `skipRunNowOnUpdate` behavior is on everywhere; a create still runs at once). A reset PATCHes existing
+    rules, so it starts their Jobs itself: it waits until the reconciler has scheduled the Job of the enabled
+    rule (`status.lifecycle_state` SCHEDULED), then calls Jobs run-now. A manual run reads the rule's current
+    settings, including the reset's long lookback."""
+    started, pending = [], dict(names_ids)
+    waited = 0
+    while pending:
+        for name, rule_id in list(pending.items()):
+            status = (api.do("GET", f"{BASE}/rules/{rule_id}") or {}).get("status") or {}
+            if status.get("lifecycle_state") == "SCHEDULED" and status.get("job_id"):
+                api.do("POST", "/api/2.1/jobs/run-now", body={"job_id": int(status["job_id"])})
+                print(f"rule {name}: run started (job {status['job_id']})")
+                started.append(name)
+                del pending[name]
+        if not pending:
+            break
+        if waited >= timeout_s:
+            print(f"not scheduled after {timeout_s}s, no run started: {', '.join(sorted(pending))}")
+            break
+        sleep(poll_s)
+        waited += poll_s
+    return started
+
+
+def ensure_folder(api, cfg: DemoConfig) -> str:
+    """Register the schema as a Lakewatch folder if it is not one yet. Returns "exists" or "created".
+
+    The Unity Catalog schema must exist already (CreateFolder only registers it) and the catalog must be
+    a registered Lakewatch environment. There is no API to delete a folder."""
+    token = None
+    while True:
+        query = {"catalog_name": cfg.catalog, **({"page_token": token} if token else {})}
+        page = api.do("GET", f"{BASE}/folders", query=query) or {}
+        if any(f.get("catalog_name", cfg.catalog) == cfg.catalog and f.get("schema_name") == cfg.schema
+               for f in page.get("folders", [])):
+            return "exists"
+        token = page.get("next_page_token")
+        if not token:
+            break
+    try:
+        api.do("POST", f"{BASE}/folders", body={"catalog_name": cfg.catalog, "schema_name": cfg.schema})
+    except Exception as e:   # noqa: BLE001 - add the cause that is most likely
+        raise RuntimeError(f"could not register {cfg.catalog}.{cfg.schema} as a Lakewatch folder: {e} "
+                           "(the schema must exist, and the catalog must be a Lakewatch environment)") from e
+    return "created"
+
+
 def deploy(api, sql, cfg: DemoConfig, warehouse_id: str, enabled: bool | None,
            since: datetime | None = None, lookback: str | None = None,
            expect: list[str] | None = None, exclude: list[str] | tuple[str, ...] = (),
@@ -235,6 +287,8 @@ def deploy(api, sql, cfg: DemoConfig, warehouse_id: str, enabled: bool | None,
         from .scenarios import ALL
         expect = sorted({r for s in ALL for r in s.expected_rules})
 
+    updated: list[tuple[str, str]] = []   # (name, rule_id) of enabled rules that were PATCHed
+
     def keep(names):
         return [n for n in names if n not in exclude]
 
@@ -248,8 +302,11 @@ def deploy(api, sql, cfg: DemoConfig, warehouse_id: str, enabled: bool | None,
         if disable_only and found is None:
             print(f"rule {name}: not created yet, nothing to disable")
             return
-        print(f"rule {name}: {apply(api, rule, warehouse_id, found)} "
-              f"({'enabled' if rule['schedule']['enabled'] else 'disabled'})")
+        how = apply(api, rule, warehouse_id, found)
+        print(f"rule {name}: {how} ({'enabled' if rule['schedule']['enabled'] else 'disabled'})")
+        # a create runs at once; an update does not (see start_runs)
+        if how == "updated" and rule["schedule"]["enabled"]:
+            updated.append((name, found["rule_id"]))
 
     def wait(names, what):
         names = [n for n in names if n in expect]
@@ -277,13 +334,17 @@ def deploy(api, sql, cfg: DemoConfig, warehouse_id: str, enabled: bool | None,
                                f"{', '.join(failed)}")
         return
 
+    print(f"folder {cfg.catalog}.{cfg.schema}: {ensure_folder(api, cfg)}")
     first = keep(STAGE_RULES + PORTED_RULES)
     for name in first:
         one(name)
+    start_runs(api, updated, sleep=sleep)
     wait(first, "stage and ported")
+    updated.clear()
     corr = keep(CORRELATION_RULES)
     for name in corr:
         one(name)
+    start_runs(api, updated, sleep=sleep)
     wait(corr, "correlation")
 
 

@@ -7,8 +7,9 @@ category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: >-
   Stage 6 (clean-up). An attacker who used a function to run code deletes it to remove the
-  evidence. The rule joins each successful unityCatalog.deleteFunction in the run window to a
-  successful createFunction of the same function in the 2 hours before it. The created name is
+  evidence. The rule uses MATCH_RECOGNIZE over the successful unityCatalog.createFunction and
+  deleteFunction calls of each function, sorted by time: one or more creates, then a delete in the
+  2 hours after the last create. The delete must be in the run window. The created name is
   catalog.schema.name from the function_info JSON; the deleted name is request_params.full_name_arg
   (compared in lower case). Both rows are account-level, so the rule does not filter on the
   workspace. The two calls do not need the same identity; the finding shows the deleter as the
@@ -45,20 +46,30 @@ batch:
                              ELSE request_params.full_name_arg END) AS function_name
         |> WHERE function_name IS NOT NULL AND function_name <> ''
       ),
-      creates AS (
-        FROM uc |> WHERE action_name = 'createFunction'
-      ),
-      deletes AS (
-        FROM uc |> WHERE action_name = 'deleteFunction' AND IN_TIMERANGE(event_time)
+      -- created+, then deleted within 2 hours of the last create.
+      hits AS (
+        SELECT * FROM uc
+        MATCH_RECOGNIZE (
+          PARTITION BY function_name
+          ORDER BY event_time
+          MEASURES LAST(deleted.event_time) AS event_time,
+                   LAST(deleted.actor) AS actor,
+                   LAST(deleted.actor_kind) AS actor_kind,
+                   LAST(deleted.src_ip) AS src_ip,
+                   LAST(deleted.uc_workspace_id) AS uc_workspace_id,
+                   LAST(created.event_time) AS created_at,
+                   LAST(created.actor) AS created_by,
+                   LAST(created.src_ip) AS created_from_ip
+          ONE ROW PER MATCH
+          AFTER MATCH SKIP PAST LAST ROW
+          PATTERN (created+ deleted)
+          DEFINE created AS action_name = 'createFunction',
+                 deleted AS action_name = 'deleteFunction'
+                            AND event_time <= LAST(created.event_time) + INTERVAL 2 HOURS
+        )
       )
-      FROM deletes AS d
-      |> JOIN creates AS c
-           ON c.function_name = d.function_name AND c.event_time < d.event_time
-          AND d.event_time <= c.event_time + INTERVAL 2 HOURS
-      |> AGGREGATE max(c.event_time) AS created_at, max_by(c.actor, c.event_time) AS created_by,
-                   max_by(c.src_ip, c.event_time) AS created_from_ip
-         GROUP BY d.event_time AS event_time, d.actor AS actor, d.actor_kind AS actor_kind, d.src_ip AS src_ip,
-                  d.function_name AS function_name, d.uc_workspace_id AS uc_workspace_id
+      FROM hits
+      |> WHERE IN_TIMERANGE(event_time)
       |> EXTEND CAST((unix_timestamp(event_time) - unix_timestamp(created_at)) / 60 AS INT) AS lifetime_minutes
       |> SELECT event_time, actor, actor_kind, src_ip, function_name, created_by, created_at, created_from_ip,
                 lifetime_minutes, uc_workspace_id

@@ -45,7 +45,7 @@ def test_framework(world, s1):
     assert s1.forbidden_rules == set()
     assert {"ada_pat_new_source_ip", "ada_short_lived_function", "ada_identity_pivot_chain",
             "ada_multi_stage_identity", "ada_sp_grants_admin"} <= s1.expected_rules
-    assert len({r for r in s1.expected_rules if r.startswith("ada_")}) == 13
+    assert len({r for r in s1.expected_rules if r.startswith("ada_")}) == 14
     assert {r for r in s1.expected_rules if r.startswith("adp_")} == {
         "adp_secrets_enumeration", "adp_workspace_content_exported", "adp_user_admin_account_change"}
 
@@ -182,7 +182,7 @@ ADA_ALL = {r for r in KEYS["S1"].expected_rules if r.startswith("ada_")} | {"ada
 
 def test_all_order():
     assert [s.key for s in scenarios.ALL] == ["S1", "S2", "S3", "S4", "D1", "D2"]
-    assert len(ADA_ALL) == 16
+    assert len(ADA_ALL) == 17
 
 
 def test_expected_and_forbidden_sets():

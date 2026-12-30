@@ -16,7 +16,8 @@ The attacker looks around, reads the client secret of the service principal `sp-
 continues as that service principal: Python functions, a new admin, a new token, an export of an
 init script, and a deleted function. Each step alone looks like normal work. The stage rules find
 the unusual steps, and the correlation rule `ada_identity_pivot_chain` joins the two identities by
-the shared IP into one Critical alert.
+the shared IP into one Critical alert. The chain rule `ada_staged_intrusion_chain` finds the whole
+order of steps (stages 1 to 5) in one `MATCH_RECOGNIZE` over the audit rows of the IP.
 
 ![The six stages across two identities](figures/fig1_stages.png)
 
@@ -54,7 +55,7 @@ All objects live in one schema (default `some_catalog.databricks_audit_demo`):
 | Table | `principals` | Display name, kind and role of each identity (for Genie and the dashboard) |
 | View | `demo_signals` | The Lakewatch signals of the demo rules, with rule, stage, actor and source IP |
 | Volume | `raw` | The generated parquet files |
-| Lakewatch rules | `ada_*` (16), `adp_*` (5) | Detection rules; disabled except during a reset |
+| Lakewatch rules | `ada_*` (17), `adp_*` (5) | Detection rules; disabled except during a reset |
 | Job | `databricks_audit_reset (<target>)` | Regenerates the data and runs the rules once (see [Reset](#reset)) |
 | Dashboard | Databricks audit demo | Pages "Attack overview" and "Investigate" |
 | Genie Agent | Databricks audit demo | Natural-language questions over the audit table and the signals (optional, `--var genie=true`) |
@@ -68,9 +69,9 @@ All objects live in one schema (default `some_catalog.databricks_audit_demo`):
 |------|------------|
 | `src/auditdemo/` | Generator (background from `profile/profile.json`, scenarios S1 to S4, decoys D1 and D2), loader, rule deployment, reset flow, CLI `auditdemo` |
 | `profile/` | `profile.json`: the aggregate-only profile of a real audit table that drives the background (packaged into the wheel); `profile.py`: the script that makes it; `facts.md`: verified `request_params` keys and conventions of the real table |
-| `rules/` | 21 Lakewatch rules: 14 stage rules and 2 correlation rules (`ada_`), 5 rules ported from the Lakewatch `databricks_audit` content pack (`adp_`) |
+| `rules/` | 22 Lakewatch rules: 14 stage rules, 1 chain rule and 2 correlation rules (`ada_`), 5 rules ported from the Lakewatch `databricks_audit` content pack (`adp_`) |
 | `sql/views.sql` | The `demo_signals` view (rule, stage, actor, source IP, context keys) |
-| `hunts/` | Hunt notebooks h1 to h6 |
+| `hunts/` | Hunt notebooks h1 to h6; h6 shows the whole chain with `MATCH_RECOGNIZE` |
 | `genie/` | Genie Agent: `build_space.py` (builds the space from `../../genie-agent/`), the space file, the eval set |
 | `dashboard/` | The AI/BI dashboard: builder and JSON |
 | `resources/`, `resources_py/` | Bundle resources: schema, raw volume, reset job, dashboard, Genie space |
@@ -191,6 +192,9 @@ catalog if Lakewatch asks for it), **Alerts** shows:
 - one open Critical alert of `ada_identity_pivot_chain` with the title "One intrusion, two
   identities: maria.lopez@corp.example → a74a1087-9084-4cf2-9c65-79b4f95ab9d5 via 203.0.113.x" (the
   UUID is `sp-etl-prod`); its signal has `stages` = `1, 2, 3, 4, 5, 6`;
+- one open Critical alert of `ada_staged_intrusion_chain` with the title "Staged intrusion:
+  maria.lopez@corp.example → a74a1087-9084-4cf2-9c65-79b4f95ab9d5 via 203.0.113.x" (the same chain,
+  found in one `MATCH_RECOGNIZE` over the audit rows);
 - two High alerts of `ada_multi_stage_identity` (Maria and the UUID);
 - about 15 Informational alerts "Workspace content exported by ..." (the single-event noise of
   `adp_workspace_content_exported`, see [below](#why-stage-rules-and-correlation)).
@@ -225,7 +229,9 @@ flagged 15 identities in the reset of the figure, and 12 of them were not attack
 identities and a decoy; the background part changes a little with each reset).
 `adp_secrets_enumeration` flags the nightly CI job. The stage rules look for a new IP, a burst, an
 order of steps or a short life time, and they fire only on the attacked identities. The correlation
-rules then join the stages.
+rules then join the stages. The chain rule `ada_staged_intrusion_chain` reads the audit log, not the
+signals: it fires only when all the steps come in order from one IP (stage `chain` in its context, so
+the correlation rules do not read it).
 
 ## Genie Agent
 
@@ -325,8 +331,6 @@ Known limits:
 
 - Time adjacency as a correlation rule: a new user agent of a service principal soon after a secret
   read, without a shared IP (hunt h5 does it today). It works when the attacker rotates IPs.
-- `MATCH_RECOGNIZE` as a scheduled job that writes a table, plus a v2 rule over that table (the rule
-  API does not accept `MATCH_RECOGNIZE`).
 - `system.access.inbound_network` for context-based ingress denials (the blog mentions it).
 - Narrower baselines for real data (see the known limits above).
 - A correlation window that does not depend on `created_at` (the 90-minute limit).

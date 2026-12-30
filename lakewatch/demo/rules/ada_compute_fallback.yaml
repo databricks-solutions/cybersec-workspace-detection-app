@@ -7,12 +7,13 @@ category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: >-
   Stage 4 (execution). An attacker who wants compute tries the first path and, when it fails,
-  quickly tries another one. The rule takes each failed clusters.create (status 400 or higher,
-  this includes 500 REQUEST_LIMIT_EXCEEDED) or failed jobs.submitRun (any status other than 200)
-  in the 14 days before the run. It joins them to a successful databrickssql.startWarehouse,
-  jobs.runNow or jobs.submitRun by the same identity in the 10 minutes after the failure. The
-  fallback call must be in the run window. One finding per identity. False positives: a job
-  scheduler that retries on other compute, a user who hits a quota and starts a warehouse.
+  quickly tries another one. A failure is a clusters.create with status 400 or higher (this includes
+  500 REQUEST_LIMIT_EXCEEDED) or a jobs.submitRun with any status other than 200. A fallback is a
+  successful databrickssql.startWarehouse, jobs.runNow or jobs.submitRun. The rule uses
+  MATCH_RECOGNIZE over the compute calls of each identity in the 14 days before the run, sorted by
+  time: one or more failures, then one or more fallbacks in the 10 minutes after the last failure.
+  The last fallback must be in the run window. One finding per identity and match. False positives:
+  a job scheduler that retries on other compute, a user who hits a quota and starts a warehouse.
 references:
   - https://attack.mitre.org/techniques/T1578/002/
   - https://attack.mitre.org/techniques/T1496/
@@ -43,27 +44,36 @@ batch:
                   response.error_message AS error_message
         |> WHERE actor IS NOT NULL AND actor <> ''
       ),
-      failures AS (
-        FROM compute
-        |> WHERE (action = 'clusters.create' AND status >= 400) OR (action = 'jobs.submitRun' AND status <> 200)
-      ),
-      fallbacks AS (
-        FROM compute
-        |> WHERE status = 200 AND action IN ('databrickssql.startWarehouse', 'jobs.runNow', 'jobs.submitRun')
-             AND IN_TIMERANGE(event_time)
+      -- failure+, then (after other calls, if any) fallback+ in the 10 minutes after the last failure.
+      hits AS (
+        SELECT * FROM compute
+        MATCH_RECOGNIZE (
+          PARTITION BY actor, actor_kind
+          ORDER BY event_time
+          MEASURES LAST(fallback.event_time) AS event_time,
+                   LAST(fallback.src_ip) AS src_ip,
+                   FIRST(failure.event_time) AS first_failure_at,
+                   collect_set(concat(failure.action, ' ', failure.status)) AS failed,
+                   collect_set(fallback.action) AS fallbacks,
+                   LAST(failure.error_message) AS last_error,
+                   collect_set(fallback.workspace_id) AS ws
+          ONE ROW PER MATCH
+          AFTER MATCH SKIP PAST LAST ROW
+          PATTERN (failure+ other*? fallback+)
+          DEFINE failure  AS (action = 'clusters.create' AND status >= 400)
+                             OR (action = 'jobs.submitRun' AND status <> 200),
+                 other    AS event_time <= LAST(failure.event_time) + INTERVAL 10 MINUTES,
+                 fallback AS status = 200
+                             AND action IN ('databrickssql.startWarehouse', 'jobs.runNow', 'jobs.submitRun')
+                             AND event_time <= LAST(failure.event_time) + INTERVAL 10 MINUTES
+        )
       )
-      FROM failures AS f
-      |> JOIN fallbacks AS n
-           ON n.actor = f.actor AND n.event_time > f.event_time AND n.event_time <= f.event_time + INTERVAL 10 MINUTES
-      |> AGGREGATE max(n.event_time) AS event_time, max_by(n.src_ip, n.event_time) AS src_ip,
-                   min(f.event_time) AS first_failure_at,
-                   array_join(array_sort(collect_set(concat(f.action, ' ', f.status))), ', ') AS failed_actions,
-                   array_join(array_sort(collect_set(n.action)), ', ') AS fallback_actions,
-                   max_by(f.error_message, f.event_time) AS last_error,
-                   array_join(array_sort(collect_set(n.workspace_id)), ', ') AS workspaces
-         GROUP BY f.actor AS actor, f.actor_kind AS actor_kind
-      |> SELECT event_time, actor, actor_kind, src_ip, first_failure_at, failed_actions, fallback_actions,
-                last_error, workspaces
+      FROM hits
+      |> WHERE IN_TIMERANGE(event_time)
+      |> SELECT event_time, actor, actor_kind, src_ip, first_failure_at,
+                array_join(array_sort(failed), ', ') AS failed_actions,
+                array_join(array_sort(fallbacks), ', ') AS fallback_actions,
+                last_error, array_join(array_sort(ws), ', ') AS workspaces
 output:
   summary: 'Compute fallback after failed launch by {actor}'
   event_time_column: event_time
