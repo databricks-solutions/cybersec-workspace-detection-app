@@ -13,6 +13,8 @@ Each lakewatch/tests/fixtures/<rule_name>.yaml has:
          user_agent: curl/8.4.0, status: 200, request_params: {tokenId: tok1, authenticationMethod: API_EXT_PAT_TOKEN}}
       - {t: -600, action_name: workspaceInHouseOAuthClientAuthentication, email: app-sp, ip: 203.0.113.9,
          repeat: 250}                                     # repeat: N emits the row N times (same timestamp)
+      - {t: -300, action_name: filesGet, email: dl, request_params: {path: '/Shared/f-{i}'},
+         repeat: 210}                                     # {i} in a request_params value: 000 .. N-1 per copy
     expect:
       hits:   [{actor: a@x.com, src_ip: 198.51.100.7}]   # each must match at least one output row
       misses: [{actor: b@x.com}]                         # none may match an output row
@@ -76,7 +78,12 @@ def lit(v) -> str:
 def row_sql(r: dict, anchor: datetime) -> str:
     t = anchor + timedelta(minutes=float(r.get("t", -10)))
     params = r.get("request_params") or {}
-    pm = ("map(" + ", ".join(f"{lit(k)}, {lit(v)}" for k, v in params.items()) + ")") if params else \
+
+    def val(v) -> str:  # with repeat, {i} numbers each copy (range id, zero-padded to 3) for distinct objects
+        if r.get("repeat") and "{i}" in str(v):
+            return f"replace({lit(v)}, '{{i}}', lpad(CAST(id AS STRING), 3, '0'))"
+        return lit(v)
+    pm = ("map(" + ", ".join(f"{lit(k)}, {val(v)}" for k, v in params.items()) + ")") if params else \
         "CAST(map() AS MAP<STRING, STRING>)"
     status = r.get("status", 200)
     return (

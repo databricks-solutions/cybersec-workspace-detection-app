@@ -60,9 +60,9 @@ fixtures:
     rule_sha: f8468f0d5f7a
     status: pass
   cwda_potential_data_movement_workspace_downloads:
-    fixture_sha: 1b9fc55d561b
+    fixture_sha: 316b984dabaa
     missing: []
-    rule_sha: d306ec78e5f1
+    rule_sha: f0a0a8407eee
     status: pass
   cwda_secret_scanning_activity:
     fixture_sha: a3923deaa3d8
