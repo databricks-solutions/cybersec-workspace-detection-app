@@ -532,7 +532,7 @@ RETURN
   WITH findings AS (
     SELECT max(a.event_time) AS event_time, a.user_identity.email AS actor,
            CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
-           a.source_ip_address AS src_ip,
+           a.src_canon AS src_ip,
            count(*) AS refused,
            count(DISTINCT a.service_name || '/' || a.action_name) AS refused_actions,
            count(DISTINCT a.workspace_id) AS workspaces,
@@ -540,8 +540,20 @@ RETURN
                     AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) AS self_grant_attempts,
            concat_ws(', ', slice(array_sort(collect_set(a.service_name || '/' || a.action_name)), 1, 15)) AS actions,
            min(a.event_time) AS first_time
-    FROM system.access.audit AS a
-    WHERE (a.event_time >= window_start AND a.event_time < window_end)
+    FROM (
+      SELECT a.*,
+             CASE WHEN a.source_ip_address LIKE '%:%' AND NOT a.source_ip_address RLIKE '^::ffff:'
+                 THEN concat_ws(':', transform(
+                        CASE WHEN lower(a.source_ip_address) LIKE '%::%' THEN concat(
+                            CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[0], ':') END,
+                            array_repeat('0', 8 - (CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[0], ':')) END)
+                                                - (CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[1], ':')) END)),
+                            CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[1], ':') END)
+                        ELSE split(lower(a.source_ip_address), ':') END,
+                        g -> regexp_replace(g, '^0+(?=.)', '')))
+                 ELSE a.source_ip_address END AS src_canon
+      FROM system.access.audit AS a
+      WHERE (a.event_time >= window_start AND a.event_time < window_end)
       AND a.response.status_code NOT IN (200, 204, 206)
       AND a.user_identity.email IS NOT NULL AND a.user_identity.email <> 'System-User'
       AND a.action_name IN ('createCatalog', 'createSchema', 'createExternalLocation', 'createStorageCredential',
@@ -549,7 +561,8 @@ RETURN
                             'createShare', 'createRecipient', 'create', 'createWarehouse', 'put',
                             'listSecrets', 'getSecret', 'listAcls', 'getTable', 'getSchema', 'listTables',
                             'generateTemporaryTableCredential', 'generateTemporaryVolumeCredential')
-    GROUP BY a.user_identity.email, a.source_ip_address
+    ) AS a
+    GROUP BY a.user_identity.email, a.src_canon
     HAVING count(DISTINCT a.service_name || '/' || a.action_name) >= 4
         OR count_if(a.action_name = 'updatePermissions'
                     AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) > 0
@@ -1535,22 +1548,36 @@ RETURN
                      '(trufflehog|gitleaks|nuclei|sqlmap|kali|nmap|masscan|zgrab|\\brecon\\b|\\bprobe\\b)'
                   THEN 'offensive_tool'
                 WHEN a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN'
-                     AND a.user_agent LIKE 'Mozilla/%' THEN 'browser_ua_on_pat' END AS reason
+                     AND lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN 'browser_ua_on_pat' END AS reason
     FROM system.access.audit AS a
     WHERE (a.event_time >= window_start AND a.event_time < window_end)
       AND a.service_name IN ('accounts', 'oauth2', 'workspace')
       AND (a.response.status_code = 200 OR lower(coalesce(a.user_agent, '')) RLIKE
            '(trufflehog|gitleaks|nuclei|sqlmap|kali|nmap|masscan|zgrab|\\brecon\\b|\\bprobe\\b)')
   ),
-  findings AS (
-    SELECT max(event_time) AS event_time, actor,
-           CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
-           src_ip, user_agent, reason, min(event_time) AS first_time, count(*) AS events,
-           count(DISTINCT workspace_id) AS workspaces
+  -- One row per actor, address, client string and reason
+  per_ip AS (
+    SELECT actor, src_ip, user_agent, reason, max(event_time) AS event_time, min(event_time) AS first_time,
+           count(*) AS events, count(DISTINCT workspace_id) AS workspaces
     FROM t
     WHERE reason IS NOT NULL
     GROUP BY actor, src_ip, user_agent, reason
-    HAVING reason <> 'browser_ua_on_pat' OR count(*) >= 5
+  ),
+  -- A browser client string counts its PAT logins across all addresses: rotating addresses do not split the five
+  browser_total AS (
+    SELECT actor, user_agent, sum(events) AS events_all
+    FROM per_ip
+    WHERE reason = 'browser_ua_on_pat'
+    GROUP BY actor, user_agent
+  ),
+  findings AS (
+    SELECT p.event_time, p.actor,
+           CASE WHEN p.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           p.src_ip, p.user_agent, p.reason, p.first_time,
+           CASE WHEN p.reason = 'browser_ua_on_pat' THEN b.events_all ELSE p.events END AS events, p.workspaces
+    FROM per_ip AS p
+    LEFT JOIN browser_total AS b ON b.actor = p.actor AND b.user_agent = p.user_agent
+    WHERE p.reason <> 'browser_ua_on_pat' OR b.events_all >= 5
   )
   SELECT * FROM findings;
 

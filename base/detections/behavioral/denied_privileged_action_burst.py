@@ -33,7 +33,7 @@
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1069.Permission_Groups_Discovery
 # MAGIC     - MITRE.T1098.Account_Manipulation
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: see objective
 # MAGIC     severity: medium
@@ -72,7 +72,7 @@ def denied_privileged_action_burst(earliest: str = None, latest: str = None):
         WITH findings AS (
           SELECT max(a.event_time) AS event_time, a.user_identity.email AS actor,
                  CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
-                 a.source_ip_address AS src_ip,
+                 a.src_canon AS src_ip,
                  count(*) AS refused,
                  count(DISTINCT a.service_name || '/' || a.action_name) AS refused_actions,
                  count(DISTINCT a.workspace_id) AS workspaces,
@@ -80,8 +80,20 @@ def denied_privileged_action_burst(earliest: str = None, latest: str = None):
                           AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) AS self_grant_attempts,
                  concat_ws(', ', slice(array_sort(collect_set(a.service_name || '/' || a.action_name)), 1, 15)) AS actions,
                  min(a.event_time) AS first_time
-          FROM {audit} AS a
-          WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
+          FROM (
+            SELECT a.*,
+                   CASE WHEN a.source_ip_address LIKE '%:%' AND NOT a.source_ip_address RLIKE '^::ffff:'
+                       THEN concat_ws(':', transform(
+                              CASE WHEN lower(a.source_ip_address) LIKE '%::%' THEN concat(
+                                  CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[0], ':') END,
+                                  array_repeat('0', 8 - (CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[0], ':')) END)
+                                                      - (CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[1], ':')) END)),
+                                  CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[1], ':') END)
+                              ELSE split(lower(a.source_ip_address), ':') END,
+                              g -> regexp_replace(g, '^0+(?=.)', '')))
+                       ELSE a.source_ip_address END AS src_canon
+            FROM {audit} AS a
+            WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             AND a.response.status_code NOT IN (200, 204, 206)
             AND a.user_identity.email IS NOT NULL AND a.user_identity.email <> 'System-User'
             AND a.action_name IN ('createCatalog', 'createSchema', 'createExternalLocation', 'createStorageCredential',
@@ -89,7 +101,8 @@ def denied_privileged_action_burst(earliest: str = None, latest: str = None):
                                   'createShare', 'createRecipient', 'create', 'createWarehouse', 'put',
                                   'listSecrets', 'getSecret', 'listAcls', 'getTable', 'getSchema', 'listTables',
                                   'generateTemporaryTableCredential', 'generateTemporaryVolumeCredential')
-          GROUP BY a.user_identity.email, a.source_ip_address
+          ) AS a
+          GROUP BY a.user_identity.email, a.src_canon
           HAVING count(DISTINCT a.service_name || '/' || a.action_name) >= 4
               OR count_if(a.action_name = 'updatePermissions'
                           AND instr(lower(coalesce(a.request_params['changes'], '')), concat('"', lower(a.user_identity.email), '"')) > 0) > 0

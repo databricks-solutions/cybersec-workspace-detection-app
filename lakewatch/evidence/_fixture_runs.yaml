@@ -80,9 +80,9 @@ fixtures:
     rule_sha: ad71083c68ab
     status: pass
   cwdf_denied_privileged_action_burst:
-    fixture_sha: 8905fe346cff
+    fixture_sha: 58247bc66526
     missing: []
-    rule_sha: 13692ec9c05d
+    rule_sha: 40a3eef6d1cf
     status: pass
   cwdf_discovery_breadth_or_novel_actions:
     fixture_sha: 28840f355bc8
@@ -90,7 +90,7 @@ fixtures:
     rule_sha: 94934fc2e24a
     status: pass
   cwdf_dormant_credential_reactivation:
-    fixture_sha: 3bb01b7fcfa8
+    fixture_sha: 03721ffba17d
     missing: []
     rule_sha: 24ee2429b32e
     status: pass
@@ -125,14 +125,14 @@ fixtures:
     rule_sha: 1629d48a8179
     status: pass
   cwdf_staged_code_one_time_run:
-    fixture_sha: 113aed07e535
+    fixture_sha: 4f4e3e341758
     missing: []
     rule_sha: 97c3482d879a
     status: pass
   cwdf_suspicious_client_user_agent:
-    fixture_sha: 6ac54e1e31da
+    fixture_sha: ab785be450d6
     missing: []
-    rule_sha: 736610441ffd
+    rule_sha: a840c9c830ea
     status: pass
   cwdf_token_multi_network_rotation:
     fixture_sha: 52d6b84b739d
