@@ -574,7 +574,7 @@
           "allowlist_hint": "principal"
         },
         {
-          "scenario": "A service principal or automation job that authenticates with a token or certificate.",
+          "scenario": "A service principal or automation job that authenticates with a certificate or JWT.",
           "allowlist_hint": "principal"
         },
         {
@@ -582,7 +582,7 @@
           "allowlist_hint": "src_ip"
         }
       ],
-      "false_positives": "A break-glass admin who signs in with a password when the SSO provider is down.; A service principal or automation job that authenticates with a token or certificate.; A CLI or API client on a fixed office network that logs in without the browser SSO flow.",
+      "false_positives": "A break-glass admin who signs in with a password when the SSO provider is down.; A service principal or automation job that authenticates with a certificate or JWT.; A CLI or API client on a fixed office network that logs in without the browser SSO flow.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1072,11 +1072,11 @@
           "allowlist_hint": "principal"
         },
         {
-          "scenario": "A corporate egress pool spanning several /24 networks, seen on a credential's first use.",
-          "allowlist_hint": "principal"
+          "scenario": "A corporate egress pool spanning several /24 networks on a credential's first use, which is tuned through the three-new-networks threshold rather than a principal allow-list row, since that row would also hide a later replay of a stolen token.",
+          "allowlist_hint": "none"
         }
       ],
-      "false_positives": "A credential shared across CI runners in several clouds, each with its own address range.; A corporate egress pool spanning several /24 networks, seen on a credential's first use.",
+      "false_positives": "A credential shared across CI runners in several clouds, each with its own address range.; A corporate egress pool spanning several /24 networks on a credential's first use, which is tuned through the three-new-networks threshold rather than a principal allow-list row, since that row would also hide a later replay of a stolen token.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1364,15 +1364,15 @@
       ],
       "benign_scenarios": [
         {
-          "scenario": "A vendor support engineer signing in to a workspace during an approved support session.",
+          "scenario": "A Databricks support engineer signing in during an approved, ticketed support session.",
           "allowlist_hint": "principal"
         },
         {
-          "scenario": "An internal automation identity that signs in to workspaces with the same authentication method during routine operations.",
+          "scenario": "A Databricks staff member signing in to a customer workspace for a planned, announced maintenance task.",
           "allowlist_hint": "principal"
         }
       ],
-      "false_positives": "A vendor support engineer signing in to a workspace during an approved support session.; An internal automation identity that signs in to workspaces with the same authentication method during routine operations.",
+      "false_positives": "A Databricks support engineer signing in during an approved, ticketed support session.; A Databricks staff member signing in to a customer workspace for a planned, announced maintenance task.",
       "source_tables": [
         "system.access.audit"
       ],

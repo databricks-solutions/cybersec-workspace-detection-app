@@ -41,9 +41,10 @@
 # MAGIC     - scenario: A credential shared across CI runners in several clouds, each with its own
 # MAGIC         address range.
 # MAGIC       allowlist_hint: principal
-# MAGIC     - scenario: A corporate egress pool spanning several /24 networks, seen on a credential's
-# MAGIC         first use.
-# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A corporate egress pool spanning several /24 networks on a credential's first
+# MAGIC         use, which is tuned through the three-new-networks threshold rather than a principal
+# MAGIC         allow-list row, since that row would also hide a later replay of a stolen token.
+# MAGIC       allowlist_hint: none
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     platform:

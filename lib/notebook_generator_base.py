@@ -70,6 +70,12 @@ def get_repo_root():
 
 # COMMAND ----------
 
+def benign_text(detection_info: Dict) -> str:
+    """The analyst-facing benign line, derived from the structured benign_scenarios list (repo-only; see deploy.py)."""
+    return " ".join(str(s.get("scenario", "")).strip()
+                    for s in (detection_info.get("benign_scenarios") or []) if isinstance(s, dict))
+
+
 def parse_detection_file(file_path: str, user_email: Optional[str] = None) -> Dict[str, Any]:
     """Parse a detection file to extract metadata and function information.
 
@@ -171,7 +177,9 @@ def parse_detection_file(file_path: str, user_email: Optional[str] = None) -> Di
         "name": detection_info.get('name', function_name.replace('_', ' ').title()),
         "description": detection_info.get('description', '').strip(),
         "objective": detection_info.get('objective', '').strip(),
-        "false_positives": detection_info.get('false_positives', '').strip(),
+        # The analyst-facing text is derived from the structured benign_scenarios list (repo-only, see deploy.py).
+        "false_positives": benign_text(detection_info),
+        "benign_scenarios": detection_info.get("benign_scenarios") or [],
         "severity": detection_info.get('severity', '').strip(),
         "fidelity": detection_info.get('fidelity', '').strip(),
         "category": detection_info.get('category', '').strip(),

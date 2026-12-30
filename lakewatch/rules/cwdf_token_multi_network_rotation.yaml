@@ -17,8 +17,8 @@ objective: >-
 benign_scenarios:
   - scenario: A credential shared across CI runners in several clouds, each with its own address range.
     allowlist_hint: principal
-  - scenario: A corporate egress pool spanning several /24 networks, seen on a credential's first use.
-    allowlist_hint: principal
+  - scenario: A corporate egress pool spanning several /24 networks on a credential's first use, which is tuned through the three-new-networks threshold rather than a principal allow-list row, since that row would also hide a later replay of a stolen token.
+    allowlist_hint: none
 mitre:
 - {taxonomy: Enterprise, tactic: Defense Evasion, technique_id: T1550, technique: Use Alternate Authentication Material,
    sub_technique_id: T1550.001, sub_technique: Application Access Token}

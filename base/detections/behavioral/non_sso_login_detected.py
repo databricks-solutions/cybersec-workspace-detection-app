@@ -23,7 +23,7 @@
 # MAGIC     benign_scenarios:
 # MAGIC     - scenario: A break-glass admin who signs in with a password when the SSO provider is down.
 # MAGIC       allowlist_hint: principal
-# MAGIC     - scenario: A service principal or automation job that authenticates with a token or certificate.
+# MAGIC     - scenario: A service principal or automation job that authenticates with a certificate or JWT.
 # MAGIC       allowlist_hint: principal
 # MAGIC     - scenario: A CLI or API client on a fixed office network that logs in without the browser SSO flow.
 # MAGIC       allowlist_hint: src_ip
