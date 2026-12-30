@@ -1555,6 +1555,20 @@
         ]
       },
       {
+        "id": "6ff7ff4f10344638aeb3b5a48c393dfb",
+        "question": [
+          "detect_rule_scorecard"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_rule_scorecard()"
+        ],
+        "parameters": [],
+        "usage_guidance": [
+          "Calibration scorecard: measured alerts per week of each detection on this environment, coverage, and the noisiest principal or IP. Use for: which detections should I enable first, how noisy is this detection on our data, alert budget, calibration scorecard, which rules are noisy, what is the noisiest source. Measures noise only; it does not show the environment is clean."
+        ]
+      },
+      {
         "id": "a65572b9741fde60b3b5ff9d5ccb6a1b",
         "question": [
           "detect_anomalous_credential_minting"

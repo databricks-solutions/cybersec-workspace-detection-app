@@ -111,18 +111,45 @@ def resolve_warehouse(profile: str, warehouse_id: Optional[str]) -> str:
     return best["id"]
 
 
-def build_serialized_space() -> str:
-    """Render the space: inline the detections, refresh instructions, satisfy the API."""
+# The calibration scorecard (functions/06_rule_scorecard.sql) reads a table in the customer's own catalog. It is only
+# in the space when the build is told which catalog and schema hold it.
+SCORECARD_EXAMPLE = "detect_rule_scorecard"
+SCORECARD_TABLE_MARK = "cwd_rule_scorecard"
+SCORECARD_SECTION = ("## Alert budget and calibration", "## Discipline that holds in both modes")
+_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def build_serialized_space(catalog: Optional[str] = None, schema: Optional[str] = None) -> str:
+    """Render the space: inline the detections, refresh instructions, satisfy the API.
+
+    catalog and schema locate the calibration scorecard (cwd_rule_scorecard). Without them the scorecard example and
+    its routing text are left out. The result never contains an unfilled ${...} placeholder: the build fails instead.
+    """
+    if (catalog is None) != (schema is None):
+        raise SystemExit("pass both --catalog and --schema for the calibration scorecard, or neither")
+    if catalog is not None:
+        for name in (catalog, schema):
+            if not _IDENT.match(name):
+                raise SystemExit(f"catalog and schema must be plain identifiers, got {name!r}")
     space = json.loads(TEMPLATE.read_text(encoding="utf-8"))
 
     # Instructions are maintained as markdown; keep the deployed copy in step.
     if INSTRUCTIONS.exists():
         lines = INSTRUCTIONS.read_text(encoding="utf-8").splitlines(keepends=True)
+        if catalog is None:
+            text = "".join(lines)
+            start, end = SCORECARD_SECTION
+            if start in text:
+                text = text[:text.index(start)] + text[text.index(end):]
+            lines = text.splitlines(keepends=True)
         space["instructions"]["text_instructions"] = [
             {"id": uuid.uuid4().hex, "content": lines}
         ]
 
     examples = space["instructions"].get("example_question_sqls", [])
+    if catalog is None:
+        examples = [e for e in examples if SCORECARD_EXAMPLE not in "".join(e.get("question", []))]
+        space["instructions"]["example_question_sqls"] = examples
     # Replace each detect_x() wrapper with the detection's inlined, parameterized
     # SQL — the source of truth is functions/*.sql, rendered at build time.
     build_example_sqls(FUNCTIONS_DIR, examples)
@@ -137,13 +164,20 @@ def build_serialized_space() -> str:
     for table in space["data_sources"]["tables"]:
         table.get("column_configs", []).sort(key=lambda c: c["column_name"])
 
-    return json.dumps(space, indent=2)
+    text = json.dumps(space, indent=2)
+    if catalog is not None:
+        # Backticked, as the identifiers are quoted in the function body; no other placeholder is filled here.
+        text = text.replace("${CATALOG}", f"`{catalog}`").replace("${SCHEMA}", f"`{schema}`")
+    leftover = sorted(set(re.findall(r"\$\{[^}]*\}", text)))
+    if leftover:
+        raise SystemExit(f"unfilled placeholder(s) in the Genie space: {leftover}; the build will not emit them")
+    return text
 
 
 def deploy_agent(profile: str, warehouse_id: Optional[str], title: str,
-                 space_id: Optional[str]) -> str:
+                 space_id: Optional[str], catalog: Optional[str] = None, schema: Optional[str] = None) -> str:
     """Create a new agent, or update *space_id* in place. Returns the space id."""
-    serialized = build_serialized_space()
+    serialized = build_serialized_space(catalog, schema)
     n_examples = len(json.loads(serialized)["instructions"]["example_question_sqls"])
 
     if space_id:
@@ -185,12 +219,17 @@ def main() -> int:
                          "auto-selected for a create). Not needed with --space-id.")
     ap.add_argument("--title", default="Databricks Security Audit Investigator")
     ap.add_argument("--space-id", help="Update this existing agent instead of creating one")
+    ap.add_argument("--catalog", help="catalog holding cwd_rule_scorecard (calibration); with --schema")
+    ap.add_argument("--schema", help="schema holding cwd_rule_scorecard (calibration); with --catalog")
     args = ap.parse_args()
 
     if not TEMPLATE.exists():
         raise SystemExit(f"missing {TEMPLATE}")
 
-    space_id = deploy_agent(args.profile, args.warehouse_id, args.title, args.space_id)
+    if args.catalog is None:
+        print("note: no --catalog/--schema, so the calibration scorecard (which detections to enable first) is not "
+              "included in the agent")
+    space_id = deploy_agent(args.profile, args.warehouse_id, args.title, args.space_id, args.catalog, args.schema)
 
     print("\nNext: open Genie, find the agent, and ask")
     print('  "Who changed the IP allow list in the last 30 days?"')

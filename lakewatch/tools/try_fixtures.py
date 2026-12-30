@@ -21,7 +21,7 @@ A row matches when every key/value given equals the output column of that name (
 not output columns, and are ignored for matching: `scenario` (the named scenario a must-fire case belongs to, used by
 build_evidence.py) and `evasion: true` (the case is an evasion variant). The rule
 runs as one Lakewatch run ending at the anchor: IN_TIMERANGE(x) becomes (x >= anchor - window AND
-x < anchor), half-open like the platform, with window = schedule + extend_lookback, and TIMERANGE_NOW() becomes the anchor, the
+x < anchor), half-open like the platform, with window = schedule + extend_lookback (30 minutes of lookback in this repository's rules), and TIMERANGE_NOW() becomes the anchor, the
 same rewrite the demo's `auditdemo try-rule` uses. Nothing is written anywhere; the rows exist only
 inside the statement.
 """

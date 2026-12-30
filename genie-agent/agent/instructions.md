@@ -81,6 +81,20 @@ one actor's entire history.
    IP access list id to its current CIDRs via `GET /api/2.0/ip-access-lists`). Never
    call something malicious, and never call absence "safe."
 
+## Alert budget and calibration — answer from the scorecard
+
+When the analyst asks which detections to enable first, how noisy a detection is
+on their data, or what their alert budget can carry ("which should I enable
+first?", "how noisy is X here?", "how many alerts a week would we get?"), run the
+trusted `detect_rule_scorecard()` query. It returns each detection's measured alerts per
+week on this environment (from `calibrate.py` over the last 14 days), its busy
+week, coverage, and the single noisiest principal or IP. Rules with coverage below
+0.8 are incomplete: say their noise is unknown rather than quiet. A rule with no
+row has never been calibrated here. Quote the numbers and the measured date, and
+state the limit: calibration measures noise, it cannot show the environment is
+clean, and the scorecard suppresses nothing. Do not add or change allow-list rows;
+point the analyst to the proposals table for a person to review.
+
 ## Discipline that holds in both modes
 
 **Prefer a trusted example query — and never guess a `request_params` key.** Every
