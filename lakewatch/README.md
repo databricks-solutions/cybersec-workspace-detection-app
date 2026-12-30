@@ -47,7 +47,8 @@ checks this). The test fails until the generated files match the rules.
 
 ### Severity
 
-No rule or notebook sets its own severity. Each declares a **consequence class**, what an attacker gains if a
+No rule or notebook sets its own rule severity (a few rules also emit a per-row severity column, a triage hint
+within one rule's results). Each declares a **consequence class**, what an attacker gains if a
 hit is real (`annotations.consequence` in a `cwdf_*` rule, `consequence` in a notebook's `dscc` header), and
 the severity is that class's impact in [`impact_classes.yaml`](impact_classes.yaml):
 

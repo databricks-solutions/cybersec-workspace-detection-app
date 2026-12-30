@@ -96,6 +96,12 @@ def with_annotations(rule: dict) -> dict:
     return {**rule, "annotations": ann}
 
 
+def repo_annotations(rule: dict) -> dict:
+    """The annotations the repository sets (e.g. consequence), without the ones deploy adds. content_hash leaves
+    annotations out, so an annotation-only change is caught here instead of being reported as unchanged."""
+    return {k: v for k, v in (rule.get("annotations") or {}).items() if k not in ("managed_by", "content_hash")}
+
+
 def list_rules(api, catalog: str) -> list[dict]:
     out, token = [], None
     while True:
@@ -219,7 +225,8 @@ def main() -> int:
                 print(f"edited    {rule['rule_name']}: changed outside this repository since the last deploy; "
                       "left as is (--force overwrites it)")
                 continue
-            same = (found.get("annotations") or {}).get("content_hash") == rule["annotations"]["content_hash"]
+            same = ((found.get("annotations") or {}).get("content_hash") == rule["annotations"]["content_hash"]
+                    and repo_annotations(found) == repo_annotations(rule))
             same_state = not set_enabled or bool((found.get("schedule") or {}).get("enabled")) == bool(a.enable)
             if same and same_state:
                 counts["unchanged"] += 1

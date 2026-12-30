@@ -36,7 +36,7 @@ Pattern analysis over 30-day default time windows for threat hunting and investi
 
 | Detection Name | File Path | Threat Models | Window | Severity | Description |
 |---------------|-----------|---------------|--------|----------|-------------|
-| Access Token Created | `/base/detections/behavioral/access_token_created.py` | account_takeover, data_exfiltration, insider_threat, resource_abuse | 30 days | Low | Monitors access token creation patterns |
+| Access Token Created | `/base/detections/behavioral/access_token_created.py` | account_takeover, data_exfiltration, insider_threat, resource_abuse | 30 days | High | Monitors access token creation patterns |
 | Access Token Deleted | `/base/detections/behavioral/access_token_deleted.py` | account_takeover | 30 days | Low | Monitors access token deletion patterns |
 | Potential Data Movement (Explicit Creds) | `/base/detections/behavioral/potential_data_movement_explicit_creds.py` | data_exfiltration, insider_threat | 30 days | High | Detects data movement using explicit credentials |
 | Potential Data Movement (SQL Queries) | `/base/detections/behavioral/potential_data_movement_sql_queries.py` | data_exfiltration, insider_threat | 30 days | High | Detects potential data exfiltration via SQL queries |
@@ -189,9 +189,9 @@ These detections are planned for future implementation based on security require
 
 - **Severity Distribution (Existing)**: severity is the impact of each detection's consequence class
   (`lakewatch/impact_classes.yaml`)
-  - High: 35 detections
+  - High: 36 detections
   - Medium: 17 detections
-  - Low: 3 detections
+  - Low: 2 detections
 
 - **Most Covered Threat Models**:
   1. Account Takeover: 32 detections

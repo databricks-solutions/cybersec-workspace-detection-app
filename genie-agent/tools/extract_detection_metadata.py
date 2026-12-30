@@ -14,7 +14,8 @@ MITRE tag. Re-running this script is the whole update path.
     python genie-agent/tools/extract_detection_metadata.py \
         --repo-root . --out genie-agent/agent/detection_catalog.json
 
-Stdlib + PyYAML only (PyYAML ships in Databricks Runtime).
+Stdlib + PyYAML (PyYAML ships in Databricks Runtime), plus lakewatch/tools/impact.py from this
+checkout. Impact is read from the --repo-root checkout's lakewatch/impact_classes.yaml.
 
 NOT a transpiler. This extracts METADATA, not query logic. The PySpark bodies
 are ported to SQL by hand under ``genie-agent/functions/`` because the
@@ -113,6 +114,13 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         print(f"  WARN no detection.name: {path.name}", file=sys.stderr)
         return None
 
+    try:
+        impact_value = impact.impact_of(det.get("consequence"), path.name,
+                                        repo_root / "lakewatch" / "impact_classes.yaml")
+    except ValueError as exc:
+        print(f"  WARN {exc}", file=sys.stderr)
+        return None
+
     fn_match = _DETECT_FN.search(text)
     tables = sorted(set(_SPARK_TABLE.findall(text)))
 
@@ -129,7 +137,7 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         "objective": _clean_prose(det.get("objective")),
         "severity": det.get("severity", "unknown"),
         "consequence": det.get("consequence", ""),
-        "impact": impact.impact_of(det.get("consequence"), path.name),
+        "impact": impact_value,
         "fidelity": det.get("fidelity", "unknown"),
         "taxonomy": det.get("taxonomy") or [],
         "false_positives": _clean_prose(det.get("false_positives")),
