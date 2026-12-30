@@ -40,8 +40,8 @@ the scorecard that --report and --budget read; see SETUP.md).
 - --report prints the calibration scorecard joined to the rules (severity, alerts per week, top source, coverage,
   measured_on). It only reads: no rule is created, updated or enabled, and the Lakewatch API is not called.
 - --budget N (alerts per week, the median of each rule) chooses which rules --enable turns on. Rules already
-  enabled in Lakewatch count first, at their scorecard medians. Then rules are taken by tier (tier_of, once tiers
-  ship), impact High > Medium > Low, and fewest expected alerts, until the next would exceed N. Rules with incomplete
+  enabled in Lakewatch count first, at their scorecard medians. Then rules are taken by tier (tier_of, from
+  lakewatch/evidence), impact High > Medium > Low, and fewest expected alerts, until the next would exceed N. Rules with incomplete
   coverage (below 0.8) or no scorecard row are skipped, never enabled. A rule deployed and disabled in Lakewatch stays
   disabled unless --force-enable. Rules outside the plan keep their current state, so an analyst's enablement is never
   reverted. Without --enable, --budget only prints the plan: it makes no write.
@@ -168,10 +168,28 @@ SELECT_TIMEOUT_S = 300.0
 POLL_S = 2.0  # seconds between statement status checks (tests set this to 0)
 
 
+EVIDENCE_DIR = Path(__file__).resolve().parent / "evidence"
+
+
+def detection_of(rule: dict) -> str:
+    """The detection a rule belongs to, as lakewatch/tools/build_evidence.py maps it (its _rule_detection): the stem
+    of a generated rule's source notebook, else the rule name without the cwdf_ prefix."""
+    src = (rule.get("annotations") or {}).get("source_notebook")
+    if src:
+        return Path(src).stem
+    return rule["rule_name"][len("cwdf_"):]
+
+
 def tier_of(rule: dict) -> str | None:
-    """Fidelity tier A-D of a rule (A is best). Hook for the tiers change: tiers are not published yet, so this
-    returns None and the budget ranks every rule the same on tier."""
-    return None
+    """Fidelity tier A-D of a rule (A is best), read from lakewatch/evidence/<detection>.json, which
+    lakewatch/tools/build_evidence.py writes. None when the rule has no evidence file, so the budget ranks it last."""
+    if "rule_name" not in rule and not (rule.get("annotations") or {}).get("source_notebook"):
+        return None  # not a rule file: nothing to map
+    path = EVIDENCE_DIR / f"{detection_of(rule)}.json"
+    if not path.is_file():
+        return None
+    tier = json.loads(path.read_text(encoding="utf-8")).get("tier")
+    return tier if tier in TIER_RANK else None
 
 
 def scorecard_from_rows(columns: list[str], rows: list[list]) -> dict[str, dict]:

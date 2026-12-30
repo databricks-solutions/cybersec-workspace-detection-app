@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -24,9 +25,36 @@ def sc(per_week: float | None, coverage: float | None = 1.0, **extra) -> dict:
             **extra}
 
 
-def test_tier_hook_is_unset_until_tiers_ship():
-    assert D.tier_of({"severity": "High"}) is None
+def test_tier_of_without_an_evidence_file_is_none():
+    assert D.tier_of({"rule_name": "cwdf_no_such_detection", "severity": "High"}) is None
 
+
+def test_tier_of_reads_the_tier_from_the_evidence_file():
+    # cwdf_*: the detection is the rule name without the prefix; cwda_*: the stem of the source notebook
+    fam = {"rule_name": "cwdf_token_multi_network_rotation", "severity": "High"}
+    gen = {"rule_name": "cwda_sso_config_changed", "severity": "High",
+           "annotations": {"source_notebook": "base/detections/event-based/sso_config_changed.py"}}
+    for rule, det in ((fam, "token_multi_network_rotation"), (gen, "sso_config_changed")):
+        want = json.loads((ROOT / "lakewatch" / "evidence" / f"{det}.json").read_text())["tier"]
+        assert D.detection_of(rule) == det
+        assert D.tier_of(rule) == want
+
+
+def test_every_shipped_rule_maps_to_the_detection_build_evidence_uses():
+    sys.path.insert(0, str(ROOT / "lakewatch" / "tools"))
+    import build_evidence as BE  # noqa: E402
+    import yaml
+    for path in sorted((ROOT / "lakewatch" / "rules").glob("cwd*_*.yaml")):
+        rule = yaml.safe_load(path.read_text())
+        assert D.detection_of(rule) == BE._rule_detection(rule), path.name
+        assert D.tier_of(rule) in {"A", "B", "C", "D"}, path.name
+
+
+def test_budget_prefers_a_better_tier_within_the_same_impact():
+    rules = {"tier_b": {"severity": "High", "t": "B"}, "tier_a": {"severity": "High", "t": "A"}}
+    scorecard = {"tier_b": sc(1.0), "tier_a": sc(5.0)}
+    plan = D.plan_budget(rules, scorecard, budget=100, tier=lambda r: r["t"])
+    assert plan.enable == ["tier_a", "tier_b"]
 
 def test_budget_orders_by_impact_then_fewest_alerts():
     rules = {"a_low": rule("Low"), "b_high": rule("High"), "c_med": rule("Medium"), "d_high_quiet": rule("High")}

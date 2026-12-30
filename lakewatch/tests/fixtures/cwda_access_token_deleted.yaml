@@ -19,8 +19,8 @@ allowlist:
 - {rule: cwda_access_token_deleted, principal: rotator@corp.example}
 expect:
   hits:
-  - {actor: admin@corp.example, status: Success, token_hash: hash-0001}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, source_ip: 203.0.113.40}
+  - {actor: admin@corp.example, status: Success, token_hash: hash-0001, scenario: admin-revokes-other-user-token}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, source_ip: 203.0.113.40, scenario: service-principal-revokes-token-public-address}
   misses:
   - {actor: dev@corp.example}
   - {actor: rotator@corp.example}

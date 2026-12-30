@@ -31,12 +31,12 @@ allowlist:
 - {rule: cwda_workspace_admin_privileged_role_assignment, principal: idp-sync@corp.example}
 expect:
   hits:
-  - {actor: admin1@corp.example, action: setAdmin, grant_path: DIRECT, target: newadmin@corp.example, workspace_id: '1000'}
-  - {actor: bbbbbbbb-0000-4000-8000-000000000004, action: addAdmin, grant_path: DIRECT}
-  - {actor: mallory@corp.example, action: addPrincipalToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider@corp.example}
-  - {actor: ops@corp.example, action: addPrincipalsToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider2@corp.example}
-  - {actor: mallory@corp.example, action: setAdmin, grant_path: DIRECT, workspace_id: '2002'}
-  - {actor: mallory@corp.example, action: setAdmin, grant_path: DIRECT, status: Failure, target: insider5@corp.example}
+  - {actor: admin1@corp.example, action: setAdmin, grant_path: DIRECT, target: newadmin@corp.example, workspace_id: '1000', scenario: direct-workspace-admin-grant}
+  - {actor: bbbbbbbb-0000-4000-8000-000000000004, action: addAdmin, grant_path: DIRECT, scenario: direct-add-admin-by-service-principal}
+  - {actor: mallory@corp.example, action: addPrincipalToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider@corp.example, scenario: indirect-grant-via-admins-group}
+  - {actor: ops@corp.example, action: addPrincipalsToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider2@corp.example, scenario: indirect-grant-via-admins-group-plural-api}
+  - {actor: mallory@corp.example, action: setAdmin, grant_path: DIRECT, workspace_id: '2002', scenario: grant-on-second-workspace}
+  - {actor: mallory@corp.example, action: setAdmin, grant_path: DIRECT, status: Failure, target: insider5@corp.example, scenario: refused-grant-attempt, evasion: true}
   misses:
   - {action: removeAdmin}
   - {actor: idp-sync@corp.example}

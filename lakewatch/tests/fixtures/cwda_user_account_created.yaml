@@ -27,9 +27,9 @@ allowlist:
 - {rule: cwda_user_account_created, principal: idp-connector@corp.example}
 expect:
   hits:
-  - {actor: admin@corp.example, target_user: newhire@corp.example, target_kind: user, endpoint: adminConsole}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, target_kind: service_principal, endpoint: scim}
-  - {actor: stranger@corp.example, endpoint: autoUserCreation}
+  - {actor: admin@corp.example, target_user: newhire@corp.example, target_kind: user, endpoint: adminConsole, scenario: user-created-in-admin-console}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, target_kind: service_principal, endpoint: scim, scenario: service-principal-created-via-scim}
+  - {actor: stranger@corp.example, endpoint: autoUserCreation, scenario: just-in-time-user-on-first-sso-login}
   misses:
   - {actor: 00000000-0000-0000-0000-000000000000}
   - {target_user: blocked@corp.example}

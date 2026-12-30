@@ -23,9 +23,9 @@ allowlist:
 - {rule: cwda_trufflehog_scan_detected, principal: secteam@corp.example}
 expect:
   hits:
-  - {actor: scanner@corp.example, source_ip: 203.0.113.50, token_id: tok-a1}
-  - {actor: scanner2@corp.example, user_agent: trufflehog-go/3.80}
-  - {actor: bbbbbbbb-0000-4000-8000-000000000006, source_ip: 203.0.113.52}
+  - {actor: scanner@corp.example, source_ip: 203.0.113.50, token_id: tok-a1, scenario: trufflehog-with-token-login}
+  - {actor: scanner2@corp.example, user_agent: trufflehog-go/3.80, scenario: lowercase-tool-string, evasion: true}
+  - {actor: bbbbbbbb-0000-4000-8000-000000000006, source_ip: 203.0.113.52, scenario: trufflehog-embedded-in-longer-user-agent}
   misses:
   - {actor: gitleaks@corp.example}
   - {actor: dev@corp.example}

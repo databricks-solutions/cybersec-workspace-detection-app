@@ -17,8 +17,8 @@ rows:
    status: 401, request_params: {authentication_method: PASSWORD}}
 expect:
   hits:
-  - {actor: mallory@corp.example, auth_method: PASSWORD, action: login}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, auth_method: JWT_BEARER, action: jwtLogin}
+  - {actor: mallory@corp.example, auth_method: PASSWORD, action: login, scenario: password-login-to-console}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, auth_method: JWT_BEARER, action: jwtLogin, scenario: jwt-assertion-login-from-script}
   misses:
   - {actor: dev@corp.example}
   - {actor: dev2@corp.example}

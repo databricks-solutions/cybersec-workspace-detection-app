@@ -25,11 +25,11 @@ allowlist:
 - {rule: cwda_sso_config_changed, principal: idp-sync@corp.example}
 expect:
   hits:
-  - {actor: admin@corp.example, action: update}
-  - {actor: mallory@corp.example, action: update, status: Success}
-  - {actor: ops@corp.example, action: workspaceConfEdit}
-  - {actor: eve@corp.example, action: updateSamlConfig}
-  - {actor: mallory@corp.example, action: delete}
+  - {actor: admin@corp.example, action: update, scenario: sso-idp-repointed}
+  - {actor: mallory@corp.example, action: update, status: Success, scenario: sso-config-disabled}
+  - {actor: ops@corp.example, action: workspaceConfEdit, scenario: sso-key-bundled-in-workspace-edit}
+  - {actor: eve@corp.example, action: updateSamlConfig, scenario: saml-configuration-changed}
+  - {actor: mallory@corp.example, action: delete, scenario: sso-config-deleted-by-delete-verb, evasion: true}
   misses:
   - {actor: auditor@corp.example}
   - {actor: dev@corp.example}

@@ -16,8 +16,8 @@ rows:
    audit_level: ACCOUNT_LEVEL, request_params: {settingTypeName: enhanced_security_monitoring}}
 expect:
   hits:
-  - {actor: mallory@corp.example, action: setSetting, severity: High, setting_type: acct_ip_acl_rule}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: deleteSetting, severity: High}
-  - {actor: ops@corp.example, severity: Informational, setting_type: enhanced_security_monitoring}
+  - {actor: mallory@corp.example, action: setSetting, severity: High, setting_type: acct_ip_acl_rule, scenario: ip-access-list-rule-added}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: deleteSetting, severity: High, scenario: network-policy-binding-removed}
+  - {actor: ops@corp.example, severity: Informational, setting_type: enhanced_security_monitoring, scenario: triage-non-network-account-setting}
   misses:
   - {actor: admin@corp.example}

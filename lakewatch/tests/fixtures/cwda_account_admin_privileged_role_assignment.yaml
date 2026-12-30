@@ -33,12 +33,12 @@ allowlist:
 - {rule: cwda_account_admin_privileged_role_assignment, principal: idp-sync@corp.example}
 expect:
   hits:
-  - {actor: owner@corp.example, action: setAccountAdmin, grant_path: DIRECT, target: newadmin@corp.example, status: Success}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: setAccountAdmin, grant_path: DIRECT, status: Success}
-  - {actor: owner@corp.example, action: changeAccountOwner, grant_path: DIRECT, target: newowner@corp.example}
-  - {actor: mallory@corp.example, action: addPrincipalToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider@corp.example}
-  - {actor: ops@corp.example, action: addPrincipalsToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider2@corp.example}
-  - {actor: mallory@corp.example, action: setAccountAdmin, grant_path: DIRECT, status: Failure, target: insider3@corp.example}
+  - {actor: owner@corp.example, action: setAccountAdmin, grant_path: DIRECT, target: newadmin@corp.example, status: Success, scenario: direct-account-admin-grant}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: setAccountAdmin, grant_path: DIRECT, status: Success, scenario: service-principal-account-admin-grant}
+  - {actor: owner@corp.example, action: changeAccountOwner, grant_path: DIRECT, target: newowner@corp.example, scenario: account-ownership-transfer}
+  - {actor: mallory@corp.example, action: addPrincipalToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider@corp.example, scenario: indirect-grant-via-admins-group}
+  - {actor: ops@corp.example, action: addPrincipalsToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider2@corp.example, scenario: indirect-grant-via-admins-group-plural-api}
+  - {actor: mallory@corp.example, action: setAccountAdmin, grant_path: DIRECT, status: Failure, target: insider3@corp.example, scenario: refused-grant-attempt, evasion: true}
   misses:
   - {actor: lead@corp.example}
   - {target_group: administrative-assistants}

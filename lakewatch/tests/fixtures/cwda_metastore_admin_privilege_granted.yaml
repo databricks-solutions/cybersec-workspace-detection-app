@@ -19,9 +19,9 @@ allowlist:
 - {rule: cwda_metastore_admin_privilege_granted, principal: tf@corp.example}
 expect:
   hits:
-  - {actor: owner@corp.example, action: updateMetastore, grant_path: DIRECT, new_owner: newowner@corp.example, status: Success}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: updateMetastore, grant_path: DIRECT}
-  - {actor: mallory@corp.example, action: updateMetastore, grant_path: DIRECT, status: Failure}
+  - {actor: owner@corp.example, action: updateMetastore, grant_path: DIRECT, new_owner: newowner@corp.example, status: Success, scenario: owner-changed-by-admin}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: updateMetastore, grant_path: DIRECT, scenario: owner-changed-by-service-principal}
+  - {actor: mallory@corp.example, action: updateMetastore, grant_path: DIRECT, status: Failure, scenario: refused-owner-change, evasion: true}
   misses:
   - {actor: owner@corp.example, new_owner: corp-metastore}
   - {actor: tf@corp.example}

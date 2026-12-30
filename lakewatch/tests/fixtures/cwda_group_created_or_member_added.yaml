@@ -20,9 +20,9 @@ rows:
    request_params: {targetGroupName: engineering, targetUserName: dev@corp.example}}
 expect:
   hits:
-  - {actor: mallory@corp.example, action: addPrincipalToGroup, group_name: admins, change_kind: MEMBERSHIP}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: addPrincipalsToGroup, group_name: data-export}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: createGroup, change_kind: GROUP_LIFECYCLE, group_name: shadow-admins}
-  - {actor: admin@corp.example, action: addPrincipalToGroup, group_name: engineering, change_kind: MEMBERSHIP}
+  - {actor: mallory@corp.example, action: addPrincipalToGroup, group_name: admins, change_kind: MEMBERSHIP, scenario: principal-added-to-admin-group}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: addPrincipalsToGroup, group_name: data-export, scenario: plural-add-by-service-principal}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: createGroup, change_kind: GROUP_LIFECYCLE, group_name: shadow-admins, scenario: group-created-by-service-principal}
+  - {actor: admin@corp.example, action: addPrincipalToGroup, group_name: engineering, change_kind: MEMBERSHIP, scenario: ordinary-member-add-triage}
   misses:
   - {action: removePrincipalFromGroup}

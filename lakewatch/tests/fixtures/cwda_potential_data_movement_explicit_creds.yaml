@@ -26,11 +26,11 @@ allowlist:
 - {rule: cwda_potential_data_movement_explicit_creds, principal: iac@corp.example}
 expect:
   hits:
-  - {actor: admin@corp.example, action: mount}
-  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: createStorageCredential, status_code: '200'}
-  - {actor: eng@corp.example, action: updateExternalLocation}
-  - {actor: mallory@corp.example, action: createCatalog, status_code: '200'}
-  - {actor: mallory@corp.example, action: createStorageCredential, status_code: '403'}
+  - {actor: admin@corp.example, action: mount, scenario: dbfs-mount-with-explicit-creds}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: createStorageCredential, status_code: '200', scenario: storage-credential-by-service-principal}
+  - {actor: eng@corp.example, action: updateExternalLocation, scenario: external-location-repointed}
+  - {actor: mallory@corp.example, action: createCatalog, status_code: '200', scenario: foreign-catalog-via-connection}
+  - {actor: mallory@corp.example, action: createStorageCredential, status_code: '403', scenario: refused-storage-credential, evasion: true}
   misses:
   - {actor: data@corp.example, action: createCatalog}
   - {action: createTable}

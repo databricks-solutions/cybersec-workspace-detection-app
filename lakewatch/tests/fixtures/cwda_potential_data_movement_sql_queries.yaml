@@ -41,11 +41,11 @@ allowlist:
 - {rule: cwda_potential_data_movement_sql_queries, principal: etl-sp}
 expect:
   hits:
-  - {executed_as: analyst@corp.example, statement_id: s1, produced_rows: '5000000'}
-  - {executed_as: etl-runner-sp, statement_id: s2}
-  - {executed_as: eve@corp.example, statement_id: s3}
-  - {executed_as: ops@corp.example, statement_id: s8}
-  - {executed_as: mallory@corp.example, statement_id: s10}
+  - {executed_as: analyst@corp.example, statement_id: s1, produced_rows: '5000000', scenario: ad-hoc-copy-into-inline-credential}
+  - {executed_as: etl-runner-sp, statement_id: s2, scenario: scheduled-job-copy-into-inline-credential}
+  - {executed_as: eve@corp.example, statement_id: s3, scenario: inline-encryption-key}
+  - {executed_as: ops@corp.example, statement_id: s8, scenario: lowercase-split-formatting, evasion: true}
+  - {executed_as: mallory@corp.example, statement_id: s10, scenario: comment-marker-evasion, evasion: true}
   misses:
   - {statement_id: s4}
   - {statement_id: s5}
