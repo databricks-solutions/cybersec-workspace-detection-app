@@ -1,0 +1,163 @@
+catalog_name: "{{catalog}}"
+schema_name: "{{schema}}"
+rule_name: ada_staged_intrusion_chain
+description: >-
+  One source IP shows the whole intrusion in order: a PAT login from a new IP, discovery, a secret
+  harvest, then a different service principal that logs in and does privileged actions.
+severity: Critical
+category: Behavioral
+fidelity: FIDELITY_INVESTIGATIVE
+objective: >-
+  The whole chain of hunt h6 (stages 1 to 5) as one rule. Each step alone is common; the order is
+  what makes it an attack. The rule uses one MATCH_RECOGNIZE over the audit rows of each source IP,
+  sorted by time: (1) a successful PAT login (API_EXT_PAT_TOKEN) of identity A from an IP that the
+  token did not use in the 14 days before; (2) 5 or more discovery calls of A, of 5 or more different
+  kinds; (3) listScopes, then any mix of listSecrets, getSecret, listScopes and more discovery calls
+  of A, all within 30 minutes of the login, with 2 or more scopes both listed and read with success;
+  (4) within 6 hours of the last read, a successful login of a different identity B that is a service
+  principal, from the same IP; (5) privileged actions of B (createFunction, addPrincipalToGroup,
+  generateDbToken, workspaceExport) within 2 hours of its login. The input keeps only the rows of
+  these steps, because the rows of a match must be next to each other. The last privileged action
+  must be in the run window. The stage rules and ada_identity_pivot_chain find the same parts one by
+  one; this rule shows them as one finding. Its stage is "chain", so the correlation rules do not
+  read its signals. False positives: an admin who sets up a new machine, reads service principal
+  secrets, and then uses them from the same machine (check with the person). On system.access.audit
+  the 14 days of PAT logins are large: run it hourly or less often.
+references:
+  - https://attack.mitre.org/techniques/T1078/004/
+  - https://attack.mitre.org/techniques/T1555/006/
+  - https://attack.mitre.org/techniques/T1098/
+mitre:
+  - {taxonomy: Enterprise, tactic: Initial Access, technique_id: T1078, technique: Valid Accounts,
+     sub_technique_id: T1078.004, sub_technique: Cloud Accounts}
+  - {taxonomy: Enterprise, tactic: Discovery, technique_id: T1526, technique: Cloud Service Discovery}
+  - {taxonomy: Enterprise, tactic: Credential Access, technique_id: T1555,
+     technique: Credentials from Password Stores, sub_technique_id: T1555.006,
+     sub_technique: Cloud Secrets Management Stores}
+  - {taxonomy: Enterprise, tactic: Persistence, technique_id: T1098, technique: Account Manipulation}
+deduplication: DEDUPLICATION_ENABLED
+deduplication_time_window: automatic
+schedule: {at_least_every: 1h, enabled: false}
+batch:
+  warehouse_id: "{{warehouse_id}}"
+  sql:
+    query: |
+      WITH ev AS (
+        FROM {{audit_table}}
+        |> WHERE event_time >= TIMERANGE_NOW() - INTERVAL 14 DAYS AND event_time <= TIMERANGE_NOW()
+             AND source_ip_address IS NOT NULL
+             AND action_name IN ('tokenLogin', 'oidcTokenAuthorization',
+                                 'listScopes', 'listSecrets', 'getSecret',
+                                 'listMetastores', 'listCatalogs', 'listSchemas', 'listExternalLocations',
+                                 'listStorageCredentials', 'listRepos', 'listWorkspaceConfigurations',
+                                 'listNetworkConfigurations', 'listStorageConfigurations',
+                                 'createFunction', 'addPrincipalToGroup', 'generateDbToken', 'workspaceExport')
+        |> SELECT event_time, user_identity.email AS actor,
+                  CASE WHEN user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                         OR identity_metadata.acting_resource_type ILIKE '%service principal%'
+                       THEN 'sp' ELSE 'user' END AS actor_kind,
+                  source_ip_address AS src_ip, user_agent, action_name,
+                  request_params.authenticationMethod AS auth_method, request_params.tokenId AS token_id,
+                  request_params.scope AS scope, request_params.key AS secret_key, response.status_code AS status
+        |> WHERE actor IS NOT NULL AND actor <> ''
+        |> EXTEND action_name IN ('tokenLogin', 'oidcTokenAuthorization') AS is_login
+        -- the logins that a step can use: PAT logins (for the new-IP test) and service principal logins
+        |> WHERE NOT is_login OR (status = 200 AND (auth_method = 'API_EXT_PAT_TOKEN' OR actor_kind = 'sp'))
+        |> EXTEND is_login AND auth_method = 'API_EXT_PAT_TOKEN'
+                  AND coalesce(lag(event_time) OVER (PARTITION BY is_login, auth_method, token_id, src_ip
+                                                     ORDER BY event_time) < event_time - INTERVAL 14 DAYS,
+                               true) AS new_ip_login
+        -- the later PAT logins of a burst are not a step: drop them so they do not break the match
+        |> WHERE new_ip_login OR NOT is_login OR actor_kind = 'sp'
+      ),
+      chains AS (
+        SELECT * FROM ev
+        MATCH_RECOGNIZE (
+          PARTITION BY src_ip
+          ORDER BY event_time
+          MEASURES FIRST(access.actor) AS actor_a,
+                   FIRST(access.event_time) AS access_at,
+                   FIRST(access.token_id) AS token_id,
+                   collect_set(discovery.action_name) AS discovery_actions,
+                   collect_set(list_secrets.scope) AS listed,
+                   collect_set(good_read.scope) AS read,
+                   collect_set(good_read.secret_key) AS keys,
+                   LAST(good_read.event_time) AS last_read_at,
+                   FIRST(sp_auth.actor) AS actor_b,
+                   FIRST(sp_auth.actor_kind) AS actor_kind,
+                   FIRST(sp_auth.event_time) AS sp_login_at,
+                   FIRST(sp_auth.user_agent) AS sp_user_agent,
+                   LAST(sp_priv.event_time) AS event_time,
+                   collect_set(sp_priv.action_name) AS priv_actions
+          ONE ROW PER MATCH
+          AFTER MATCH SKIP PAST LAST ROW
+          PATTERN (access discovery{5,} list_scopes
+                   (list_scopes | list_secrets | good_read | other_read | discovery)+
+                   gap*? sp_auth (sp_priv | sp_other)*)
+          DEFINE
+            -- 1. access: a PAT login from an IP that is new for the token
+            access       AS new_ip_login,
+            -- 2. and 3. discovery and harvest: identity A, within 30 minutes of the login
+            discovery    AS action_name IN ('listScopes', 'listMetastores', 'listCatalogs', 'listSchemas',
+                                            'listExternalLocations', 'listStorageCredentials', 'listRepos',
+                                            'listWorkspaceConfigurations', 'listNetworkConfigurations',
+                                            'listStorageConfigurations')
+                            AND actor = FIRST(access.actor)
+                            AND event_time <= FIRST(access.event_time) + INTERVAL 30 MINUTES,
+            list_scopes  AS action_name = 'listScopes' AND actor = FIRST(access.actor)
+                            AND event_time <= FIRST(access.event_time) + INTERVAL 30 MINUTES,
+            list_secrets AS action_name = 'listSecrets' AND actor = FIRST(access.actor)
+                            AND event_time <= FIRST(access.event_time) + INTERVAL 30 MINUTES,
+            good_read    AS action_name = 'getSecret' AND status = 200 AND actor = FIRST(access.actor)
+                            AND event_time <= FIRST(access.event_time) + INTERVAL 30 MINUTES,
+            other_read   AS action_name = 'getSecret' AND status <> 200 AND actor = FIRST(access.actor)
+                            AND event_time <= FIRST(access.event_time) + INTERVAL 30 MINUTES,
+            -- rows between the harvest and the pivot (not a service principal login of another identity)
+            gap          AS NOT (is_login AND actor_kind = 'sp' AND actor <> FIRST(access.actor))
+                            AND event_time <= LAST(good_read.event_time) + INTERVAL 6 HOURS,
+            -- 4. pivot: a different identity, a service principal, logs in from the same IP
+            sp_auth      AS is_login AND actor_kind = 'sp' AND actor <> FIRST(access.actor)
+                            AND event_time <= LAST(good_read.event_time) + INTERVAL 6 HOURS,
+            -- 5. privileged actions of that service principal within 2 hours of its login
+            sp_priv      AS action_name IN ('createFunction', 'addPrincipalToGroup', 'generateDbToken',
+                                            'workspaceExport')
+                            AND actor = FIRST(sp_auth.actor)
+                            AND event_time <= FIRST(sp_auth.event_time) + INTERVAL 2 HOURS,
+            sp_other     AS action_name NOT IN ('createFunction', 'addPrincipalToGroup', 'generateDbToken',
+                                                'workspaceExport')
+                            AND actor = FIRST(sp_auth.actor)
+                            AND event_time <= FIRST(sp_auth.event_time) + INTERVAL 2 HOURS
+        )
+      )
+      FROM chains
+      |> EXTEND array_sort(array_intersect(listed, read)) AS harvested
+      |> WHERE size(discovery_actions) >= 5 AND size(harvested) >= 2 AND size(priv_actions) >= 1
+           AND IN_TIMERANGE(event_time)
+      |> SELECT event_time, src_ip, actor_a, actor_b AS actor, actor_kind, concat(actor_a, ', ', actor_b) AS actors,
+                token_id, access_at, last_read_at, sp_login_at, sp_user_agent,
+                array_join(harvested, ', ') AS scopes, array_join(array_sort(keys), ', ') AS secret_keys,
+                array_join(array_sort(priv_actions), ', ') AS sp_actions
+output:
+  summary: 'Staged intrusion: {actor_a} → {actor} via {src_ip}'
+  event_time_column: event_time
+  context:
+    actor: '{actor}'
+    actor_kind: '{actor_kind}'
+    actor_a: '{actor_a}'
+    actors: '{actors}'
+    src_ip: '{src_ip}'
+    stage: chain
+    token_id: '{token_id}'
+    scopes: '{scopes}'
+    secret_keys: '{secret_keys}'
+    sp_actions: '{sp_actions}'
+  default_context: false
+timerange:
+  extend_lookback: 15m
+runbook: |
+  1. Treat the PAT in token_id as stolen: revoke it, and ask actor_a where it was stored.
+  2. Treat every secret in secret_keys as exposed; rotate the client secret of the service principal
+     (actor) first.
+  3. Undo what the service principal did (sp_actions): drop created functions, remove new group
+     members, revoke new tokens, and check what the exported files hold.
+  4. Block src_ip and look for other identities that used it.

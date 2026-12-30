@@ -37,7 +37,7 @@ EXPECTED = {
     "ada_first_secret_enumeration", "ada_secret_harvest_chain", "ada_secret_denied_then_read",
     "ada_first_seen_create_function", "ada_sp_grants_admin", "ada_token_minted_new_source",
     "ada_sensitive_export", "ada_short_lived_function", "ada_identity_pivot_chain",
-    "ada_multi_stage_identity",
+    "ada_multi_stage_identity", "ada_staged_intrusion_chain",
 }
 # Ported pack rules (single-event contrast) that S1 fires; checked live on 2026-11-12 (Task 10).
 PORTED = {"adp_secrets_enumeration", "adp_workspace_content_exported", "adp_user_admin_account_change"}

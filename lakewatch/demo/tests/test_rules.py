@@ -26,7 +26,7 @@ FLAT_KEYS = {"catalog_name", "schema_name", "rule_name", "description", "severit
 REQUIRED = {"catalog_name", "schema_name", "rule_name", "severity", "fidelity", "schedule", "batch", "output"}
 SEVERITIES = {"Informational", "Low", "Medium", "High", "Critical"}
 FIDELITIES = {"FIDELITY_DEVELOPMENT", "FIDELITY_INVESTIGATIVE", "FIDELITY_MEDIUM", "FIDELITY_HIGH"}
-STAGES = {"1", "2", "3", "4", "5", "6", "corr"}
+STAGES = {"1", "2", "3", "4", "5", "6", "corr", "chain"}
 CORRELATION = {"ada_identity_pivot_chain": "Critical", "ada_multi_stage_identity": "High"}
 SIGNALS = "`{{catalog}}`.`__lakewatch`.`signals`"
 
@@ -80,9 +80,38 @@ def test_rule_fields(path: Path):
     assert r["timerange"]["extend_lookback"] == ("8h" if r["rule_name"] in CORRELATION else "15m")
 
 
+SEQUENCE_RULES = {"ada_secret_harvest_chain", "ada_secret_denied_then_read", "ada_compute_fallback",
+                  "ada_short_lived_function", "ada_staged_intrusion_chain"}
+
+
+def test_chain_rule_is_not_read_by_the_correlation_rules():
+    r = _raw(rules.rules_dir() / "ada_staged_intrusion_chain.yaml")
+    assert r["output"]["context"]["stage"] == "chain" and r["severity"] == "Critical"
+    assert "ada_staged_intrusion_chain" in rules.STAGE_RULES
+    for name in CORRELATION:
+        # the correlation rules keep only numeric stages
+        assert "try_cast(stage AS INT) BETWEEN 1 AND 6" in _query(rules.rules_dir() / f"{name}.yaml")
+
+
+def test_sequence_rules_use_match_recognize():
+    for name in SEQUENCE_RULES:
+        assert "MATCH_RECOGNIZE" in _query(rules.rules_dir() / f"{name}.yaml").upper(), name
+
+
 @pytest.mark.parametrize("path", RULE_FILES, ids=lambda p: p.stem)
-def test_no_match_recognize(path: Path):
-    assert "MATCH_RECOGNIZE" not in _query(path).upper()
+def test_match_recognize_shape(path: Path):
+    # The time functions stay outside MATCH_RECOGNIZE (...), where the run-time rewrite reaches them, and
+    # DEFINE takes only COUNT/SUM/AVG/MIN/MAX (collect_set fails at run time, validateRule does not catch it).
+    sql = _no_comments(_query(path))
+    for m in re.finditer(r"\bMATCH_RECOGNIZE\s*\(", sql, flags=re.I):
+        depth, i = 1, m.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(sql[i], 0)
+            i += 1
+        body = sql[m.end():i - 1]
+        assert not re.search(r"\b(IN_TIMERANGE|TIMERANGE_NOW)\s*\(", body, flags=re.I)
+        define = re.split(r"\bDEFINE\b", body, flags=re.I)[1]
+        assert not re.search(r"\b(collect_set|collect_list|array_agg|count_if|max_by|min_by)\s*\(", define, flags=re.I)
 
 
 @pytest.mark.parametrize("path", RULE_FILES, ids=lambda p: p.stem)
@@ -254,10 +283,15 @@ def test_try_rule_runs_rendered_sql():
 
 class FakeApi:
     def __init__(self, existing=None):
-        self.calls, self.rules = [], dict(existing or {})
+        self.calls, self.rules, self.folders = [], dict(existing or {}), []
 
     def do(self, method, path, *, query=None, body=None):
         self.calls.append((method, path, query, body))
+        if method == "GET" and path == f"{BASE}/folders":
+            return {"folders": list(self.folders)}
+        if method == "POST" and path == f"{BASE}/folders":
+            self.folders.append(body)
+            return body
         if method == "GET" and path == f"{BASE}/rules":
             return {"rules": list(self.rules.values())}
         if method == "POST" and path == f"{BASE}/rules:validateRule":
@@ -270,6 +304,11 @@ class FakeApi:
             rule = next(r for r in self.rules.values() if path.endswith(r["rule_id"]))
             rule.update(body)
             return rule
+        if method == "GET" and path.startswith(f"{BASE}/rules/"):
+            rule = next(r for r in self.rules.values() if path.endswith(r["rule_id"]))
+            return {**rule, "status": {"lifecycle_state": "SCHEDULED", "job_id": f"9{len(rule['rule_id'])}"}}
+        if method == "POST" and path == "/api/2.1/jobs/run-now":
+            return {"run_id": 1}
         raise AssertionError((method, path))
 
 
@@ -433,3 +472,63 @@ def test_deploy_exclude_keeps_existing_rule_unchanged():
 def test_deploy_exclude_unknown_rule():
     with pytest.raises(ValueError, match="ada_nope"):
         rules.deploy(FakeApi(), lambda s: [], CFG, "wh", enabled=True, expect=[], exclude=["ada_nope"])
+
+
+def test_ensure_folder_missing_then_present():
+    api = FakeApi()
+    assert rules.ensure_folder(api, CFG) == "created"
+    assert ("POST", f"{BASE}/folders", None, {"catalog_name": CFG.catalog, "schema_name": CFG.schema}) in api.calls
+    assert rules.ensure_folder(api, CFG) == "exists"
+    assert len([c for c in api.calls if c[0] == "POST"]) == 1
+
+
+def test_deploy_registers_folder_before_first_rule_but_not_when_disabling():
+    api = FakeApi()
+    rules.deploy(api, lambda s: [], CFG, "wh", enabled=None)
+    posts = [p for m, p, _, _ in api.calls if m == "POST"]
+    assert posts[0] == f"{BASE}/folders"
+    api2 = FakeApi()
+    rules.deploy(api2, lambda s: [], CFG, "wh", enabled=False, sleep=lambda s: None)
+    assert not any(p == f"{BASE}/folders" for _, p, _, _ in api2.calls)
+
+
+def test_deploy_enabled_starts_runs_of_updated_rules_only(monkeypatch):
+    # an update does not start a run (since 2026-12-03), a create does: deploy starts the updated ones
+    monkeypatch.setattr(rules, "wait_for_signals", lambda sql, cfg, names, **kw: {n: 1 for n in names})
+    existing = {n: v for n, v in _all_existing(enabled=False).items() if n != "ada_staged_intrusion_chain"}
+    api = FakeApi(existing)
+    rules.deploy(api, lambda s: [], CFG, "wh", enabled=True, lookback="8h")
+    runs = [c for c in api.calls if c[1] == "/api/2.1/jobs/run-now"]
+    everything = rules.STAGE_RULES + rules.PORTED_RULES + rules.CORRELATION_RULES
+    assert len(runs) == len(everything) - 1
+    # the stage rules all get their runs before the first correlation rule is PATCHed
+    kinds = ["run" if c[1] == "/api/2.1/jobs/run-now" else c[1].rsplit("/", 1)[-1]
+             for c in api.calls if c[0] == "PATCH" or c[1] == "/api/2.1/jobs/run-now"]
+    first_corr = kinds.index(f"r-{rules.CORRELATION_RULES[0]}")
+    assert kinds[:first_corr].count("run") == len(rules.STAGE_RULES + rules.PORTED_RULES) - 1
+
+
+def test_start_runs_waits_until_scheduled():
+    class Api:
+        def __init__(self):
+            self.n, self.runs = 0, []
+
+        def do(self, method, path, *, query=None, body=None):
+            if method == "GET":
+                self.n += 1
+                return {"status": {"lifecycle_state": "SCHEDULED" if self.n > 2 else "UNSCHEDULED", "job_id": "7"}}
+            self.runs.append(body)
+            return {}
+
+    api, slept = Api(), []
+    assert rules.start_runs(api, [("ada_x", "r1")], sleep=slept.append, poll_s=5) == ["ada_x"]
+    assert api.runs == [{"job_id": 7}] and slept == [5, 5]
+
+
+def test_start_runs_gives_up_after_timeout():
+    class Api:
+        def do(self, method, path, *, query=None, body=None):
+            assert method == "GET"
+            return {"status": {"lifecycle_state": "UNSCHEDULED"}}
+
+    assert rules.start_runs(Api(), [("ada_x", "r1")], sleep=lambda s: None, timeout_s=20, poll_s=10) == []
