@@ -134,7 +134,7 @@ intact; only the city/country columns are gone.
 
 **`detect_workspace_admin_granted`** takes `setAdmin` and `addAdmin` as direct grants, as the notebook does. It previously took `removeAdmin`, which is a revocation.
 
-**`detect_data_movement_sql_queries`** collapses whitespace before it looks for `COPY INTO`, and it matches `CREDENTIAL` (the singular inline clause, `WITH (CREDENTIAL (...))`) as well as `CREDENTIALS`. The notebook looks only for `CREDENTIALS`, and a statement split across lines or padded with spaces was missed. It reports `executed_as`; the submitter (`executed_by`) is the attribution to use for incidents, as in the encoded-command port. Not changed here.
+**`detect_data_movement_sql_queries`** collapses whitespace before it looks for `COPY INTO`, and it matches only inline key material: a `CREDENTIAL (...)` or `ENCRYPTION (...)` clause with options. A governed credential by name (`WITH (CREDENTIAL my_uc_cred)`) is not matched. The notebook looks only for `CREDENTIALS`, and a statement split across lines or padded with spaces was missed. The function excludes its own runner's run through a marker (`copy_into_self_check`), scoped to `current_user()`, as the encoded-command port does. It reports `executed_as`; the submitter (`executed_by`) is the attribution to use for incidents, as in the encoded-command port. Not changed here.
 
 **`detect_verbose_audit_logging_disabled`** returns `set_to` in lower case.
 

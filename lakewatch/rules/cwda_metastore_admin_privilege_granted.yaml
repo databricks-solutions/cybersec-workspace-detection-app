@@ -3,17 +3,15 @@
 catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_metastore_admin_privilege_granted
-description: Detects when metastore ownership is changed or when users/SPNs are added to designated metastore admin
-  groups.
+description: Detects when metastore ownership is changed (updateMetastore with an owner set).
 severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
-objective: Identify metastore admin privilege grants through metastore ownership changes (updateMetastore with owner
-  field) or by adding specific users/SPNs/nested groups to monitored metastore admin groups. Uses a configurable
-  widget to specify known metastore admin group names (comma-separated). Metastore admin is a high-level Unity Catalog
-  privilege that grants complete control over managing catalogs, schemas, tables, views, and all data access permissions.
-  Unauthorized grants could indicate privilege escalation attempts, insider threats, or compromised accounts attempting
-  to establish persistence and gain unauthorized data access.
+objective: 'Identify metastore ownership changes (updateMetastore with an owner set), which hand complete Unity
+  Catalog control of the metastore to a new owner. The rule reports direct ownership changes only: no metastore
+  admin group names are configured in the rule, so group membership adds are not reported. To also catch them, set
+  the admin group list in the notebook (metastore_admin_groups) and in the agent. Unauthorized ownership changes
+  can indicate privilege escalation or persistence.'
 mitre:
 - taxonomy: Enterprise
   tactic: Persistence

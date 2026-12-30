@@ -1,7 +1,9 @@
 # TruffleHog scanning by its user agent. Attack variants: a TruffleHog run with a token login; the same tool string in
 # lower case (evasion by case); TruffleHog embedded in a longer user agent on a cluster request by a service principal.
 # Near misses: a gitleaks user agent (a different scanner, reported by the sibling credential-scanner rule instead); a
-# browser user agent; a user agent that only contains 'hog'; an allow-listed security team account running TruffleHog.
+# browser user agent; a user agent that only contains 'hog'.
+# Benign: an internal security team running TruffleHog, allow-listed by its principal (the scan is sanctioned). The user
+# agent is set by the client, so a hit is a signal to confirm who ran the scan, not a verdict.
 rows:
 - {t: -30, service_name: accounts, action_name: tokenLogin, email: scanner@corp.example, ip: 203.0.113.50,
    user_agent: TruffleHog/3.82, request_params: {tokenId: tok-a1, authenticationMethod: API_EXT_PAT_TOKEN}}

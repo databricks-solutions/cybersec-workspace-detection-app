@@ -41,6 +41,7 @@ batch:
             a.user_identity.email AS actor,
             COALESCE(a.request_params['targetUserName'],
                      a.request_params['target_user_name'],
+                     a.request_params['principal'],
                      a.request_params['principals']) AS target,
             COALESCE(a.request_params['targetGroupName'], a.request_params['target_group_name']) AS target_group,
             a.source_ip_address AS source_ip,

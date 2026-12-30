@@ -3,14 +3,13 @@
 catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_trufflehog_scan_detected
-description: Detects when TruffleHog scanning tool is used, indicating potential credential scanning activity and
-  likely credential leakage.
+description: Detects when the TruffleHog scanning tool is used, indicating credential scanning activity.
 severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
-objective: Identify when TruffleHog scanning tool is used in the environment, which typically indicates an attacker
-  is scanning for hardcoded credentials, API keys, or other secrets. This is a high-fidelity indicator of credential
-  scanning activity and potential credential compromise.
+objective: Identify when the TruffleHog scanner runs, which means someone is searching for hardcoded credentials,
+  API keys or other secrets. The user agent is set by the client, so any client can send it. Treat a hit as a signal
+  to confirm who ran the scan and whether it was sanctioned, not as proof of an attack.
 mitre:
 - taxonomy: Enterprise
   tactic: Discovery

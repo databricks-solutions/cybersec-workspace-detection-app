@@ -27,7 +27,7 @@ High-confidence security events requiring immediate attention with 24-hour defau
 | User Role Modified | `/base/detections/event-based/user_role_modified.py` | account_takeover, ransomware | High | Monitors user role modifications |
 | Principal Removed from Group | `/base/detections/event-based/principal_removed_from_group.py` | insider_threat, ransomware | Medium | Detects when principals are removed from groups |
 | Account Admin Privileged Role Assignment | `/base/detections/event-based/account_admin_privileged_role_assignment.py` | account_takeover, insider_threat, databricks_compromise | High | Detects direct account admin privilege grants or additions to account admin groups |
-| Metastore Admin Privilege Granted | `/base/detections/event-based/metastore_admin_privilege_granted.py` | account_takeover, insider_threat | High | Detects metastore ownership changes or additions to metastore admin groups |
+| Metastore Admin Privilege Granted | `/base/detections/event-based/metastore_admin_privilege_granted.py` | account_takeover, insider_threat | High | Detects metastore ownership changes (updateMetastore with an owner set); group membership adds are not reported unless an admin group list is configured |
 | Workspace Admin Privileged Role Assignment | `/base/detections/event-based/workspace_admin_privileged_role_assignment.py` | account_takeover, insider_threat, databricks_compromise | High | Detects workspace admin privilege grants or additions to the system admins group |
 
 ### Behavioral Detections (36)

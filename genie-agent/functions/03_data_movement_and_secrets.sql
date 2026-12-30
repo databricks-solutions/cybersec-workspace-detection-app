@@ -83,7 +83,7 @@ RETURNS TABLE (
   total_duration_ms BIGINT   COMMENT 'Duration in ms',
   statement_text   STRING    COMMENT 'SENSITIVE: full SQL, may contain inline credential material. Redact before sharing.'
 )
-COMMENT 'COPY INTO statements that supply credentials inline (statement_text contains COPY INTO and a CREDENTIAL clause), read from system.query.history. MITRE T1567 Exfiltration Over Web Service. Inline credentials bypass Unity Catalog governance and lineage, so this is data movement your UC grants did not mediate. WARNING: statement_text may contain live credential material -- redact before sharing. Requires SELECT on system.query.history. Use for: COPY INTO with credentials, data exfiltration via SQL, ungoverned data movement, queries using inline credentials, suspicious COPY INTO, bulk data export via SQL.'
+COMMENT 'COPY INTO statements that supply credentials inline (a CREDENTIAL (...) or ENCRYPTION (...) clause with key material, not a governed credential name), read from system.query.history. MITRE T1567 Exfiltration Over Web Service. Inline credentials bypass Unity Catalog governance and lineage, so this is data movement your UC grants did not mediate. WARNING: statement_text may contain live credential material -- redact before sharing. Requires SELECT on system.query.history. Use for: COPY INTO with credentials, data exfiltration via SQL, ungoverned data movement, queries using inline credentials, suspicious COPY INTO, bulk data export via SQL.'
 RETURN
   SELECT
     q.start_time,
@@ -96,9 +96,14 @@ RETURN
   FROM system.query.history AS q
   WHERE q.start_time BETWEEN start_time AND end_time
     -- Whitespace is collapsed first, so a statement split across lines or padded with spaces still matches.
-    -- CREDENTIAL matches both the singular inline clause (WITH (CREDENTIAL (AWS_ACCESS_KEY = ...))) and CREDENTIALS.
+    -- Inline key material only: WITH (CREDENTIAL (temporary_credential_options)) or ENCRYPTION (MASTER_KEY = ...).
+    -- A governed Unity Catalog credential (WITH (CREDENTIAL my_uc_cred)) has no parenthesised options and is not matched.
     AND upper(regexp_replace(q.statement_text, '\\s+', ' ')) LIKE '%COPY INTO%'
-    AND upper(q.statement_text) LIKE '%CREDENTIAL%';
+    AND (upper(regexp_replace(q.statement_text, '\\s+', ' ')) RLIKE 'CREDENTIAL\\s*\\('
+         OR upper(regexp_replace(q.statement_text, '\\s+', ' ')) RLIKE 'ENCRYPTION\\s*\\(')
+    -- The rule runs its own SQL (its text contains the marker) as the runner, so that run is excluded. A marker from
+    -- any other identity does not hide a statement: current_user() is the analyst, or the notebook runner.
+    AND NOT (q.executed_by = current_user() AND lower(q.statement_text) LIKE '%copy_into_self_check%');
 
 -- --------------------------------------------------------------------------
 -- Bulk download / export out of the workspace.
