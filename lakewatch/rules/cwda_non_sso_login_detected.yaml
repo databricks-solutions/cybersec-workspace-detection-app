@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_non_sso_login_detected
 description: Detects successful user logins that bypass SSO-based authentication methods.
-severity: Low
+severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Identify authentication events that do not use the approved browser-based SAML SSO method, which may
@@ -65,3 +65,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/non_sso_login_detected.py
   source_function: detect_non_sso_login
+  consequence: credential_use

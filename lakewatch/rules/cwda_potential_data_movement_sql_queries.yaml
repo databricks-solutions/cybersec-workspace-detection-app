@@ -68,3 +68,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/potential_data_movement_sql_queries.py
   source_function: detect_data_movement_sql_queries
+  consequence: data_exfiltration

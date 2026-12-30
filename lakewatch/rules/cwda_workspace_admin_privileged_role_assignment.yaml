@@ -92,3 +92,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/event-based/workspace_admin_privileged_role_assignment.py
   source_function: detect_workspace_admin_granted
+  consequence: privilege_grant

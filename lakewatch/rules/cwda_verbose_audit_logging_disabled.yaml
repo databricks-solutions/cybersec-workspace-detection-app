@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_verbose_audit_logging_disabled
 description: Detects when verbose audit logging is explicitly disabled at the workspace configuration level.
-severity: Low
+severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Monitor configuration changes that disable verbose audit logs to detect attempts at reducing system visibility,
@@ -89,3 +89,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/event-based/verbose_audit_logging_disabled.py
   source_function: detect_verbose_audit_logging_disabled
+  consequence: control_weakened

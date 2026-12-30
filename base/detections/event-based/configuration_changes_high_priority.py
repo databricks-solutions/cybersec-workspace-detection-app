@@ -32,7 +32,8 @@
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: admins reconfiguring workspaces. Consider coping to production or sensitive workspaces.
-# MAGIC     severity: medium
+# MAGIC     severity: high
+# MAGIC     consequence: control_weakened
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

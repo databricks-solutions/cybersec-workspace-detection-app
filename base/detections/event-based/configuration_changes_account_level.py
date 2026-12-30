@@ -27,7 +27,8 @@
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: configuration_change
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

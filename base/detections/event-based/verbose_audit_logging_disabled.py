@@ -21,7 +21,8 @@
 # MAGIC       attempts at reducing system visibility, which may signal attacker evasion, insider
 # MAGIC       threat activity, or unauthorized configuration tampering.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: control_weakened
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

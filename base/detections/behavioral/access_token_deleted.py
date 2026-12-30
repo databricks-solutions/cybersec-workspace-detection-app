@@ -21,6 +21,7 @@
 # MAGIC       the concealment of prior access.
 # MAGIC     false_positives: unknown
 # MAGIC     severity: low
+# MAGIC     consequence: hygiene
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

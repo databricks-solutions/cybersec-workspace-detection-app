@@ -20,7 +20,8 @@
 # MAGIC       account protection mechanisms, which may indicate malicious tampering, user
 # MAGIC       compromise, or unauthorized configuration changes.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

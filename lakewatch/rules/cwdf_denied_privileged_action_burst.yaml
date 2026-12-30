@@ -82,3 +82,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: denied_privileged_action_burst
+  consequence: access_attempt

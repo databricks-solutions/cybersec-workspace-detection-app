@@ -20,7 +20,8 @@
 # MAGIC       administrative actions that could be used to erase accounts and disrupt auditing
 # MAGIC       or accountability.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

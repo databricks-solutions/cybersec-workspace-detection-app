@@ -191,3 +191,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/bulk_notebook_export.py
   source_function: detect_bulk_notebook_export
+  consequence: data_exfiltration

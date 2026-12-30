@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_token_scanning_activity
 description: Detects anomalously low activity from API tokens across multiple IP addresses.
-severity: Low
+severity: High
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify suspicious low-usage patterns of API tokens (PATs, Entra ID and Databricks OAuth tokens) across
@@ -104,3 +104,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/token_scanning_activity.py
   source_function: detect_token_scanning_activity
+  consequence: credential_use

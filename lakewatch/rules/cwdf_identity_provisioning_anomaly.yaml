@@ -4,7 +4,7 @@ rule_name: cwdf_identity_provisioning_anomaly
 description: An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login or as
   an application (an IP new to the account is a reason only alongside one of those), or added, re-enabled or made admin
   by an API client.
-severity: High
+severity: Medium
 category: Behavioral
 fidelity: FIDELITY_HIGH
 objective: >-
@@ -117,3 +117,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: identity_provisioning_anomaly
+  consequence: identity_change

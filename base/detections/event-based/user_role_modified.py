@@ -20,7 +20,8 @@
 # MAGIC       to identify potential privilege escalation, unauthorized access provisioning,
 # MAGIC       or insider threat activity.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: privilege_grant
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

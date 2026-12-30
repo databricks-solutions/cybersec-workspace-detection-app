@@ -26,7 +26,8 @@
 # MAGIC       behavior that may signify credential abuse, script-based automation, or unauthorized
 # MAGIC       access attempts.'
 # MAGIC     false_positives: unknown
-# MAGIC     severity: high
+# MAGIC     severity: low
+# MAGIC     consequence: hygiene
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

@@ -60,3 +60,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/access_token_deleted.py
   source_function: detect_access_token_deleted
+  consequence: hygiene

@@ -113,3 +113,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: api_cluster_privileged_or_ephemeral
+  consequence: code_execution

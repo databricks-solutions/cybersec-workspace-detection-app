@@ -20,7 +20,8 @@
 # MAGIC       users or service principals from access groups, which may indicate privilege
 # MAGIC       manipulation or attempts to disrupt access controls and auditing.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

@@ -91,3 +91,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: staged_code_one_time_run
+  consequence: code_execution

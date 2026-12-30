@@ -22,7 +22,8 @@
 # MAGIC       a 24-hour period, indicating potential session hijacking or credential sharing.
 # MAGIC     false_positives: High. JSESSION_ID needed for reliable tracking is redacted in
 # MAGIC       the databricks audit logs
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: credential_use
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

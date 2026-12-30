@@ -20,7 +20,8 @@
 # MAGIC       unauthorized credential resets, which could indicate account takeover attempts,
 # MAGIC       insider misuse, or lateral movement within the environment.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

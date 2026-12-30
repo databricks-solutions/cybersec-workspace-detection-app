@@ -37,6 +37,9 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("PyYAML required: pip install pyyaml")
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lakewatch" / "tools"))
+import impact  # noqa: E402  lakewatch/tools/impact.py: consequence class -> impact
+
 #: The notebooks embed their YAML inside a ``%md`` cell, so every line carries a
 #: ``# MAGIC `` prefix. Captured non-greedily between the fenced markers.
 _YAML_BLOCK = re.compile(r"# MAGIC ```yaml\n(.*?)# MAGIC ```", re.S)
@@ -125,6 +128,8 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         "description": _clean_prose(det.get("description")),
         "objective": _clean_prose(det.get("objective")),
         "severity": det.get("severity", "unknown"),
+        "consequence": det.get("consequence", ""),
+        "impact": impact.impact_of(det.get("consequence"), path.name),
         "fidelity": det.get("fidelity", "unknown"),
         "taxonomy": det.get("taxonomy") or [],
         "false_positives": _clean_prose(det.get("false_positives")),

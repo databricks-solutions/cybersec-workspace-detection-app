@@ -71,3 +71,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/potential_data_movement_explicit_creds.py
   source_function: detect_data_movement_explicit_creds
+  consequence: data_exfiltration

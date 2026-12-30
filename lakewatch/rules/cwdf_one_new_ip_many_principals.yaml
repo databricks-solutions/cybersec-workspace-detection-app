@@ -201,3 +201,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: one_new_ip_many_principals
+  consequence: credential_use

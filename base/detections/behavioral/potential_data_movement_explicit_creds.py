@@ -28,6 +28,7 @@
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: normal user behavior that involves copying data, and normal admin activity that should generally be reviewed.
 # MAGIC     severity: high
+# MAGIC     consequence: data_exfiltration
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

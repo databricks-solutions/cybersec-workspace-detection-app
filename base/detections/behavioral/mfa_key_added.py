@@ -21,7 +21,8 @@
 # MAGIC       or unauthorized configuration updates that could indicate account setup by attackers
 # MAGIC       or privilege escalation attempts.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

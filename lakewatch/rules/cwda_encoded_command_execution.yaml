@@ -133,3 +133,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/encoded_command_execution.py
   source_function: detect_encoded_command_execution
+  consequence: code_execution

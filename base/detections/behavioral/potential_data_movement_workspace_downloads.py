@@ -31,7 +31,8 @@
 # MAGIC     false_positives: A principal with high normal daily volume is judged against its own baseline. A
 # MAGIC       first-seen principal is judged against min_objects, so tune min_objects per environment. Cross-home
 # MAGIC       sweeps (min_foreign_homes) are rarer.
-# MAGIC     severity: medium
+# MAGIC     severity: high
+# MAGIC     consequence: data_exfiltration
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

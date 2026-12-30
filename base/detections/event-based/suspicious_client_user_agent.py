@@ -38,7 +38,8 @@
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: see objective
-# MAGIC     severity: medium
+# MAGIC     severity: high
+# MAGIC     consequence: credential_use
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

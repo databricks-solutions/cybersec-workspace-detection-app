@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_spike_in_table_admin_activity
 description: Detects abnormal increases in unique admin-level queries executed by users.
-severity: Low
+severity: High
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify spikes in administrative command usage by calculating deviations from a user average query volume,
@@ -70,3 +70,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/spike_in_table_admin_activity.py
   source_function: detect_admin_sql_activity_spike
+  consequence: privilege_grant

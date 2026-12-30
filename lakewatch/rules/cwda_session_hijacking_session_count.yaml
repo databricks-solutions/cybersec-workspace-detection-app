@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_session_hijacking_session_count
 description: Detects user sessions reused across multiple public IPs or devices within a short timeframe.
-severity: Low
+severity: High
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify suspicious reuse of authenticated sessions by tracking access patterns that involve multiple
@@ -117,3 +117,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/session_hijacking_session_count.py
   source_function: detect_session_high_count_per_ip
+  consequence: credential_use

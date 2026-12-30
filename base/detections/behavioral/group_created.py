@@ -20,7 +20,8 @@
 # MAGIC       group provisioning, which could indicate privilege escalation or lateral movement
 # MAGIC       preparation by a threat actor.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: high
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

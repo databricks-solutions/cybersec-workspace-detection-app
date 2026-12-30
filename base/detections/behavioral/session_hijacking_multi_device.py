@@ -24,7 +24,8 @@
 # MAGIC       second network is not flagged by this rule.
 # MAGIC     false_positives: databricks redacts the JSESSION_ID field making this detection
 # MAGIC       noisy, and prone to errors
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: credential_use
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

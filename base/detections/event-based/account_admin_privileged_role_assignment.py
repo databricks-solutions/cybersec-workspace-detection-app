@@ -36,6 +36,7 @@
 # MAGIC       Ensure the admin_groups parameter includes only groups that actually have
 # MAGIC       account admin entitlements to reduce false positives.
 # MAGIC     severity: high
+# MAGIC     consequence: privilege_grant
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

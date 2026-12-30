@@ -21,7 +21,8 @@
 # MAGIC       automated attempts to reuse stolen credentials, by tracking users logging in
 # MAGIC       from multiple IPs with unusual frequency over a short duration.
 # MAGIC     false_positives: High -- JSESSION_ID has been redacted in databricks logs
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: credential_use
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:
