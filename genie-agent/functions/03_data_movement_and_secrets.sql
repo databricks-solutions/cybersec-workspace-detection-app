@@ -83,7 +83,7 @@ RETURNS TABLE (
   total_duration_ms BIGINT   COMMENT 'Duration in ms',
   statement_text   STRING    COMMENT 'SENSITIVE: full SQL, may contain inline credential material. Redact before sharing.'
 )
-COMMENT 'COPY INTO statements that supply credentials inline (statement_text contains both COPY INTO and CREDENTIALS), read from system.query.history. MITRE T1567 Exfiltration Over Web Service. Inline credentials bypass Unity Catalog governance and lineage, so this is data movement your UC grants did not mediate. WARNING: statement_text may contain live credential material -- redact before sharing. Requires SELECT on system.query.history. Use for: COPY INTO with credentials, data exfiltration via SQL, ungoverned data movement, queries using inline credentials, suspicious COPY INTO, bulk data export via SQL.'
+COMMENT 'COPY INTO statements that supply credentials inline (statement_text contains COPY INTO and a CREDENTIAL clause), read from system.query.history. MITRE T1567 Exfiltration Over Web Service. Inline credentials bypass Unity Catalog governance and lineage, so this is data movement your UC grants did not mediate. WARNING: statement_text may contain live credential material -- redact before sharing. Requires SELECT on system.query.history. Use for: COPY INTO with credentials, data exfiltration via SQL, ungoverned data movement, queries using inline credentials, suspicious COPY INTO, bulk data export via SQL.'
 RETURN
   SELECT
     q.start_time,
@@ -95,8 +95,10 @@ RETURN
     q.statement_text
   FROM system.query.history AS q
   WHERE q.start_time BETWEEN start_time AND end_time
-    AND upper(q.statement_text) LIKE '%COPY INTO%'
-    AND upper(q.statement_text) LIKE '%CREDENTIALS%';
+    -- Whitespace is collapsed first, so a statement split across lines or padded with spaces still matches.
+    -- CREDENTIAL matches both the singular inline clause (WITH (CREDENTIAL (AWS_ACCESS_KEY = ...))) and CREDENTIALS.
+    AND upper(regexp_replace(q.statement_text, '\\s+', ' ')) LIKE '%COPY INTO%'
+    AND upper(q.statement_text) LIKE '%CREDENTIAL%';
 
 -- --------------------------------------------------------------------------
 -- Bulk download / export out of the workspace.
@@ -321,6 +323,41 @@ RETURN
       OR lower(a.user_agent) LIKE '%gitleaks%'
       OR lower(a.user_agent) LIKE '%secretscan%')
   GROUP BY a.user_identity.email, a.user_agent, a.source_ip_address;
+
+-- --------------------------------------------------------------------------
+-- TruffleHog scan, one event per audit row. Port of event-based/trufflehog_scan_detected.py.
+--
+-- Deliberate deviations from the notebook: the user agent match is case-insensitive (lower(), so a lowercased
+-- 'trufflehog' is caught too), and the token id is returned for triage. The sibling
+-- detect_credential_scanner_activity above also matches gitleaks and secretscan and groups by actor, IP and agent;
+-- this function stays TruffleHog-only so the rule name and its scenarios are exact.
+-- --------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_trufflehog_scan_detected(
+  start_time TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  end_time   TIMESTAMP COMMENT 'End of the search window (inclusive)'
+)
+RETURNS TABLE (
+  event_time   TIMESTAMP COMMENT 'When the request was made (UTC)',
+  actor        STRING    COMMENT 'Identity whose credential ran the scan',
+  source_ip    STRING    COMMENT 'IP the scan ran from',
+  user_agent   STRING    COMMENT 'The TruffleHog user agent',
+  service_name STRING    COMMENT 'Emitting service',
+  action       STRING    COMMENT 'Audit action name',
+  token_id     STRING    COMMENT 'Token the scan used, when the request names one'
+)
+COMMENT 'TruffleHog credential scanner detected by its user agent. MITRE T1526 Cloud Service Discovery, TA0007 Discovery; the scan itself hunts for hardcoded credentials (T1552). A hit means someone is searching for secrets: confirm who ran it and whether it was sanctioned, because your own security team may run TruffleHog too. Use for: TruffleHog, credential scanner, secret scanning tool, who ran TruffleHog, hardcoded credential hunt, token scanning tool.'
+RETURN
+  SELECT
+    a.event_time,
+    a.user_identity.email,
+    a.source_ip_address,
+    a.user_agent,
+    a.service_name,
+    a.action_name,
+    a.request_params['tokenId']
+  FROM system.access.audit AS a
+  WHERE a.event_time BETWEEN start_time AND end_time
+    AND lower(a.user_agent) LIKE '%trufflehog%';
 
 -- --------------------------------------------------------------------------
 -- Token scanning / PAT probing.

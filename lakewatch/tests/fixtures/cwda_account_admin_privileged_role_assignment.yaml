@@ -1,0 +1,42 @@
+# Account admin grants. Attack variants: a direct grant by an owner; a direct grant by an automation service principal;
+# an account ownership transfer; an indirect grant (a user added to the admins group, singular and plural API);
+# evasion by a refused attempt (403, still reported as Failure). Near misses: an ordinary team group add; a group whose
+# name only contains 'admin' (exact name match); an unrelated user update; an allow-listed provisioning principal.
+rows:
+- {t: -30, service_name: accounts, action_name: setAccountAdmin, email: owner@corp.example, ip: 192.0.2.10,
+   user_agent: Mozilla/5.0, request_params: {targetUserName: newadmin@corp.example}}
+- {t: -40, service_name: accounts, action_name: setAccountAdmin, email: aaaaaaaa-0000-4000-8000-000000000001,
+   ip: 203.0.113.40, user_agent: terraform-provider-databricks/1.4,
+   request_params: {targetUserName: bbbbbbbb-0000-4000-8000-000000000003}}
+- {t: -50, service_name: accounts, action_name: changeAccountOwner, email: owner@corp.example, ip: 192.0.2.10,
+   request_params: {targetUserName: newowner@corp.example}}
+- {t: -60, service_name: accounts, action_name: addPrincipalToGroup, email: mallory@corp.example, ip: 203.0.113.41,
+   request_params: {targetGroupName: admins, targetUserName: insider@corp.example}}
+- {t: -70, service_name: accounts, action_name: addPrincipalsToGroup, email: ops@corp.example, ip: 192.0.2.11,
+   request_params: {targetGroupName: admins, principals: insider2@corp.example}}
+- {t: -80, service_name: accounts, action_name: setAccountAdmin, email: mallory@corp.example, ip: 203.0.113.41,
+   status: 403, request_params: {targetUserName: insider3@corp.example}}
+- {t: -90, service_name: accounts, action_name: addPrincipalToGroup, email: lead@corp.example, ip: 192.0.2.11,
+   request_params: {targetGroupName: engineering, targetUserName: dev@corp.example}}
+- {t: -95, service_name: accounts, action_name: addPrincipalToGroup, email: lead2@corp.example, ip: 192.0.2.12,
+   request_params: {targetGroupName: administrative-assistants, targetUserName: dev2@corp.example}}
+- {t: -100, service_name: accounts, action_name: updateUser, email: hr@corp.example, ip: 192.0.2.13,
+   request_params: {targetUserName: dev3@corp.example}}
+- {t: -110, service_name: accounts, action_name: setAccountAdmin, email: provisioner@corp.example, ip: 10.0.0.5,
+   request_params: {targetUserName: breakglass@corp.example}}
+allowlist:
+- {rule: cwda_account_admin_privileged_role_assignment, principal: provisioner@corp.example}
+expect:
+  hits:
+  - {actor: owner@corp.example, action: setAccountAdmin, grant_path: DIRECT, target: newadmin@corp.example, status: Success}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: setAccountAdmin, grant_path: DIRECT, status: Success}
+  - {actor: owner@corp.example, action: changeAccountOwner, grant_path: DIRECT, target: newowner@corp.example}
+  - {actor: mallory@corp.example, action: addPrincipalToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider@corp.example}
+  - {actor: ops@corp.example, action: addPrincipalsToGroup, grant_path: VIA_GROUP, target_group: admins}
+  - {actor: mallory@corp.example, action: setAccountAdmin, grant_path: DIRECT, status: Failure, target: insider3@corp.example}
+  misses:
+  - {actor: lead@corp.example}
+  - {target_group: administrative-assistants}
+  - {actor: hr@corp.example}
+  - {actor: provisioner@corp.example}
+  - {target: breakglass@corp.example}

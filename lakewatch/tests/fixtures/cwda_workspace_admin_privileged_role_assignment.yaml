@@ -1,0 +1,38 @@
+# Workspace admin grants. Attack variants: a direct setAdmin; a direct addAdmin (the notebook's second direct action);
+# a user added to the system admins group, singular and plural API; a grant on a second workspace; evasion by a refused
+# attempt (403, reported as Failure). Near misses: removing an admin (a revocation, not a grant); adding a user to an
+# ordinary group; a group whose name only starts with 'admins' (exact name match); a non-admin entitlement update.
+rows:
+- {t: -30, service_name: accounts, action_name: setAdmin, email: admin1@corp.example, ip: 192.0.2.10,
+   workspace_id: '1000', request_params: {targetUserName: newadmin@corp.example}}
+- {t: -40, service_name: accounts, action_name: addAdmin, email: bbbbbbbb-0000-4000-8000-000000000004,
+   ip: 203.0.113.40, workspace_id: '1000', request_params: {targetUserName: aaaaaaaa-0000-4000-8000-000000000009}}
+- {t: -50, service_name: accounts, action_name: addPrincipalToGroup, email: mallory@corp.example, ip: 203.0.113.41,
+   workspace_id: '1000', request_params: {targetGroupName: admins, targetUserName: insider@corp.example}}
+- {t: -60, service_name: accounts, action_name: addPrincipalsToGroup, email: ops@corp.example, ip: 192.0.2.11,
+   workspace_id: '1000', request_params: {targetGroupName: admins, principals: insider2@corp.example}}
+- {t: -70, service_name: accounts, action_name: setAdmin, email: mallory@corp.example, ip: 203.0.113.41,
+   workspace_id: '2002', request_params: {targetUserName: insider4@corp.example}}
+- {t: -80, service_name: accounts, action_name: setAdmin, email: mallory@corp.example, ip: 203.0.113.41,
+   workspace_id: '1000', status: 403, request_params: {targetUserName: insider5@corp.example}}
+- {t: -90, service_name: accounts, action_name: removeAdmin, email: admin1@corp.example, ip: 192.0.2.10,
+   workspace_id: '1000', request_params: {targetUserName: olduser@corp.example}}
+- {t: -100, service_name: accounts, action_name: addPrincipalToGroup, email: lead@corp.example, ip: 192.0.2.11,
+   workspace_id: '1000', request_params: {targetGroupName: engineering, targetUserName: dev@corp.example}}
+- {t: -110, service_name: accounts, action_name: addPrincipalToGroup, email: lead2@corp.example, ip: 192.0.2.12,
+   workspace_id: '1000', request_params: {targetGroupName: admins-archive, targetUserName: dev2@corp.example}}
+- {t: -120, service_name: accounts, action_name: updateUser, email: hr@corp.example, ip: 192.0.2.13,
+   workspace_id: '1000', request_params: {targetUserName: dev3@corp.example}}
+expect:
+  hits:
+  - {actor: admin1@corp.example, action: setAdmin, grant_path: DIRECT, target: newadmin@corp.example, workspace_id: '1000'}
+  - {actor: bbbbbbbb-0000-4000-8000-000000000004, action: addAdmin, grant_path: DIRECT}
+  - {actor: mallory@corp.example, action: addPrincipalToGroup, grant_path: VIA_GROUP, target_group: admins, target: insider@corp.example}
+  - {actor: ops@corp.example, action: addPrincipalsToGroup, grant_path: VIA_GROUP, target_group: admins}
+  - {actor: mallory@corp.example, action: setAdmin, grant_path: DIRECT, workspace_id: '2002'}
+  - {actor: mallory@corp.example, action: setAdmin, grant_path: DIRECT, status: Failure, target: insider5@corp.example}
+  misses:
+  - {action: removeAdmin}
+  - {actor: lead@corp.example}
+  - {target_group: admins-archive}
+  - {actor: hr@corp.example}

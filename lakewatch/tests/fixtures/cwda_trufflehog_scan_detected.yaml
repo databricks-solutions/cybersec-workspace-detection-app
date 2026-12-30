@@ -1,0 +1,31 @@
+# TruffleHog scanning by its user agent. Attack variants: a TruffleHog run with a token login; the same tool string in
+# lower case (evasion by case); TruffleHog embedded in a longer user agent on a cluster request by a service principal.
+# Near misses: a gitleaks user agent (a different scanner, reported by the sibling credential-scanner rule instead); a
+# browser user agent; a user agent that only contains 'hog'; an allow-listed security team account running TruffleHog.
+rows:
+- {t: -30, service_name: accounts, action_name: tokenLogin, email: scanner@corp.example, ip: 203.0.113.50,
+   user_agent: TruffleHog/3.82, request_params: {tokenId: tok-a1, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -40, service_name: accounts, action_name: tokenLogin, email: scanner2@corp.example, ip: 203.0.113.51,
+   user_agent: trufflehog-go/3.80, request_params: {tokenId: tok-a2}}
+- {t: -50, service_name: clusters, action_name: list, email: bbbbbbbb-0000-4000-8000-000000000006, ip: 203.0.113.52,
+   user_agent: 'Mozilla/5.0 (compatible; TruffleHog-scan/1.0)', request_params: {}}
+- {t: -60, service_name: accounts, action_name: tokenLogin, email: gitleaks@corp.example, ip: 203.0.113.53,
+   user_agent: gitleaks/8.18, request_params: {tokenId: tok-b1}}
+- {t: -70, service_name: accounts, action_name: tokenLogin, email: dev@corp.example, ip: 192.0.2.10,
+   user_agent: Mozilla/5.0, request_params: {tokenId: tok-c1}}
+- {t: -80, service_name: accounts, action_name: tokenLogin, email: dev2@corp.example, ip: 192.0.2.11,
+   user_agent: hog-cli/1.0, request_params: {tokenId: tok-c2}}
+- {t: -90, service_name: accounts, action_name: tokenLogin, email: secteam@corp.example, ip: 10.0.0.10,
+   user_agent: TruffleHog/3.82, request_params: {tokenId: tok-d1}}
+allowlist:
+- {rule: cwda_trufflehog_scan_detected, principal: secteam@corp.example}
+expect:
+  hits:
+  - {actor: scanner@corp.example, source_ip: 203.0.113.50, token_id: tok-a1}
+  - {actor: scanner2@corp.example, user_agent: trufflehog-go/3.80}
+  - {actor: bbbbbbbb-0000-4000-8000-000000000006, source_ip: 203.0.113.52}
+  misses:
+  - {actor: gitleaks@corp.example}
+  - {actor: dev@corp.example}
+  - {actor: dev2@corp.example}
+  - {actor: secteam@corp.example}

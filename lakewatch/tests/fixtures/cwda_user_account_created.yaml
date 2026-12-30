@@ -1,0 +1,36 @@
+# Users and service principals created in the account or a workspace. Documented scenarios. Attack: a user created in the
+# admin console by an admin; a service principal created through SCIM by an automation identity; a user created by
+# just-in-time provisioning on first SSO login (autoUserCreation). Near misses: a Databricks Apps service principal created
+# by the platform (endpoint not in the rule's list); a create refused with 403 (not created); an allow-listed IdP
+# connector creating users over SCIM.
+rows:
+# hit (Attack, user created in the admin console)
+- {t: -30, service_name: accounts, action_name: add, email: admin@corp.example, ip: 192.0.2.10,
+   request_params: {targetUserName: newhire@corp.example, endpoint: adminConsole}}
+# hit (Attack, service principal created through SCIM by an automation identity)
+- {t: -40, service_name: accounts, action_name: add, email: aaaaaaaa-0000-4000-8000-000000000001, ip: 203.0.113.40,
+   user_agent: terraform-provider-databricks/1.4,
+   request_params: {targetUserName: bbbbbbbb-0000-4000-8000-000000000009, endpoint: scim}}
+# hit (Attack, just-in-time user created on first SSO login, a new identity from a public address)
+- {t: -50, service_name: accounts, action_name: add, email: stranger@corp.example, ip: 203.0.113.44,
+   request_params: {targetUserName: stranger@corp.example, endpoint: autoUserCreation}}
+# miss (Near miss, the platform creates its own service principal for an app)
+- {t: -60, service_name: accounts, action_name: add, email: 00000000-0000-0000-0000-000000000000, ip: 10.0.0.1,
+   request_params: {targetUserName: cccccccc-0000-4000-8000-000000000003, endpoint: DatabricksApps}}
+# miss (Near miss, a create refused with 403)
+- {t: -70, service_name: accounts, action_name: add, email: mallory@corp.example, ip: 203.0.113.41, status: 403,
+   request_params: {targetUserName: blocked@corp.example, endpoint: adminConsole}}
+# miss (Near miss, the IdP connector's own SCIM sync, allow-listed)
+- {t: -80, service_name: accounts, action_name: add, email: idp-connector@corp.example, ip: 10.0.0.2,
+   request_params: {targetUserName: sync-user@corp.example, endpoint: scim}}
+allowlist:
+- {rule: cwda_user_account_created, principal: idp-connector@corp.example}
+expect:
+  hits:
+  - {actor: admin@corp.example, target_user: newhire@corp.example, target_kind: user, endpoint: adminConsole}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, target_kind: service_principal, endpoint: scim}
+  - {actor: stranger@corp.example, endpoint: autoUserCreation}
+  misses:
+  - {actor: 00000000-0000-0000-0000-000000000000}
+  - {target_user: blocked@corp.example}
+  - {actor: idp-connector@corp.example}

@@ -39,8 +39,10 @@ batch:
             q.statement_text AS statement_text
           FROM system.query.history AS q
           WHERE IN_TIMERANGE(q.start_time)
-            AND upper(q.statement_text) LIKE '%COPY INTO%'
-            AND upper(q.statement_text) LIKE '%CREDENTIALS%'
+            -- Whitespace is collapsed first, so a statement split across lines or padded with spaces still matches.
+            -- CREDENTIAL matches both the singular inline clause (WITH (CREDENTIAL (AWS_ACCESS_KEY = ...))) and CREDENTIALS.
+            AND upper(regexp_replace(q.statement_text, '\\s+', ' ')) LIKE '%COPY INTO%'
+            AND upper(q.statement_text) LIKE '%CREDENTIAL%'
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)
       SELECT f.* FROM findings AS f

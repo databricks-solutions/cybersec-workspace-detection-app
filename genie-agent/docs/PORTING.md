@@ -49,7 +49,7 @@ calls them**, so all are SQL-portable today.
 | `00_investigation_triage.sql` | 1 | *not a detection* — the investigation-mode entry point (see below) |
 | `01_ip_access_and_config.sql` | 6 | IP access lists, high-priority + account-level config, denied logons, ingress control weakened |
 | `02_identity_and_access.sql` | 15 | tokens, admin grants (account/workspace/metastore), user lifecycle, roles, passwords, MFA, groups, non-SSO + employee logon, SSO config |
-| `03_data_movement_and_secrets.sql` | 9 | storage credentials, COPY INTO, downloads, bulk notebook export, secrets discovery, credential scanners, token scanning, admin SQL spike, encoded command execution |
+| `03_data_movement_and_secrets.sql` | 10 | storage credentials, COPY INTO, downloads, bulk notebook export, secrets discovery, credential scanners, TruffleHog scan, token scanning, admin SQL spike, encoded command execution |
 | `04_sessions_and_config.sql` | 5 | session hijacking ×3, verbose-audit-logging evasion, workspace config |
 | `05_attack_families.sql` | 18 | generated from `lakewatch/rules/cwdf_*.yaml` by `lakewatch/tools/build_family_assets.py` (do not edit); one per attack-family rule |
 
@@ -127,6 +127,18 @@ is answered either way.
 enrichment, which needs an `.mmdb` file on the cluster and cannot be expressed in
 SQL. The load-bearing signal (one token presenting from many distinct IPs) is
 intact; only the city/country columns are gone.
+
+**`detect_trufflehog_scan_detected`** matches the TruffleHog user agent case-insensitively (`lower()`), so a lower-cased tool string is caught; the notebook is case-sensitive. The sibling `detect_credential_scanner_activity` also matches gitleaks and secretscan and groups by actor, IP and agent. It is kept as is, and the TruffleHog-only function exists so the rule name and its scenarios stay exact. Merging the two is a follow-up.
+
+**`detect_sso_config_changed`** also matches the `ssoConfigBackend` service for `create`, `update` and `delete`. The notebook keys on `create` and `update` only, so a deleted SSO configuration (control removed) is reported too. Reads (`get`, `list`) are not reported.
+
+**`detect_workspace_admin_granted`** takes `setAdmin` and `addAdmin` as direct grants, as the notebook does. It previously took `removeAdmin`, which is a revocation.
+
+**`detect_data_movement_sql_queries`** collapses whitespace before it looks for `COPY INTO`, and it matches `CREDENTIAL` (the singular inline clause, `WITH (CREDENTIAL (...))`) as well as `CREDENTIALS`. The notebook looks only for `CREDENTIALS`, and a statement split across lines or padded with spaces was missed. It reports `executed_as`; the submitter (`executed_by`) is the attribution to use for incidents, as in the encoded-command port. Not changed here.
+
+**`detect_verbose_audit_logging_disabled`** returns `set_to` in lower case.
+
+**The admin-grant rules pass `'admins'`** as the admin-group list. The notebooks default to an `admins` group (the workspace one fixed, the account one by widget default). Passing an empty string disabled the group-add path. Metastore admin still passes an empty string, because no group name is known for it: direct owner changes only. Nested-group resolution (one level in the notebooks) is not ported.
 
 **`detect_data_movement_downloads`** aggregates per actor/action/day rather than
 returning one row per event. Discovered by running it: the un-aggregated form

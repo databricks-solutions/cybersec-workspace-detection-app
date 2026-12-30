@@ -1,0 +1,35 @@
+# COPY INTO with inline credentials in query history. Attack variants: an analyst's ad hoc COPY INTO with keys; the same
+# from a scheduled job that runs as a service principal (executed_by differs from executed_as); a lower-case statement
+# with the keywords split across lines and runs of spaces (evasion by formatting). Near misses: COPY INTO that uses a
+# governed credential or external location without inline keys; a SELECT that names CREDENTIALS but is not COPY INTO;
+# an allow-listed ETL service principal.
+query_rows:
+- {t: -30, executed_by: analyst@corp.example, executed_as: analyst@corp.example, statement_id: s1,
+   statement_text: "COPY INTO main.sales.orders FROM 's3://example-bucket/export/' FILEFORMAT = PARQUET CREDENTIAL (AWS_ACCESS_KEY = 'AKIAEXAMPLE', AWS_SECRET_KEY = 'example-secret')",
+   produced_rows: 5000000, warehouse_id: wh1}
+- {t: -40, executed_by: analyst2@corp.example, executed_as: etl-runner-sp, statement_id: s2,
+   statement_text: "COPY INTO main.staging.events FROM 's3://example-bucket/events/' WITH (CREDENTIAL (AWS_SESSION_TOKEN = 'example-token'))",
+   produced_rows: 120000, warehouse_id: wh1}
+- {t: -50, executed_by: eve@corp.example, executed_as: eve@corp.example, statement_id: s3,
+   statement_text: "copy\n   into main.sales.export from 's3://example-bucket/x/'\n  file_format = csv  credentials ( AWS_ACCESS_KEY = 'AKIAEXAMPLE' )",
+   produced_rows: 900000, warehouse_id: wh1}
+- {t: -60, executed_by: analyst@corp.example, executed_as: analyst@corp.example, statement_id: s4,
+   statement_text: "COPY INTO main.sales.orders FROM 's3://example-bucket/landing/' FILEFORMAT = CSV",
+   produced_rows: 2000, warehouse_id: wh1}
+- {t: -70, executed_by: admin@corp.example, executed_as: admin@corp.example, statement_id: s5,
+   statement_text: "SHOW CREDENTIALS FOR STORAGE CREDENTIAL gold_cred",
+   produced_rows: 3, warehouse_id: wh1}
+- {t: -80, executed_by: etl@corp.example, executed_as: etl-sp, statement_id: s6,
+   statement_text: "COPY INTO main.staging.nightly FROM 's3://example-bucket/nightly/' WITH (CREDENTIAL (AWS_ACCESS_KEY = 'AKIAEXAMPLE'))",
+   produced_rows: 300000, warehouse_id: wh1}
+allowlist:
+- {rule: cwda_potential_data_movement_sql_queries, principal: etl-sp}
+expect:
+  hits:
+  - {executed_as: analyst@corp.example, statement_id: s1, produced_rows: '5000000'}
+  - {executed_as: etl-runner-sp, statement_id: s2}
+  - {executed_as: eve@corp.example, statement_id: s3}
+  misses:
+  - {statement_id: s4}
+  - {statement_id: s5}
+  - {executed_as: etl-sp}

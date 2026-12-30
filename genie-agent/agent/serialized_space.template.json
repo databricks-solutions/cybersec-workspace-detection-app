@@ -611,7 +611,7 @@
           "FROM ${catalog}.${schema}.detect_account_admin_granted(\n",
           "  :start_time,\n",
           "  :end_time",
-          ",\n  ''",
+          ",\n  'admins'",
           "\n)"
         ],
         "parameters": [
@@ -792,7 +792,7 @@
           "FROM ${catalog}.${schema}.detect_workspace_admin_granted(\n",
           "  :start_time,\n",
           "  :end_time",
-          ",\n  ''",
+          ",\n  'admins'",
           "\n)"
         ],
         "parameters": [

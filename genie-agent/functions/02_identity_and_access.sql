@@ -219,7 +219,8 @@ RETURN
 
 -- --------------------------------------------------------------------------
 -- Workspace admin granted. Port of
--- event-based/workspace_admin_privileged_role_assignment.py.
+-- event-based/workspace_admin_privileged_role_assignment.py. Direct grants are setAdmin and addAdmin, as in the notebook:
+-- removeAdmin is a revocation, not a grant, and is not returned.
 -- --------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_workspace_admin_granted(
   start_time   TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -243,7 +244,7 @@ COMMENT 'Workspace administrator privilege granted, directly (setAdmin) or by ad
 RETURN
   SELECT
     a.event_time,
-    CASE WHEN a.action_name IN ('setAdmin','removeAdmin') THEN 'DIRECT' ELSE 'VIA_GROUP' END,
+    CASE WHEN a.action_name IN ('setAdmin','addAdmin') THEN 'DIRECT' ELSE 'VIA_GROUP' END,
     a.action_name,
     CASE WHEN a.response.status_code = 200 THEN 'Success' ELSE 'Failure' END,
     a.user_identity.email,
@@ -256,7 +257,7 @@ RETURN
   FROM system.access.audit AS a
   WHERE a.event_time BETWEEN start_time AND end_time
     AND (
-      a.action_name IN ('setAdmin', 'removeAdmin')
+      a.action_name IN ('setAdmin', 'addAdmin')
       OR (
         a.service_name = 'accounts'
         AND a.action_name IN ('addPrincipalToGroup', 'addPrincipalsToGroup')
@@ -654,6 +655,9 @@ RETURN
       lower(a.action_name) LIKE '%sso%'
       OR lower(a.action_name) LIKE '%samlconfig%'
       OR lower(a.action_name) LIKE '%identityprovider%'
+      -- The notebook keys on the ssoConfigBackend service; the action names there are not all 'sso'-like
+      -- (update, delete), so match the service too. Reads (get, list) are not changes and stay out.
+      OR (a.service_name = 'ssoConfigBackend' AND a.action_name IN ('create', 'update', 'delete'))
       OR (a.action_name = 'workspaceConfEdit'
           AND lower(COALESCE(a.request_params['workspaceConfKeys'], '')) LIKE '%sso%')
     );
