@@ -50,8 +50,30 @@ uv run lakewatch/deploy.py ... --enable --budget 24                   # enable o
 - **Replay, not a sample.** Every scheduled run in the period is replayed with Lakewatch's own window
   (`schedule + extend_lookback`, 30 minutes in these rules), anchored at its run time. Anti-joins over earlier history
   see what the run sees. Default period: 7 days for rules that run hourly (168 runs), 14 days for the rest. `--days`
-  overrides it. The statement count is printed first; above 200 statements the run needs `--yes`. `--concurrency`
-  (default 4) bounds the parallel statements.
+  overrides it. `--concurrency` (default 4) bounds the parallel statements.
+- **Two methods, same findings.** `multirun` (the default) evaluates every run of one UTC day in one statement: each
+  table the rule bounds is read once per day plus the look-back, and each run is a `run_at` on the rows. The query is
+  rewritten on its SQL syntax tree (`lakewatch/tools/multirun.py`). `exact` runs one statement per run with the rule's
+  macros expanded. A rule the rewrite cannot prove safe uses `exact`; `--dry-run` prints the reason per rule. Today 33
+  rules use `multirun` and these 7 use `exact`:
+  - `cwda_bulk_notebook_export`: `IN` over a per-run subquery that is not a WHERE or HAVING conjunct.
+  - `cwda_potential_data_movement_workspace_downloads`: a `TIMERANGE_NOW()` bound outside any per-run relation.
+  - `cwdf_anomalous_credential_minting`, `cwdf_discovery_breadth_or_novel_actions`,
+    `cwdf_identity_provisioning_anomaly`, `cwdf_secret_bulk_read_burst`, `cwdf_secret_scope_enumeration`: an upper
+    bound `column < TIMERANGE_NOW() - INTERVAL k` on a table read through the window. Its rows would need runs far in
+    the future, so the rewrite refuses it.
+  `--per-run` forces `exact` for every rule.
+- **Statement count.** The count is printed before anything runs: one statement per rule per UTC day for `multirun`,
+  one per run for `exact`. The default 7 and 14-day plan is about 1,300 statements, so a full calibration needs `--yes`
+  (above 200). `--dry-run` prints the count and an estimate of rows read per statement, and connects to nothing.
+- **Verify before you trust the method.** `--verify [--verify-day YYYY-MM-DD]` (default: yesterday, UTC) runs the
+  multirun statement for one day and compares three sampled runs (first, last, busiest) with per-run replay, per rule.
+  It reports `identical`, `fallback`, `mismatch` or `unknown`, and writes nothing. `--time RULE,...` compares every run
+  of the named rules and times both methods. The sampled result is evidence, not proof: it shows the rewrite agrees on
+  the runs checked, not on every run.
+- **Runtimes are indicative.** On the test workspace, one multirun day statement took about 5 to 100 seconds, and for the
+  two rules timed on every run of a day, the per-run replay took about three times as long (see the PR for the figures).
+  These are single runs, not repeated measurements.
 - **Alerts as Lakewatch counts them.** A rendered `output.summary` alerts once, then not again for
   `deduplication_time_window` (24 hours, rolling). Alerts are grouped by UTC day of their run.
 - **Unknown is not zero.** A run that fails, times out, or returns no result is unknown. It lowers `coverage`, and a
@@ -59,7 +81,7 @@ uv run lakewatch/deploy.py ... --enable --budget 24                   # enable o
 - **Numbers.** The budget uses the median alerts per day times seven (`alerts_per_week`). The 90th percentile
   (`alerts_per_week_p90`) is shown so a busy week is visible. The top source is the single noisiest principal or IP over
   the whole period. Comma-joined principal or IP values are split first.
-- **Scorecard rows** record `run_at`, `method` (`exact`), days and runs planned and completed. The latest `run_at` per rule
+- **Scorecard rows** record `run_at`, `method` (`multirun` or `exact`), days and runs planned and completed. The latest `run_at` per rule
   is the current row.
 - **Allow-list proposals.** When one principal or IP makes at least half of a rule's alerts, calibration proposes an
   allow-list row (90-day expiry) into `cwd_allowlist_proposals`, and prints it. Nothing is added to the allow-list

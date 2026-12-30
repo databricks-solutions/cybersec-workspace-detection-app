@@ -1,19 +1,25 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["databricks-sdk>=0.40", "pyyaml>=6"]
+# dependencies = ["databricks-sdk>=0.40", "pyyaml>=6", "sqlglot>=30.41,<31"]
 # ///
 """Measure how noisy each Lakewatch rule is on YOUR audit log, before you enable it.
 
     uv run lakewatch/tools/calibrate.py --profile <cli-profile> --warehouse-id <id> \\
         --catalog <catalog> --schema <schema> [--audit-table system.access.audit] \\
         [--allowlist-table <catalog.schema.table>] [--rules NAME,...] [--days N] [--concurrency 4] \\
-        [--yes] [--write | --dry-run]
+        [--yes] [--per-run] [--write | --dry-run | --verify [--verify-day YYYY-MM-DD] [--time RULE,...]]
 
 HOW IT REPLAYS A RULE. Each Lakewatch run evaluates the rule over the window schedule + extend_lookback, ending at
 the run's own time: IN_TIMERANGE(x) is [run - window, run) and TIMERANGE_NOW() is the run time. This script replays
-exactly that: every scheduled run in the period, anchored at its run time, with the same window (try_fixtures.rewrite).
-Anchors are the scheduled boundaries (hour starts for hourly rules, UTC midnight for daily rules). Read-only: the
-statements are SELECTs only.
+exactly that: every scheduled run in the period, anchored at its run time, with the same window. Anchors are the
+scheduled boundaries (hour starts for hourly rules, UTC midnight for daily rules). Read-only: SELECTs only.
+
+Two methods give the same findings. method 'multirun' (the default when the rule's query can be rewritten, see
+multirun.py) evaluates every run of one UTC day in ONE statement: each table the rule bounds is read once for the day
+(plus the look-back), and every run is a run_at on the rows. method 'exact' runs one statement per run, with the rule's
+own macros expanded (try_fixtures.rewrite). A rule that multirun cannot rewrite safely uses 'exact'; the scorecard
+records which. --per-run forces 'exact' everywhere. --verify checks the multirun rewrite against per-run replay on
+sampled runs of one day and reports identical, fallback or mismatch for every rule.
 
 Alerts are counted the way Lakewatch deduplicates them. A row's rendered output.summary is an alert the first time it
 appears in a run; the same summary in a later run is not a new alert until deduplication_time_window (24 hours) has
@@ -70,6 +76,7 @@ sys.path.insert(0, str(HERE.parent))
 from backtest import quote_table  # noqa: E402
 from deploy import render  # noqa: E402
 from try_fixtures import RULES, dur, rewrite  # noqa: E402
+import multirun  # noqa: E402
 
 SCORECARD = "cwd_rule_scorecard"
 PROPOSALS = "cwd_allowlist_proposals"
@@ -77,7 +84,7 @@ PROPOSAL_TTL_DAYS = 90
 CONFIRM_STATEMENTS = 200  # above this many statements the run needs --yes
 DEFAULT_DAYS_FREQUENT = 7  # rules that run at least hourly
 DEFAULT_DAYS_OTHER = 14
-METHOD = "exact"
+METHODS = ("multirun", "exact")
 POLL_S = 2.0  # seconds between statement status checks (tests set this to 0)
 PRINCIPAL_KEYS = ("actor", "executed_as", "executed_by", "requester", "principal", "actor_email")
 IP_KEYS = ("src_ip", "source_ip", "source_ip_address", "ip")
@@ -163,15 +170,21 @@ def run_anchors(now: datetime, step: timedelta, days: int) -> list[datetime]:
     return [datetime.fromtimestamp(end_s - step_s * k, UTC) for k in range(n - 1, -1, -1)]
 
 
+def source_sql(rule: dict) -> tuple[str, str]:
+    """SQL for the principal and IP columns of a run's rows (NULL when the rule names none)."""
+    principal, ip = source_columns(rule)
+    p = f"CAST(`{principal}` AS STRING)" if principal else "CAST(NULL AS STRING)"
+    i = f"CAST(`{ip}` AS STRING)" if ip else "CAST(NULL AS STRING)"
+    return p, i
+
+
 def run_sql(query: str, anchor: datetime, window: timedelta, rule: dict) -> str:
     """One run's statement: the raw row count, and each alert summary with its principals and IPs.
 
     Comma-joined principal or IP values (for example "a, b") are split into one row each, so a summary that names
     several principals counts toward each of them. An empty value yields no principal or IP, never an empty alert.
     """
-    principal, ip = source_columns(rule)
-    p = f"CAST(`{principal}` AS STRING)" if principal else "CAST(NULL AS STRING)"
-    i = f"CAST(`{ip}` AS STRING)" if ip else "CAST(NULL AS STRING)"
+    p, i = source_sql(rule)
     body = rewrite(query, anchor, window)
     return (
         "WITH base AS (\n"
@@ -267,7 +280,7 @@ class Stats:
 
 
 def summarize(rule: str, anchors: list[datetime], results: dict[datetime, RunResult | None],
-              dedup: timedelta | None, failed: list[str] | None = None) -> Stats:
+              dedup: timedelta | None, failed: list[str] | None = None, method: str = "exact") -> Stats:
     """Statistics for one rule. Unknown runs are left out and never counted as zero."""
     planned = Counter(a.date() for a in anchors)
     done_runs = Counter(a.date() for a in anchors if results.get(a) is not None)
@@ -281,7 +294,7 @@ def summarize(rule: str, anchors: list[datetime], results: dict[datetime, RunRes
         r = results.get(a)
         if r is not None and a.date() in complete:
             raw_per_day[a.date()] += r.raw
-    base = Stats(rule=rule, method=METHOD, days_planned=len(planned), days_completed=len(complete),
+    base = Stats(rule=rule, method=method, days_planned=len(planned), days_completed=len(complete),
                  runs_planned=len(anchors), runs_completed=runs_completed, coverage=round(coverage, 4),
                  median=None, p90=None, per_week=None, per_week_p90=None, median_raw=None,
                  top_kind=None, top=None, top_share=None, failed=list(failed or []))
@@ -367,7 +380,8 @@ def scorecard_ddl(table: str) -> str:
         ("rule_name", "STRING", "Rule name (the rule file name, without any name prefix)"),
         ("run_at", "TIMESTAMP", "When this calibration ran (UTC). The latest run_at per rule is the current row"),
         ("measured_on", "DATE", "UTC date calibrate.py ran"),
-        ("method", "STRING", "exact: every scheduled run replayed with its own window (no sampling)"),
+        ("method", "STRING", "multirun: every run of a UTC day in one statement (rewritten query, see --verify). "
+                             "exact: one statement per run. Both replay every scheduled run; neither samples"),
         ("window_from", "DATE", "UTC day of the first run measured"),
         ("window_to", "DATE", "UTC day of the last run measured"),
         ("days_planned", "INT", "UTC days in the period"),
@@ -480,14 +494,70 @@ def load_rendered(path: Path, args) -> dict:
                   args.allowlist_table, args.runner_principal)
 
 
+def chunks_by_day(anchors: list[datetime]) -> list[list[datetime]]:
+    """The runs of each UTC day: one multirun statement per chunk."""
+    days: dict[date, list[datetime]] = {}
+    for a in anchors:
+        days.setdefault(a.date(), []).append(a)
+    return [days[d] for d in sorted(days)]
+
+
+def method_for(rule: dict, t: Timing, anchors: list[datetime], per_run: bool = False) -> tuple[str, str]:
+    """('multirun', '') when the rule's query is rewritten for one statement per day, else ('exact', why)."""
+    if per_run:
+        return "exact", "per-run replay requested"
+    if not anchors:
+        return "exact", "no runs in the period"
+    try:
+        multirun.body_sql(rule["batch"]["sql"]["query"], t.window, t.step, anchors[0], anchors[-1])
+    except multirun.Unsupported as ex:
+        return "exact", str(ex)
+    return "multirun", ""
+
+
+def multirun_sql(rule: dict, t: Timing, chunk: list[datetime]) -> str:
+    """One statement for the runs in `chunk` (one UTC day)."""
+    p, i = source_sql(rule)
+    return multirun.statement(rule["batch"]["sql"]["query"], t.window, t.step, chunk[0], chunk[-1],
+                              summary_expr(rule["output"]["summary"]), p, i)
+
+
+def split_multirun(rows: list[list] | None) -> dict[int, RunResult]:
+    """Rows of a multirun statement, grouped by run (run_epoch). A run without a raw count row has no entry."""
+    by_run: dict[int, list] = {}
+    for row in rows or []:
+        by_run.setdefault(int(row[0]), []).append(row[1:])
+    out: dict[int, RunResult] = {}
+    for epoch, rs in by_run.items():
+        res = parse_run(rs)
+        if res is not None:
+            out[epoch] = res
+    return out
+
+
 def calibrate_rule(w, warehouse_id: str, rule: dict, name: str, anchors: list[datetime], timeout_s: float,
-                   pool: ThreadPoolExecutor) -> Stats:
+                   pool: ThreadPoolExecutor, method: str = "exact") -> Stats:
     t = timing(rule)
+    results: dict[datetime, RunResult | None] = {}
+    failed: list[str] = []
+    if method == "multirun":
+        futures = [(chunk, pool.submit(run_statement, w, warehouse_id, multirun_sql(rule, t, chunk),
+                                       timeout_s * len(chunk)))
+                   for chunk in chunks_by_day(anchors)]
+        for chunk, fut in futures:
+            rows, err = fut.result()
+            got = split_multirun(rows) if err is None else {}
+            for a in chunk:
+                res = got.get(int(a.timestamp()))
+                if err is None and res is None:
+                    err = "empty result (no raw count row)"
+                if res is None and err is not None:
+                    failed.append(f"{a.isoformat()}: {err}")
+                results[a] = res
+        return summarize(name, anchors, results, t.dedup, failed, method="multirun")
     query = rule["batch"]["sql"]["query"]
     futures = {a: pool.submit(run_statement, w, warehouse_id, run_sql(query, a, t.window, rule), timeout_s)
                for a in anchors}
-    results: dict[datetime, RunResult | None] = {}
-    failed: list[str] = []
     for a in anchors:  # oldest first, so failures are reported in order
         rows, err = futures[a].result()
         res = None
@@ -498,7 +568,7 @@ def calibrate_rule(w, warehouse_id: str, rule: dict, name: str, anchors: list[da
         if err is not None:
             failed.append(f"{a.isoformat()}: {err}")
         results[a] = res
-    return summarize(name, anchors, results, t.dedup, failed)
+    return summarize(name, anchors, results, t.dedup, failed, method="exact")
 
 
 def print_table(stats: list[Stats]) -> None:
@@ -513,14 +583,113 @@ def print_table(stats: list[Stats]) -> None:
               f"{f(st.p90):>8} {f(st.per_week):>9} {share:>18}")
 
 
-def plan_runs(paths: list[Path], args, now: datetime) -> list[tuple[Path, int, list[datetime], Timing]]:
+@dataclass
+class Planned:
+    path: Path
+    days: int
+    anchors: list[datetime]
+    t: Timing
+    method: str   # multirun | exact
+    why: str      # why exact, or ''
+
+    def statements(self) -> int:
+        return len(chunks_by_day(self.anchors)) if self.method == "multirun" else len(self.anchors)
+
+
+def plan_runs(paths: list[Path], args, now: datetime) -> list[Planned]:
     out = []
     for path in paths:
         rule = load_rendered(path, args)
         t = timing(rule)
         days = args.days or default_days(t)
-        out.append((path, days, run_anchors(now, t.step, days), t))
+        anchors = run_anchors(now, t.step, days)
+        method, why = method_for(rule, t, anchors, per_run=args.per_run)
+        out.append(Planned(path, days, anchors, t, method, why))
     return out
+
+
+def day_anchors(day: date, step: timedelta) -> list[datetime]:
+    """Every scheduled run of one UTC day."""
+    start = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    return [start + step * k for k in range(int(timedelta(days=1) / step))]
+
+
+def compare_runs(multi: dict[datetime, RunResult | None],
+                 single: dict[datetime, RunResult | None]) -> tuple[str, str]:
+    """identical | mismatch | unknown, with a count-only description. Summaries can name people, so none are printed."""
+    notes = []
+    for a in sorted(single):
+        m, s = multi.get(a), single.get(a)
+        if m is None or s is None:
+            notes.append(f"{a:%H:%M} unknown ({'multirun' if m is None else 'per-run'} had no result)")
+            continue
+        if m.raw != s.raw:
+            notes.append(f"{a:%H:%M} raw rows differ ({m.raw} vs {s.raw})")
+        if set(m.summaries) != set(s.summaries):
+            notes.append(f"{a:%H:%M} alert summaries differ ({len(set(m.summaries) ^ set(s.summaries))} apart)")
+        for k in set(m.summaries) & set(s.summaries):
+            if m.summaries[k] != s.summaries[k]:
+                notes.append(f"{a:%H:%M} principals or IPs differ for one summary")
+                break
+    if any("unknown" in n for n in notes):
+        return "unknown", "; ".join(notes[:3])
+    if notes:
+        return "mismatch", "; ".join(notes[:3])
+    return "identical", ""
+
+
+def verify_rules(w, a, plan: list[Planned], day: date, pool: ThreadPoolExecutor, timed: set[str]) -> int:
+    """For every rule: one multirun statement for `day`, then per-run replay of sampled runs of the same day. Sampled
+    runs are the first, the last and the busiest run; a rule named in --time is compared on every run and timed."""
+    rows_out = []
+    for p in plan:
+        t = p.t
+        rule = load_rendered(p.path, a)
+        anchors = day_anchors(day, t.step)
+        method, why = method_for(rule, t, anchors)
+        if method == "exact":
+            rows_out.append((p.path.stem, "fallback", "exact", 0, None, None, why))
+            continue
+        t0 = time.monotonic()
+        rows, err = run_statement(w, a.warehouse_id, multirun_sql(rule, t, anchors), a.window_timeout * len(anchors))
+        wall_multi = time.monotonic() - t0
+        if err is not None:
+            rows_out.append((p.path.stem, "unknown", "multirun", 0, wall_multi, None, f"multirun failed: {err[:120]}"))
+            continue
+        got = split_multirun(rows)
+        multi = {x: got.get(int(x.timestamp())) for x in anchors}
+        populated = [x for x in anchors if multi[x] is not None]
+        if p.path.stem in timed or not populated:
+            sample = anchors
+        else:
+            busiest = max(populated, key=lambda x: multi[x].raw)
+            sample = sorted({populated[0], populated[-1], busiest})
+        t1 = time.monotonic()
+        query = rule["batch"]["sql"]["query"]
+        futures = {x: pool.submit(run_statement, w, a.warehouse_id, run_sql(query, x, t.window, rule),
+                                  a.window_timeout) for x in sample}
+        single: dict[datetime, RunResult | None] = {}
+        for x in sample:
+            srows, serr = futures[x].result()
+            single[x] = parse_run(srows) if serr is None else None
+        wall_single = time.monotonic() - t1
+        verdict, detail = compare_runs({x: multi[x] for x in sample}, single)
+        rows_out.append((p.path.stem, verdict, "multirun", len(sample), wall_multi,
+                         wall_single if p.path.stem in timed else None, detail))
+    print(f"\nverify on {day.isoformat()} (UTC): multirun against per-run replay. Sampled runs (first, last, busiest) "
+          "unless a rule is named in --time: evidence, not proof.")
+    print(f"{'rule':46} {'verdict':>10} {'runs':>5} {'multirun s':>10} {'per-run s':>10}  note")
+    for name, verdict, _method, n, wm, ws, note in rows_out:
+        fmt = lambda v: "—" if v is None else f"{v:.1f}"  # noqa: E731
+        print(f"{name:46} {verdict:>10} {n:>5} {fmt(wm):>10} {fmt(ws):>10}  {note}")
+    counts = Counter(v for _n, v, *_ in rows_out)
+    print("\nidentical {identical}, fallback {fallback}, mismatch {mismatch}, unknown {unknown}".format(
+        identical=counts["identical"], fallback=counts["fallback"], mismatch=counts["mismatch"],
+        unknown=counts["unknown"]))
+    bad = sorted(n for n, v, *_ in rows_out if v in ("mismatch", "unknown"))
+    if bad:
+        print("not identical: " + ", ".join(bad))
+    return 1 if bad else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -536,18 +705,28 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rules", default="", help="comma-separated rule names (default: every rule file)")
     ap.add_argument("--days", type=int, default=None,
                     help="days to replay for every rule (default: 7 for rules that run hourly, 14 otherwise)")
-    ap.add_argument("--concurrency", type=int, default=4, help="runs in flight at once (default 4)")
+    ap.add_argument("--concurrency", type=int, default=4, help="statements in flight at once (default 4)")
     ap.add_argument("--window-timeout", type=float, default=300.0,
-                    help="seconds before one run is abandoned and recorded as unknown (default 300)")
+                    help="seconds before one run is abandoned and recorded as unknown (default 300; a multirun day "
+                         "statement gets this per run it covers)")
     ap.add_argument("--yes", action="store_true",
                     help=f"run without asking when a calibration has more than {CONFIRM_STATEMENTS} statements")
     ap.add_argument("--propose-floor", type=float, default=1.0,
                     help="propose an allow-list row only above this many alerts per week (default 1)")
+    ap.add_argument("--per-run", action="store_true",
+                    help="replay every run with its own statement (method exact) even when multirun applies")
     out = ap.add_mutually_exclusive_group()
     out.add_argument("--write", action="store_true",
                      help="write the scorecard and the proposals tables (default: print only)")
     out.add_argument("--dry-run", action="store_true",
-                     help="print the DDL, the statement count and one sample run per rule; connect to nothing")
+                     help="print the DDL, the method, statement counts and the scan estimate per rule; connect to "
+                          "nothing (with --rules, also the SQL of those rules)")
+    out.add_argument("--verify", action="store_true",
+                     help="check multirun against per-run replay on sampled runs of one day, per rule; writes nothing")
+    ap.add_argument("--verify-day", default="",
+                    help="UTC day for --verify, YYYY-MM-DD (default: yesterday)")
+    ap.add_argument("--time", default="",
+                    help="with --verify: comma-separated rules to compare on every run and to time both ways")
     a = ap.parse_args(argv)
     if a.days is not None and not 1 <= a.days <= 90:
         ap.error("--days must be between 1 and 90")
@@ -559,21 +738,46 @@ def main(argv: list[str] | None = None) -> int:
     if only - {p.stem for p in paths}:
         print(f"unknown rule(s): {sorted(only - {p.stem for p in paths})}", file=sys.stderr)
         return 2
+    timed = {x.strip() for x in a.time.split(",") if x.strip()}
 
     now = datetime.now(UTC).replace(second=0, microsecond=0)  # one time for the whole calibration
+    if a.verify:
+        day = date.fromisoformat(a.verify_day) if a.verify_day else (now.date() - timedelta(days=1))
+        if day >= now.date():
+            ap.error("--verify-day must be a complete UTC day in the past")
+        plan = [Planned(p, 1, [], timing(load_rendered(p, a)), "", "") for p in paths]
+        from databricks.sdk import WorkspaceClient
+        w = WorkspaceClient(profile=a.profile)
+        with ThreadPoolExecutor(max_workers=a.concurrency) as pool:
+            return verify_rules(w, a, plan, day, pool, timed)
+
     plan = plan_runs(paths, a, now)
-    total = sum(len(anchors) for _, _, anchors, _ in plan)
-    print(f"plan: {len(paths)} rule(s), {total} statement(s)")
+    total = sum(p.statements() for p in plan)
+    multi = sum(1 for p in plan if p.method == "multirun")
+    print(f"plan: {len(paths)} rule(s), {total} statement(s): {multi} rule(s) multirun, "
+          f"{len(paths) - multi} exact")
     scorecard = f"{a.catalog}.{a.schema}.{SCORECARD}"
     proposals = f"{a.catalog}.{a.schema}.{PROPOSALS}"
 
     if a.dry_run:
         print(scorecard_ddl(scorecard) + ";\n")
         print(proposals_ddl(proposals) + ";\n")
-        for path, days, anchors, t in plan:
-            rule = load_rendered(path, a)
-            print(f"-- {path.stem}: {len(anchors)} run(s), window {t.window}, sample run at {anchors[-1].isoformat()}")
-            print(run_sql(rule["batch"]["sql"]["query"], anchors[-1], t.window, rule) + ";\n")
+        for p in plan:
+            rule = load_rendered(p.path, a)
+            hours = p.t.window.total_seconds() / 3600
+            if p.method == "multirun":
+                span = (len(p.anchors) * p.t.step.total_seconds()) / 3600
+                print(f"-- {p.path.stem}: multirun, {p.statements()} statement(s) (one per UTC day). Reads each bounded "
+                      f"table once per statement: about {span / max(1, p.statements()) + hours:.0f} h of rows per day "
+                      f"plus the look-back; per-run replay would read about {len(p.anchors) * hours:.0f} h over "
+                      f"{len(p.anchors)} statements.")
+            else:
+                print(f"-- {p.path.stem}: exact, {p.statements()} statement(s) (one per run): {p.why}. Each reads "
+                      f"about {hours:.1f} h of rows.")
+            if only:
+                sample = (multirun_sql(rule, p.t, chunks_by_day(p.anchors)[0]) if p.method == "multirun"
+                          else run_sql(rule["batch"]["sql"]["query"], p.anchors[-1], p.t.window, rule))
+                print(sample + ";\n")
         return 0
 
     if total > CONFIRM_STATEMENTS and not a.yes:
@@ -591,12 +795,13 @@ def main(argv: list[str] | None = None) -> int:
     w = WorkspaceClient(profile=a.profile)
     all_stats: list[Stats] = []
     with ThreadPoolExecutor(max_workers=a.concurrency) as pool:
-        for path, days, anchors, t in plan:
-            rule = load_rendered(path, a)
-            st = calibrate_rule(w, a.warehouse_id, rule, path.stem, anchors, a.window_timeout, pool)
+        for p in plan:
+            rule = load_rendered(p.path, a)
+            st = calibrate_rule(w, a.warehouse_id, rule, p.path.stem, p.anchors, a.window_timeout, pool,
+                                method=p.method)
             all_stats.append(st)
             for msg in st.failed[:3]:
-                print(f"unknown   {path.stem} {msg}", file=sys.stderr)
+                print(f"unknown   {p.path.stem} {msg}", file=sys.stderr)
 
     print_table(all_stats)
     props = [p for p in (propose(st, now, a.propose_floor) for st in all_stats) if p is not None]
@@ -610,8 +815,8 @@ def main(argv: list[str] | None = None) -> int:
     print(NOISE_LIMIT)
 
     if a.write:
-        first = min(min(anchors) for _, _, anchors, _ in plan).date()
-        last = max(max(anchors) for _, _, anchors, _ in plan).date()
+        first = min(min(p.anchors) for p in plan).date()
+        last = max(max(p.anchors) for p in plan).date()
         for sql in [scorecard_ddl(scorecard),
                     scorecard_insert(scorecard, now, all_stats, (first, last), a.audit_table, a.allowlist_table)]:
             err = exec_sql(w, a.warehouse_id, sql)
