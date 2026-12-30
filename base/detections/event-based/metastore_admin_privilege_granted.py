@@ -19,7 +19,7 @@
 # MAGIC       ownership changes (updateMetastore with owner field) or by adding specific
 # MAGIC       users/SPNs/nested groups to monitored metastore admin groups. Uses a configurable 
 # MAGIC       widget to specify known metastore admin group names (comma-separated). Metastore
-# MAGIC       admin is a high-level Unity Catalog privilege that grants complete control
+# MAGIC       admin is a Unity Catalog privilege that grants complete control
 # MAGIC       over managing catalogs, schemas, tables, views, and all data access permissions.
 # MAGIC       Unauthorized grants could indicate privilege escalation attempts, insider threats,
 # MAGIC       or compromised accounts attempting to establish persistence and gain unauthorized data access.'
@@ -28,9 +28,11 @@
 # MAGIC       - MITRE.T1098.Account_Manipulation
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: Legitimate administrative actions by authorized account or
-# MAGIC       metastore admins during normal user provisioning, role changes, or data
-# MAGIC       governance restructuring.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An authorized account or metastore admin granting metastore admin during normal user provisioning or a role change.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An approved set of users moved into a monitored metastore admin group during a data governance restructuring.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: privilege_grant
 # MAGIC     platform:

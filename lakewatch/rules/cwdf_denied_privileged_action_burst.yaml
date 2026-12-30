@@ -12,7 +12,11 @@ objective: >-
   (status not 200/204/206) Unity Catalog creates and grants, Delta Sharing creates, cluster, job, warehouse and DBFS
   creates, and refused secrets and UC reads, the rule reports at least 4 distinct refused action types, any refused
   updatePermissions that names the principal itself, or at least 3 refused creates in at least 3 workspaces.
-  False positives: a user exploring a new workspace without the right grants; a misconfigured automation.
+benign_scenarios:
+  - scenario: A user exploring a new workspace without the grants they need, refused on several action types.
+    allowlist_hint: principal
+  - scenario: A misconfigured automation repeating refused creates across several workspaces.
+    allowlist_hint: principal
 mitre:
 - {taxonomy: Enterprise, tactic: Discovery, technique_id: T1069, technique: Permission Groups Discovery,
    sub_technique_id: T1069.003, sub_technique: Cloud Groups}

@@ -20,13 +20,18 @@
 # MAGIC       malicious insider enumerates available secrets in the environment. This detection
 # MAGIC       triggers when users list secret scopes and subsequently access a high number of
 # MAGIC       secrets, which may indicate secret discovery or credential harvesting attempts.
+# MAGIC       Adjust scopes_threshold and secrets_threshold for your environment.
 # MAGIC       Maps to MITRE ATT&CK TA0007 - Discovery - T1526 - Cloud Service Discovery.'
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0007.Discovery
 # MAGIC       - MITRE.T1526.Cloud_Service_Discovery
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: Adjust scopes_threshold and secrets_threshold to manage false positives for your environment. Real world testing shows this behavior is rare.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A secrets management tool that lists scopes and reads many secrets during a scheduled sync.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin who audits secret scopes and their keys during an access review.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_exposure
 # MAGIC     platform:

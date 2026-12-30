@@ -19,7 +19,11 @@
 # MAGIC     objective: Track password changes across user accounts to identify potentially
 # MAGIC       unauthorized credential resets, which could indicate account takeover attempts,
 # MAGIC       insider misuse, or lateral movement within the environment.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who changes their own password during routine rotation.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A helpdesk admin who resets a password for a locked-out user.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

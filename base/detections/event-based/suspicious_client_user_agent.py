@@ -29,15 +29,19 @@
 # MAGIC       agent on at least 5 external PAT logins. Client-credentials mints and service principal
 # MAGIC       logins are not judged by user agent here: curl and browser-like strings on them are
 # MAGIC       common in ordinary tooling and are not reported (cwdf_credential_new_network_and_client
-# MAGIC       covers a machine client that is new for its principal). False positives: a BI/ETL connector
-# MAGIC       or script that copies a browser user agent; the customer''s own red team or sanctioned
-# MAGIC       scans.'
+# MAGIC       covers a machine client that is new for its principal).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1595.Active_Scanning
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A BI or ETL connector, or a script, that sends a browser user agent on a personal
+# MAGIC         access token.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A sanctioned security scan that identifies itself with a known scanner user
+# MAGIC         agent.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     platform:

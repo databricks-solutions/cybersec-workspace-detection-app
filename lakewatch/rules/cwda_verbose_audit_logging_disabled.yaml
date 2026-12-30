@@ -9,6 +9,12 @@ category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Monitor configuration changes that disable verbose audit logs to detect attempts at reducing system visibility,
   which may signal attacker evasion, insider threat activity, or unauthorized configuration tampering.
+benign_scenarios:
+- scenario: An admin temporarily disabling verbose audit logging during a documented maintenance or troubleshooting
+    window.
+  allowlist_hint: principal
+- scenario: A provisioning tool that sets verbose audit logging to false while rebuilding a workspace from a template.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

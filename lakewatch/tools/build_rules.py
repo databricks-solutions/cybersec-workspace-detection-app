@@ -333,6 +333,8 @@ def build(root: Path = ROOT) -> dict[str, str]:
         if ip_col and ip_col != "src_ip":
             sql = sql.replace("al.src_ip = f.src_ip", f"al.src_ip = f.{ip_col}")
         det = read_dscc(root / "base" / "detections" / f"{spec['nb']}.py").get("detection", {})
+        if "benign_scenarios" not in det:
+            raise ValueError(f"{spec['nb']}: the dscc header needs benign_scenarios (a list, [] if none)")
         cols = [c for c in func.columns if c not in SKIP_CONTEXT]
         context = {c: f"{{{c}}}" for c in cols}
         actor = next((c for c in ACTOR_COLS if c in cols), None)
@@ -351,6 +353,8 @@ def build(root: Path = ROOT) -> dict[str, str]:
             "category": "Behavioral" if spec["kind"] == "agg" else "Static Signature",
             "fidelity": FIDELITY.get(str(det.get("fidelity", "low")).lower(), "FIDELITY_INVESTIGATIVE"),
             "objective": str(det.get("objective") or "").strip(),
+            # repository-only (deploy.py strips it): the notebook's benign scenarios, for analysts and the Genie Agent
+            "benign_scenarios": list(det.get("benign_scenarios") or []),
         }
         mitre = mitre_from(det.get("taxonomy") or [])
         if mitre:

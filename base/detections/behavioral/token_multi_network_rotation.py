@@ -23,23 +23,28 @@
 # MAGIC     description: One PAT or service principal credential authenticates from many networks
 # MAGIC       in one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks
 # MAGIC       new for that credential.
-# MAGIC     objective: 'A token lives in one place; a leaked one is replayed through proxy pools,
-# MAGIC       Tor, rotating hosting exits or several actors at once. Per credential (an external PAT''s
+# MAGIC     objective: A token lives in one place; a leaked one is replayed through proxy pools, Tor,
+# MAGIC       rotating hosting exits or several actors at once. Per credential (an external PAT's
 # MAGIC       tokenId, or a service principal -- its short-lived OAuth tokens count as the principal)
 # MAGIC       over successful authentications from public IPs in the run window, the rule reports
 # MAGIC       at least 10 distinct networks (an IPv4 /24, or an IPv6 /64), or at least 3 networks
 # MAGIC       the credential did not use in the 32 days before. Private addresses (IPv4 RFC 1918 and
 # MAGIC       CGNAT, IPv6 unique-local fc00::/7, link-local, loopback) do not count. Databricks platform
 # MAGIC       egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart
-# MAGIC       of the session rules, which see browser sessions. False positives: a credential shared
-# MAGIC       across CI runners in several clouds; a corporate egress pool spanning several /24s on
-# MAGIC       its first use.'
+# MAGIC       of the session rules, which see browser sessions.
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1090.Proxy
 # MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A credential shared across CI runners in several clouds, each with its own
+# MAGIC         address range.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A corporate egress pool spanning several /24 networks on a credential's first
+# MAGIC         use, which is tuned through the three-new-networks threshold rather than a principal
+# MAGIC         allow-list row, since that row would also hide a later replay of a stolen token.
+# MAGIC       allowlist_hint: none
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     platform:

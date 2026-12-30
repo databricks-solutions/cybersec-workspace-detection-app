@@ -22,20 +22,24 @@
 # MAGIC     name: Denied Privileged Action Burst
 # MAGIC     description: A burst of refused privileged or data actions by one principal -- many distinct
 # MAGIC       refused action types, a self-grant attempt, or failed creates across several workspaces.
-# MAGIC     objective: 'Permission probing with a stolen credential. An actor testing what a credential
+# MAGIC     objective: Permission probing with a stolen credential. An actor testing what a credential
 # MAGIC       can do fails across many action types; a real user fails on one thing and stops. Per
 # MAGIC       principal and source IP in the run window, over refused (status not 200/204/206) Unity
 # MAGIC       Catalog creates and grants, Delta Sharing creates, cluster, job, warehouse and DBFS
 # MAGIC       creates, and refused secrets and UC reads, the rule reports at least 4 distinct refused
 # MAGIC       action types, any refused updatePermissions that names the principal itself, or at least
-# MAGIC       3 refused creates in at least 3 workspaces. False positives: a user exploring a new
-# MAGIC       workspace without the right grants; a misconfigured automation.'
+# MAGIC       3 refused creates in at least 3 workspaces.
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1069.Permission_Groups_Discovery
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user exploring a new workspace without the grants they need, refused on
+# MAGIC         several action types.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A misconfigured automation repeating refused creates across several workspaces.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: access_attempt
 # MAGIC     platform:

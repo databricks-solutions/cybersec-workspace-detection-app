@@ -16,11 +16,17 @@ objective: >-
   to get past output redaction: an encoder (base64, base32, base16, base85, hex) applied to dbutils.secrets.get, directly
   or through the variable it was read into, or the secret split into characters, or a list-read-encode dump of scopes.
   Plain .encode('utf-8') on a secret (HMAC signing, request auth) is not an encoder and is not flagged. Only a hash of
-  the code is returned. False positives: platform engineering notebooks that test instance roles; a diagnostic script
-  that connects a socket and also runs a subprocess; a basic-auth header built by base64-encoding a bare secret.
-  subprocess on its own, and a socket connect on its own (a connectivity check), are not flagged. The rule runner's
-  own hourly runs (its generated notebook and runtime library, logged as commandText) are not reported; the same
+  the code is returned.
+  Subprocess on its own, and a socket connect on its own (a connectivity check), are not flagged. The rule runner's
+  own runs (its generated notebook and runtime library, logged as commandText) are not reported; the same
   text from any other identity is.
+benign_scenarios:
+  - scenario: A platform engineering notebook that tests whether instance roles can reach the metadata service.
+    allowlist_hint: principal
+  - scenario: A diagnostic script that opens a socket and also runs a subprocess.
+    allowlist_hint: principal
+  - scenario: A client integration that base64-encodes a bare secret to build a basic-auth header.
+    allowlist_hint: principal
 mitre:
 - {taxonomy: Enterprise, tactic: Credential Access, technique_id: T1552, technique: Unsecured Credentials,
    sub_technique_id: T1552.005, sub_technique: Cloud Instance Metadata API}

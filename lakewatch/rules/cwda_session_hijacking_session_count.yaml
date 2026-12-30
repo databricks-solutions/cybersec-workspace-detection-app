@@ -9,7 +9,12 @@ category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify suspicious reuse of authenticated sessions by tracking access patterns that involve multiple
   distinct public IP addresses or user agents within a 24-hour period, indicating potential session hijacking or
-  credential sharing.
+  credential sharing. JSESSION_ID needed for reliable tracking is redacted in the Databricks audit logs.
+benign_scenarios:
+- scenario: A user who works from a laptop and a phone on the same day.
+  allowlist_hint: principal
+- scenario: A user who connects from a corporate VPN exit and a home network in one day.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

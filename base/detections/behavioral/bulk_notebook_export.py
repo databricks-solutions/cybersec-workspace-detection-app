@@ -21,18 +21,20 @@
 # MAGIC       history using a per-user IQR-based fence (Q3 + iqr_multiplier * max(IQR,
 # MAGIC       iqr_floor)), so a user who never bulk-exports is flagged at a far lower volume
 # MAGIC       than an automated backup account. Self-exports (a principal reading files under
-# MAGIC       its own home directory, e.g. Databricks Apps deployment bundles) are excluded as
-# MAGIC       platform noise. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 -
+# MAGIC       its own home directory, e.g. Databricks Apps deployment bundles) are excluded.
+# MAGIC       Tune iqr_multiplier, iqr_floor, and no_baseline_threshold for your environment.
+# MAGIC       Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 -
 # MAGIC       Exfiltration Over Web Service.'
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1567.Exfiltration_Over_Web_Service
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: Automated backup, migration, or platform tooling that legitimately
-# MAGIC       exports many notebooks. Tune iqr_multiplier, iqr_floor, and no_baseline_threshold
-# MAGIC       for your environment. The per-user baseline and self-export exclusion remove the
-# MAGIC       most common sources of noise.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A scheduled backup or migration job that exports many notebooks in one day.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An engineer who bulk-exports a project folder before a laptop refresh or team move.
+# MAGIC       allowlist_hint: none
 # MAGIC     severity: high
 # MAGIC     consequence: data_exfiltration
 # MAGIC     platform:

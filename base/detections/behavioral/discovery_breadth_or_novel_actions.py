@@ -22,7 +22,7 @@
 # MAGIC     name: Discovery Breadth Or Novel Actions
 # MAGIC     description: One principal suddenly surveys many surfaces -- five or more discovery families
 # MAGIC       from a new source IP, or several discovery actions it has never performed.
-# MAGIC     objective: 'Reconnaissance after a credential is taken. An attacker with a new credential
+# MAGIC     objective: Reconnaissance after a credential is taken. An attacker with a new credential
 # MAGIC       surveys every surface in minutes (secrets, storage credentials and external locations,
 # MAGIC       connections, Unity Catalog metadata, Delta Sharing, query history and run output, repos
 # MAGIC       and git credentials, workspace export); a person or pipeline uses a narrow, repeating
@@ -32,14 +32,22 @@
 # MAGIC       actions the principal never performed in the 32 days before. Principals with no history
 # MAGIC       older than 7 days are skipped (everything is new to them); a sign-in older than 7 days
 # MAGIC       counts as history. Most read-only listing (users, clusters, jobs) leaves no audit row,
-# MAGIC       so the breadth here understates what an actor did. False positives: a new admin or platform
-# MAGIC       engineer, a newly granted service principal on its first real run, security tooling.'
+# MAGIC       so the breadth here understates what an actor did.
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1526.Cloud_Service_Discovery
 # MAGIC     - MITRE.T1619.Cloud_Storage_Object_Discovery
 # MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A new admin or platform engineer surveying workspace metadata while learning
+# MAGIC         the environment.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A newly granted service principal making its first run across several discovery
+# MAGIC         surfaces.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: Security tooling that inventories secrets, grants and metadata from a fixed
+# MAGIC         address.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: medium
 # MAGIC     consequence: reconnaissance
 # MAGIC     platform:

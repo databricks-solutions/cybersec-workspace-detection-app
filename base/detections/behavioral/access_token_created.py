@@ -21,11 +21,17 @@
 # MAGIC     objective: 'Identify potentially suspicious access token creation events by filtering
 # MAGIC       for: the `generateDbToken` action within the `accounts` service, tokens created
 # MAGIC       outside of known IP address and user agent baselines. Each token is reported with
-# MAGIC       its lifetime in hours and days; a token with no expiry is kept and labelled NO_EXPIRY,
-# MAGIC       the most dangerous case. This helps surface anomalous authentication
+# MAGIC       its lifetime in hours and days; a token with no expiry is kept and labelled NO_EXPIRY.
+# MAGIC       This helps surface anomalous authentication
 # MAGIC       behavior that may signify credential abuse, script-based automation, or unauthorized
 # MAGIC       access attempts.'
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A developer who creates a personal token from a new laptop, VPN exit, or browser.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A deployment pipeline that mints short-lived tokens from a fixed runner network.
+# MAGIC       allowlist_hint: src_ip
+# MAGIC     - scenario: An admin script that creates long-lived service tokens for a new integration.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_exposure
 # MAGIC     taxonomy:

@@ -37,17 +37,24 @@
 # MAGIC       tests count every source, but stay quiet for a routine exporter (at least 5 such days
 # MAGIC       of the 14 before) from an established network, one it has exported from on 3 or more
 # MAGIC       days. Browser user agents count as the browser product (edge, chrome, firefox, safari),
-# MAGIC       not the shared mozilla token; a null user agent never establishes a client. False positives:
-# MAGIC       an admin exporting a leaver''s folder, a deploy identity reading another user''s .env,
-# MAGIC       a new backup job; a CI runner whose client was used on fewer than 3 days before it moved
-# MAGIC       to new egress.'
+# MAGIC       not the shared mozilla token; a null user agent never establishes a client.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1213.Data_from_Information_Repositories
 # MAGIC     - MITRE.T1567.Exfiltration_Over_Web_Service
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An admin exporting several departing users' folders during offboarding.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A deploy identity reading a credential-shaped file, such as an env file, from
+# MAGIC         another user's home during a rollout.
+# MAGIC       allowlist_hint: principal+src_ip
+# MAGIC     - scenario: A new backup job that exports many home folders on its first run.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A CI runner that moves to new egress with a client it has used on fewer than
+# MAGIC         three days.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: data_exfiltration
 # MAGIC     platform:

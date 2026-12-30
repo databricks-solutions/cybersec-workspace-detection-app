@@ -36,14 +36,17 @@
 # MAGIC       hour or that IP is new for the principal (no successful action from it in the 32 days
 # MAGIC       before). Users behind a corporate proxy read from outside every day, so outside alone
 # MAGIC       is not enough. In-cluster reads come from cluster egress, so look for the actor''s IP
-# MAGIC       on the principal''s command or job activity. False positives: a new job that reads many
-# MAGIC       secrets on its first run; a secret-rotation or migration script.'
+# MAGIC       on the principal''s command or job activity.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     - MITRE.T1555.Credentials_from_Password_Stores
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A new job that reads many secrets on its first run.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A secret-rotation or migration script that reads many keys in one run.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_exposure
 # MAGIC     platform:

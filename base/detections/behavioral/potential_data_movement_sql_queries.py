@@ -26,7 +26,9 @@
 # MAGIC       - MITRE.T1537.Transfer_Data_to_Cloud_Account
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: normal user behavior that involves copying data.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An analyst who runs COPY INTO with a credential clause to load a partner file.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: data_exfiltration
 # MAGIC     platform:

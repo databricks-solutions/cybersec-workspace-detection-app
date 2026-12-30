@@ -19,7 +19,11 @@
 # MAGIC     objective: Monitor group membership changes to detect unauthorized removal of
 # MAGIC       users or service principals from access groups, which may indicate privilege
 # MAGIC       manipulation or attempts to disrupt access controls and auditing.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An offboarding process removing a departing employee or a retired service principal from its access groups.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An identity-provider group sync that drops principals who no longer belong to a group.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

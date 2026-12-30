@@ -244,6 +244,8 @@ def _wrap(text: str, width: int) -> list[str]:
 
 
 def notebook(rule: dict) -> str:
+    if "benign_scenarios" not in rule:
+        raise ValueError(f"{rule['rule_name']}: the rule needs benign_scenarios (a list, [] if none)")
     name, body = _name(rule), function_body(rule)
     marked = sub_tables(body, {t: f"@@{v}@@" for t, v in TABLE_VARS.items()})
     tables = sorted(t for t, v in TABLE_VARS.items() if f"@@{v}@@" in marked)
@@ -267,7 +269,7 @@ def notebook(rule: dict) -> str:
                 "taxonomy": [f"MITRE.{m['technique_id']}.{m['technique'].replace(' ', '_')}" for m in rule.get("mitre") or []],
                 "fidelity": FIDELITY.get(rule["fidelity"], "low"),
                 "category": "DETECTION",
-                "false_positives": "see objective",
+                "benign_scenarios": rule["benign_scenarios"],
                 "severity": rule["severity"].lower(),
                 "consequence": rule["annotations"]["consequence"],
                 "platform": ["databricks"],

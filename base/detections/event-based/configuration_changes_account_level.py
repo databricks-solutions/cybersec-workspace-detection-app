@@ -26,7 +26,11 @@
 # MAGIC       - MITRE.T1484.Domain_or_Tenant_Policy_Modification
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An account admin adjusting a routine account setting, such as a display or billing preference, during administration.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An identity or network team's scripted update to account IP access lists or network policies during a planned network change.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: configuration_change
 # MAGIC     platform:

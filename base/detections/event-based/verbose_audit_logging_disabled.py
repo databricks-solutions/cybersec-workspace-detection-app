@@ -20,7 +20,11 @@
 # MAGIC     objective: Monitor configuration changes that disable verbose audit logs to detect
 # MAGIC       attempts at reducing system visibility, which may signal attacker evasion, insider
 # MAGIC       threat activity, or unauthorized configuration tampering.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An admin temporarily disabling verbose audit logging during a documented maintenance or troubleshooting window.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A provisioning tool that sets verbose audit logging to false while rebuilding a workspace from a template.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: control_weakened
 # MAGIC     taxonomy:

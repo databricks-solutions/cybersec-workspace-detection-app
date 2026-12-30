@@ -12,6 +12,9 @@ objective: Identify potentially suspicious SQL queries that use COPY INTO comman
   of using secure, pre-configured storage credentials. These queries could indicate attempts to exfiltrate data
   to external locations using embedded credentials in SQL statements. Maps to MITRE ATT&CK TA0010 - Exfiltration
   - T1537 - Transfer Data to Cloud Account.
+benign_scenarios:
+- scenario: An analyst who runs COPY INTO with a credential clause to load a partner file.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Exfiltration

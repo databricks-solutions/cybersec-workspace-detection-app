@@ -12,6 +12,11 @@ objective: Identify potentially suspicious data movement activities where explic
   instead of using existing secure configurations. These operations could indicate data exfiltration attempts or
   unauthorized data movement to external cloud accounts. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1537 - Transfer
   Data to Cloud Account.
+benign_scenarios:
+- scenario: A data engineer who creates a storage credential or external location for a new project.
+  allowlist_hint: principal
+- scenario: An admin who mounts a storage path or sets up a federated catalog connection during platform setup.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Exfiltration

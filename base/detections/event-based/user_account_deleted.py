@@ -19,7 +19,11 @@
 # MAGIC     objective: Monitor user deletions to detect potential insider threats or unauthorized
 # MAGIC       administrative actions that could be used to erase accounts and disrupt auditing
 # MAGIC       or accountability.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An HR or identity-provider deprovisioning job removing the account of a departed employee.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An administrator deleting a duplicate or test account created during setup.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

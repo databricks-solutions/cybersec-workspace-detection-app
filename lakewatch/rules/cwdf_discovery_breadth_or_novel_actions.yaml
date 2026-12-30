@@ -15,8 +15,14 @@ objective: >-
   non-browser clients -- at least 3 discovery actions the principal never performed in the 32 days before.
   Principals with no history older than 7 days are skipped (everything is new to them); a sign-in older than 7 days
   counts as history. Most read-only listing (users, clusters,
-  jobs) leaves no audit row, so the breadth here understates what an actor did. False positives: a new admin or
-  platform engineer, a newly granted service principal on its first real run, security tooling.
+  jobs) leaves no audit row, so the breadth here understates what an actor did.
+benign_scenarios:
+  - scenario: A new admin or platform engineer surveying workspace metadata while learning the environment.
+    allowlist_hint: principal
+  - scenario: A newly granted service principal making its first run across several discovery surfaces.
+    allowlist_hint: principal
+  - scenario: Security tooling that inventories secrets, grants and metadata from a fixed address.
+    allowlist_hint: src_ip
 mitre:
 - {taxonomy: Enterprise, tactic: Discovery, technique_id: T1526, technique: Cloud Service Discovery}
 - {taxonomy: Enterprise, tactic: Discovery, technique_id: T1619, technique: Cloud Storage Object Discovery}

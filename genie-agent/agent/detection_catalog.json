@@ -7,7 +7,7 @@
       "source_notebook": "base/detections/behavioral/api_cluster_privileged_or_ephemeral.py",
       "category": "behavioral",
       "description": "A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation created by a service principal or from a public address, literal storage keys -- or created and permanently deleted within the hour.",
-      "objective": "Actors create their own compute to reach the cloud role behind an instance profile (then the metadata service), to escape Unity Catalog isolation, or to run a tool briefly and erase it. Per principal and source IP in the run window, over clusters create/edit by any client (Databricks' own services, a service principal creating clusters from a private source with the platform user agent, are excluded; a user agent alone never excludes), the rule reports at least 3 distinct instance profiles, a cluster with data_security_mode NONE when its creator is a service principal or its source address is not private (a human's no-isolation cluster from a private address is routine and is not reported; a create with no source address is reported, since the address cannot be judged private), a storage credential in spark_conf given as a literal value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*, fs.s3a.secret.key, fs.s3a.access.key, the Google service-account private key; each key is judged on its own, so a secret-scope reference on another key does not hide it), or a cluster permanently deleted within 60 minutes of its creation. Job clusters are not created this way and drop out by design. Instance profiles are AWS; Azure and GCP equivalents are not covered. False positives: Terraform or platform automation creating clusters (add them to the allow-list table); service principals and public-address users on workspaces that still create no-isolation clusters routinely.",
+      "objective": "Actors create their own compute to reach the cloud role behind an instance profile (then the metadata service), to escape Unity Catalog isolation, or to run a tool briefly and erase it. Per principal and source IP in the run window, over clusters create/edit by any client (Databricks' own services, a service principal creating clusters from a private source with the platform user agent, are excluded; a user agent alone never excludes), the rule reports at least 3 distinct instance profiles, a cluster with data_security_mode NONE when its creator is a service principal or its source address is not private (a human's no-isolation cluster from a private address is routine and is not reported; a create with no source address is reported, since the address cannot be judged private), a storage credential in spark_conf given as a literal value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*, fs.s3a.secret.key, fs.s3a.access.key, the Google service-account private key; each key is judged on its own, so a secret-scope reference on another key does not hide it), or a cluster permanently deleted within 60 minutes of its creation. Job clusters are not created this way and drop out by design. Instance profiles are AWS; Azure and GCP equivalents are not covered. Platform automation that creates clusters is tuned in the allow-list table.",
       "severity": "high",
       "consequence": "code_execution",
       "impact": "High",
@@ -16,7 +16,21 @@
         "MITRE.T1078.Valid_Accounts",
         "MITRE.T1578.Modify_Cloud_Compute_Infrastructure"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "Terraform or platform automation that creates clusters as part of provisioning.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A service principal that creates no-isolation clusters routinely on a workspace that still allows them.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A user on a public address who creates no-isolation clusters routinely on a workspace that still allows them.",
+          "allowlist_hint": "principal+src_ip"
+        }
+      ],
+      "false_positives": "Terraform or platform automation that creates clusters as part of provisioning.; A service principal that creates no-isolation clusters routinely on a workspace that still allows them.; A user on a public address who creates no-isolation clusters routinely on a workspace that still allows them.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -30,7 +44,7 @@
       "source_notebook": "base/detections/behavioral/access_token_created.py",
       "category": "behavioral",
       "description": "Detects access tokens created from unknown IPs or user agents. Tokens with no expiry (null, zero or negative tokenExpirationTime) are kept and labelled NO_EXPIRY.",
-      "objective": "Identify potentially suspicious access token creation events by filtering for: the `generateDbToken` action within the `accounts` service, tokens created outside of known IP address and user agent baselines. Each token is reported with its lifetime in hours and days; a token with no expiry is kept and labelled NO_EXPIRY, the most dangerous case. This helps surface anomalous authentication behavior that may signify credential abuse, script-based automation, or unauthorized access attempts.",
+      "objective": "Identify potentially suspicious access token creation events by filtering for: the `generateDbToken` action within the `accounts` service, tokens created outside of known IP address and user agent baselines. Each token is reported with its lifetime in hours and days; a token with no expiry is kept and labelled NO_EXPIRY. This helps surface anomalous authentication behavior that may signify credential abuse, script-based automation, or unauthorized access attempts.",
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
@@ -38,7 +52,21 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A developer who creates a personal token from a new laptop, VPN exit, or browser.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A deployment pipeline that mints short-lived tokens from a fixed runner network.",
+          "allowlist_hint": "src_ip"
+        },
+        {
+          "scenario": "An admin script that creates long-lived service tokens for a new integration.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A developer who creates a personal token from a new laptop, VPN exit, or browser.; A deployment pipeline that mints short-lived tokens from a fixed runner network.; An admin script that creates long-lived service tokens for a new integration.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -60,7 +88,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who revokes their own token while rotating credentials.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin who revokes a departing user's tokens during offboarding.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who revokes their own token while rotating credentials.; An admin who revokes a departing user's tokens during offboarding.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -74,7 +112,7 @@
       "source_notebook": "base/detections/behavioral/anomalous_credential_minting.py",
       "category": "behavioral",
       "description": "A credential is minted anomalously -- a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own PAT from a script (reported only with another reason and only when the token lasts at least a day), a token with no or very long expiry (reported only with another reason), or a PAT first used from a different IP new to the account within 72 hours of being minted. The known gap is that a service principal minting its own sub-day token with a script is not reported, even from a new network, because the minter sets the lifetime.",
-      "objective": "Persistence and session-to-token pivots. In the run window the rule reports: generateDbToken or servicePrincipalCredentials create from an IP the creator did not use in the 32 days before (any accounts event from that IP counts as use); a service principal minting its own PAT from a script, reported only when the token lasts at least 1 day and the mint has another reason (for example a new IP); a PAT with no expiry or a lifetime above 90 days, reported only when the mint has another reason (for example a new IP); and an external PAT whose use in the window comes from an IP with no sign-in in the account in the 32 days before, when that PAT was minted from a different IP in the 72 hours before the use (tokenHash of generateDbToken equals tokenId of tokenLogin). Not reported: a lone long-or-no-expiry mint is no longer reported on its own, and a lone service principal self-mint script is not reported on its own. Known gap: a service principal minting its own sub-day token with a script is not reported, even from a new network, because the minter sets the lifetime. False positives: a user who mints in the browser and pastes the token into CI or a SaaS connector; a creator travelling; Terraform or CI identities that mint tokens (add them to the allow-list table).",
+      "objective": "Persistence and session-to-token pivots. In the run window the rule reports: generateDbToken or servicePrincipalCredentials create from an IP the creator did not use in the 32 days before (any accounts event from that IP counts as use); a service principal minting its own PAT from a script, reported only when the token lasts at least 1 day and the mint has another reason (for example a new IP); a PAT with no expiry or a lifetime above 90 days, reported only when the mint has another reason (for example a new IP); and an external PAT whose use in the window comes from an IP with no sign-in in the account in the 32 days before, when that PAT was minted from a different IP in the 72 hours before the use (tokenHash of generateDbToken equals tokenId of tokenLogin). Not reported: a lone long-or-no-expiry mint is no longer reported on its own, and a lone service principal self-mint script is not reported on its own. Known gap: a service principal minting its own sub-day token with a script is not reported, even from a new network, because the minter sets the lifetime. Identities that mint tokens by design, such as Terraform or CI, are tuned in the allow-list table.",
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
@@ -83,7 +121,21 @@
         "MITRE.T1098.Account_Manipulation",
         "MITRE.T1550.Use_Alternate_Authentication_Material"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who mints a token in the browser and pastes it into CI or a SaaS connector.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A creator who mints a token from a hotel or airport network while travelling.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A Terraform or CI identity that mints tokens as part of provisioning.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who mints a token in the browser and pastes it into CI or a SaaS connector.; A creator who mints a token from a hotel or airport network while travelling.; A Terraform or CI identity that mints tokens as part of provisioning.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -97,7 +149,7 @@
       "source_notebook": "base/detections/behavioral/bulk_notebook_export.py",
       "category": "behavioral",
       "description": "Detects when a principal exports an anomalously high number of distinct notebooks in a single day relative to their own historical baseline, which may indicate bulk source-code exfiltration.",
-      "objective": "Identify potential intellectual property or source-code exfiltration through bulk notebook exports. Each principal is measured against their own history using a per-user IQR-based fence (Q3 + iqr_multiplier * max(IQR, iqr_floor)), so a user who never bulk-exports is flagged at a far lower volume than an automated backup account. Self-exports (a principal reading files under its own home directory, e.g. Databricks Apps deployment bundles) are excluded as platform noise. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 - Exfiltration Over Web Service.",
+      "objective": "Identify potential intellectual property or source-code exfiltration through bulk notebook exports. Each principal is measured against their own history using a per-user IQR-based fence (Q3 + iqr_multiplier * max(IQR, iqr_floor)), so a user who never bulk-exports is flagged at a far lower volume than an automated backup account. Self-exports (a principal reading files under its own home directory, e.g. Databricks Apps deployment bundles) are excluded. Tune iqr_multiplier, iqr_floor, and no_baseline_threshold for your environment. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 - Exfiltration Over Web Service.",
       "severity": "high",
       "consequence": "data_exfiltration",
       "impact": "High",
@@ -106,7 +158,17 @@
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1567.Exfiltration_Over_Web_Service"
       ],
-      "false_positives": "Automated backup, migration, or platform tooling that legitimately exports many notebooks. Tune iqr_multiplier, iqr_floor, and no_baseline_threshold for your environment. The per-user baseline and self-export exclusion remove the most common sources of noise.",
+      "benign_scenarios": [
+        {
+          "scenario": "A scheduled backup or migration job that exports many notebooks in one day.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An engineer who bulk-exports a project folder before a laptop refresh or team move.",
+          "allowlist_hint": "none"
+        }
+      ],
+      "false_positives": "A scheduled backup or migration job that exports many notebooks in one day.; An engineer who bulk-exports a project folder before a laptop refresh or team move.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -120,7 +182,7 @@
       "source_notebook": "base/detections/behavioral/command_execution_api_public_ip.py",
       "category": "behavioral",
       "description": "Remote command execution through the Command Execution API (1.2) from a public IP by a principal and IP with no such history.",
-      "objective": "The Command Execution API (1.2) runs arbitrary code on an existing cluster without creating a notebook or job; actors use it to dump secrets in the cluster, steal instance credentials, mine on production clusters and pivot. Legitimate use is rare and comes from IDE plugins or legacy orchestration on stable IPs. The rule reports commandExecute calls in the run window from a public IP that is not Databricks platform egress, where the (principal, IP) pair has no commandExecute in the 32 days before. Needs verbose audit logging for the command text, but the call itself is logged either way. False positives: a developer's IDE plugin from a new network; a new orchestration host.",
+      "objective": "The Command Execution API (1.2) runs arbitrary code on an existing cluster without creating a notebook or job; actors use it to dump secrets in the cluster, steal instance credentials, mine on production clusters and pivot. Legitimate use is rare and comes from IDE plugins or legacy orchestration on stable IPs. The rule reports commandExecute calls in the run window from a public IP that is not Databricks platform egress, where the (principal, IP) pair has no commandExecute in the 32 days before. Needs verbose audit logging for the command text, but the call itself is logged either way.",
       "severity": "high",
       "consequence": "code_execution",
       "impact": "High",
@@ -129,7 +191,17 @@
         "MITRE.T1059.Command_and_Scripting_Interpreter",
         "MITRE.T1651.Cloud_Administration_Command"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A developer's IDE plugin running commands from a new network.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A new orchestration host running commands for a legacy pipeline.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A developer's IDE plugin running commands from a new network.; A new orchestration host running commands for a legacy pipeline.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -143,7 +215,7 @@
       "source_notebook": "base/detections/behavioral/credential_new_network_and_client.py",
       "category": "behavioral",
       "description": "An external credential (personal access token or service principal OAuth secret) is used from a network and a client family that this credential has never used.",
-      "objective": "Leaked-credential replay. A successful external PAT login (tokenLogin, API_EXT_PAT_TOKEN) or a service principal OAuth or Entra authentication (mintOAuthToken, oidcTokenAuthorization, aadTokenLogin, workspace/accountInHouseOAuthClientAuthentication) arrives from a public network (an IPv4 /24, or an IPv6 /64) that is absent from that credential's history in the 30 days before, AND with a user-agent family (the product name without its version; for browser and PowerShell user agents, the browser product or powershell) that the credential has not used often in those 30 days. A family is known once the credential used it at least 5 times, or at least twice and on 5% or more of its logins; one use never makes a family known, so one stray curl call does not make curl known. A null user agent is its own family and is never known. A replayed token moves to a new host and a new tool (curl, python-requests, Python-urllib, Go-http-client) at the same time; an owner who changes network usually keeps the client, and an SDK upgrade changes the version, not the family. Requires both conditions and at least 3 days of history for the credential; logins from private addresses (IPv4 RFC 1918 and CGNAT, IPv6 fc00::/7, fe80::/10, ::1) count toward that history and toward known clients, but never make a network known. Brand-new credentials are out of scope (see the dormant and minting rules). False positives: an owner who moves to a new network and a new tool on the same day; a CI system migrated to new runners with a different client; a service principal with no user agent that moves to new egress.",
+      "objective": "Leaked-credential replay. A successful external PAT login (tokenLogin, API_EXT_PAT_TOKEN) or a service principal OAuth or Entra authentication (mintOAuthToken, oidcTokenAuthorization, aadTokenLogin, workspace/accountInHouseOAuthClientAuthentication) arrives from a public network (an IPv4 /24, or an IPv6 /64) that is absent from that credential's history in the 30 days before, AND with a user-agent family (the product name without its version; for browser and PowerShell user agents, the browser product or powershell) that the credential has not used often in those 30 days. A family is known once the credential used it at least 5 times, or at least twice and on 5% or more of its logins; one use never makes a family known, so one stray curl call does not make curl known. A null user agent is its own family and is never known. A replayed token moves to a new host and a new tool (curl, python-requests, Python-urllib, Go-http-client) at the same time; an owner who changes network usually keeps the client, and an SDK upgrade changes the version, not the family. Requires both conditions and at least 3 days of history for the credential; logins from private addresses (IPv4 RFC 1918 and CGNAT, IPv6 fc00::/7, fe80::/10, ::1) count toward that history and toward known clients, but never make a network known. Brand-new credentials are out of scope (see the dormant and minting rules).",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -152,7 +224,21 @@
         "MITRE.T1078.Valid_Accounts",
         "MITRE.T1550.Use_Alternate_Authentication_Material"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "An owner who moves to a new network and starts using a new tool on the same day.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A CI system migrated to new runners that use a different client.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A service principal with no user agent that moves to new egress.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An owner who moves to a new network and starts using a new tool on the same day.; A CI system migrated to new runners that use a different client.; A service principal with no user agent that moves to new egress.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -166,7 +252,7 @@
       "source_notebook": "base/detections/behavioral/credential_pivot_same_source.py",
       "category": "behavioral",
       "description": "After a token is revoked, the IP that used it authenticates again -- with the revoked token itself, or with another credential it had not used from that IP before the revocation. The harvest arm (a credential first used from the IP that just read a secret or exported a credential file) is held back and not reported; see the objective.",
-      "objective": "Checks containment after a revokeDbToken. In the run window the rule reports, after a revokeDbToken, an authentication from an IP that had used the revoked token, where the credential is the revoked token itself, or a different credential that had not authenticated from that IP before the revocation. The harvest arm (the first authentication of a credential from a public IP where, in the 15 minutes before, a different principal read a secret or exported a credential-shaped file) is held back: it is not reported until a shared-egress test from auth history and a CI allow-list exist. The after-revoke arm skips shared NAT and egress: an IP that 5 or more principals (other than the revoked token's own owner) had authenticated from at least 7 days before the revocation is not reported there, so a user behind a corporate NAT is not flagged. Principals who only started using the IP shortly before the revocation do not make it shared. Platform egress IPs are excluded (every job of a workspace shares them). False positives: pipelines rotating between two tokens; a new hire's first login from a small shared office IP after a revocation.",
+      "objective": "Checks containment after a revokeDbToken. In the run window the rule reports, after a revokeDbToken, an authentication from an IP that had used the revoked token, where the credential is the revoked token itself, or a different credential that had not authenticated from that IP before the revocation. The harvest arm (the first authentication of a credential from a public IP where, in the 15 minutes before, a different principal read a secret or exported a credential-shaped file) is held back: it is not reported until a shared-egress test from auth history and a CI allow-list exist. The after-revoke arm skips shared NAT and egress: an IP that 5 or more principals (other than the revoked token's own owner) had authenticated from at least 7 days before the revocation is not reported there, so a user behind a corporate NAT is not flagged. Principals who only started using the IP shortly before the revocation do not make it shared. Platform egress IPs are excluded (every job of a workspace shares them).",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -175,7 +261,17 @@
         "MITRE.T1550.Use_Alternate_Authentication_Material",
         "MITRE.T1552.Unsecured_Credentials"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A pipeline that rotates between two tokens and authenticates from the same host after a revocation.",
+          "allowlist_hint": "principal+src_ip"
+        },
+        {
+          "scenario": "A new hire whose first login comes from a small shared office address after a revocation.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A pipeline that rotates between two tokens and authenticates from the same host after a revocation.; A new hire whose first login comes from a small shared office address after a revocation.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -189,7 +285,7 @@
       "source_notebook": "base/detections/behavioral/denied_privileged_action_burst.py",
       "category": "behavioral",
       "description": "A burst of refused privileged or data actions by one principal -- many distinct refused action types, a self-grant attempt, or failed creates across several workspaces.",
-      "objective": "Permission probing with a stolen credential. An actor testing what a credential can do fails across many action types; a real user fails on one thing and stops. Per principal and source IP in the run window, over refused (status not 200/204/206) Unity Catalog creates and grants, Delta Sharing creates, cluster, job, warehouse and DBFS creates, and refused secrets and UC reads, the rule reports at least 4 distinct refused action types, any refused updatePermissions that names the principal itself, or at least 3 refused creates in at least 3 workspaces. False positives: a user exploring a new workspace without the right grants; a misconfigured automation.",
+      "objective": "Permission probing with a stolen credential. An actor testing what a credential can do fails across many action types; a real user fails on one thing and stops. Per principal and source IP in the run window, over refused (status not 200/204/206) Unity Catalog creates and grants, Delta Sharing creates, cluster, job, warehouse and DBFS creates, and refused secrets and UC reads, the rule reports at least 4 distinct refused action types, any refused updatePermissions that names the principal itself, or at least 3 refused creates in at least 3 workspaces.",
       "severity": "medium",
       "consequence": "access_attempt",
       "impact": "Medium",
@@ -198,7 +294,17 @@
         "MITRE.T1069.Permission_Groups_Discovery",
         "MITRE.T1098.Account_Manipulation"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A user exploring a new workspace without the grants they need, refused on several action types.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A misconfigured automation repeating refused creates across several workspaces.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user exploring a new workspace without the grants they need, refused on several action types.; A misconfigured automation repeating refused creates across several workspaces.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -212,7 +318,7 @@
       "source_notebook": "base/detections/behavioral/discovery_breadth_or_novel_actions.py",
       "category": "behavioral",
       "description": "One principal suddenly surveys many surfaces -- five or more discovery families from a new source IP, or several discovery actions it has never performed.",
-      "objective": "Reconnaissance after a credential is taken. An attacker with a new credential surveys every surface in minutes (secrets, storage credentials and external locations, connections, Unity Catalog metadata, Delta Sharing, query history and run output, repos and git credentials, workspace export); a person or pipeline uses a narrow, repeating set. Per principal and source IP in the run window the rule reports either at least 5 discovery families from a public IP the principal did not sign in from in the 32 days before, or -- for service principals and non-browser clients -- at least 3 discovery actions the principal never performed in the 32 days before. Principals with no history older than 7 days are skipped (everything is new to them); a sign-in older than 7 days counts as history. Most read-only listing (users, clusters, jobs) leaves no audit row, so the breadth here understates what an actor did. False positives: a new admin or platform engineer, a newly granted service principal on its first real run, security tooling.",
+      "objective": "Reconnaissance after a credential is taken. An attacker with a new credential surveys every surface in minutes (secrets, storage credentials and external locations, connections, Unity Catalog metadata, Delta Sharing, query history and run output, repos and git credentials, workspace export); a person or pipeline uses a narrow, repeating set. Per principal and source IP in the run window the rule reports either at least 5 discovery families from a public IP the principal did not sign in from in the 32 days before, or -- for service principals and non-browser clients -- at least 3 discovery actions the principal never performed in the 32 days before. Principals with no history older than 7 days are skipped (everything is new to them); a sign-in older than 7 days counts as history. Most read-only listing (users, clusters, jobs) leaves no audit row, so the breadth here understates what an actor did.",
       "severity": "medium",
       "consequence": "reconnaissance",
       "impact": "Medium",
@@ -221,7 +327,21 @@
         "MITRE.T1526.Cloud_Service_Discovery",
         "MITRE.T1619.Cloud_Storage_Object_Discovery"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A new admin or platform engineer surveying workspace metadata while learning the environment.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A newly granted service principal making its first run across several discovery surfaces.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "Security tooling that inventories secrets, grants and metadata from a fixed address.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A new admin or platform engineer surveying workspace metadata while learning the environment.; A newly granted service principal making its first run across several discovery surfaces.; Security tooling that inventories secrets, grants and metadata from a fixed address.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -235,7 +355,7 @@
       "source_notebook": "base/detections/behavioral/dormant_credential_reactivation.py",
       "category": "behavioral",
       "description": "A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP.",
-      "objective": "Leaked credentials are often old ones -- forgotten CI tokens, departed users, idle integration service principals -- that the owner stopped using long before an actor found them. Daily, for each external PAT (tokenId) and each service principal (OAuth tokens count as their principal) that authenticated successfully from a public IP in the run window, the rule finds its previous successful authentication in the year before and reports an idle gap of at least 30 days for a PAT or 90 days for a service principal, and whether the IP was seen for that credential before. A credential never used before is out of scope (see cwdf_anomalous_credential_minting). False positives: seasonal or quarterly jobs, re-enabled integrations.",
+      "objective": "Leaked credentials are often old ones -- forgotten CI tokens, departed users, idle integration service principals -- that the owner stopped using long before an actor found them. For each external PAT (tokenId) and each service principal (OAuth tokens count as their principal) that authenticated successfully from a public IP in the run window, the rule finds its previous successful authentication in the year before and reports an idle gap of at least 30 days for a PAT or 90 days for a service principal, and whether the IP was seen for that credential before. A credential never used before is out of scope (see cwdf_anomalous_credential_minting).",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -243,7 +363,17 @@
       "taxonomy": [
         "MITRE.T1078.Valid_Accounts"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A seasonal or quarterly job that runs again after a long idle period.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An integration that was switched off and later switched back on, reusing its existing credential.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A seasonal or quarterly job that runs again after a long idle period.; An integration that was switched off and later switched back on, reusing its existing credential.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -257,7 +387,7 @@
       "source_notebook": "base/detections/behavioral/encoded_command_execution.py",
       "category": "behavioral",
       "description": "Detects SQL statements or notebook commands that use encoding/decoding functions (UNHEX, xxd, base64) to obfuscate and execute arbitrary commands. Attackers embed hex- or base64-encoded payloads inside SQL or shell expressions to evade content-based controls. It does not see encoding or decoding done through a variable or across cells, where no single statement or command holds the payload.",
-      "objective": "Identify SQL or notebook commands that contain encoded payloads decoded at runtime \u2014 a classic command-injection obfuscation technique observed in Databricks pen tests and red-team exercises. Encoded commands are used to hide curl exfiltration, reverse shells, and credential harvesting from plain-text keyword detections. Maps to MITRE ATT&CK TA0005 - Defense Evasion - T1027 - Obfuscated Files or Information, and TA0002 - Execution - T1059 - Command and Scripting Interpreter.",
+      "objective": "Identify SQL or notebook commands that contain encoded payloads decoded at runtime \u2014 a classic command-injection obfuscation technique. Encoded commands are used to hide curl exfiltration, reverse shells, and credential harvesting from plain-text keyword detections. Maps to MITRE ATT&CK TA0005 - Defense Evasion - T1027 - Obfuscated Files or Information, and TA0002 - Execution - T1059 - Command and Scripting Interpreter. Review STATEMENT_TEXT for context before escalating.",
       "severity": "high",
       "consequence": "code_execution",
       "impact": "High",
@@ -268,7 +398,21 @@
         "MITRE.TA0002.Execution",
         "MITRE.T1059.Command_and_Scripting_Interpreter"
       ],
-      "false_positives": "legitimate data-engineering use of UNHEX for binary data processing, developer testing of encoding functions, or hex literals in data migration scripts. Review STATEMENT_TEXT for context before escalating.",
+      "benign_scenarios": [
+        {
+          "scenario": "A data engineer who uses UNHEX to decode binary columns in a processing job.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A developer testing encoding functions in a notebook or SQL editor.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A data migration script that writes hex literals into SQL statements.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A data engineer who uses UNHEX to decode binary columns in a processing job.; A developer testing encoding functions in a notebook or SQL editor.; A data migration script that writes hex literals into SQL statements.",
       "source_tables": [
         "system.access.audit",
         "system.query.history"
@@ -291,7 +435,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An identity-provider sync job that creates groups for new teams.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin who creates a group to grant a new project access.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An identity-provider sync job that creates groups for new teams.; An admin who creates a group to grant a new project access.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -305,7 +459,7 @@
       "source_notebook": "base/detections/behavioral/identity_provisioning_anomaly.py",
       "category": "behavioral",
       "description": "An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login or as an application (an IP new to the account is a reason only alongside one of those), or added, re-enabled or made admin by an API client.",
-      "objective": "Persistence through identities. Actors with tenant-level IdP access auto-create their applications in workspaces; actors with an admin token add or re-enable identities. The rule reports, in the run window: just-in-time provisioning (accounts add, endpoint autoUserCreation) tied to a refused sign-in of the same request, or whose target is an application (UUID) rather than a person. A just-in-time provisioning from a source IP with no successful sign-in in the account in the 32 days before is reported only with one of those reasons; on its own, a first SSO sign-in from a new IP is routine and is not reported. SCIM adds and updates, user reactivation, workspace or SQL entitlement changes, or admins-group adds made by a non-browser client are reported as well. False positives: the IdP SCIM connector and Terraform (exclude their principals), a bulk onboarding through the API.",
+      "objective": "Persistence through identities. Actors with tenant-level IdP access auto-create their applications in workspaces; actors with an admin token add or re-enable identities. The rule reports, in the run window: just-in-time provisioning (accounts add, endpoint autoUserCreation) tied to a refused sign-in of the same request, or whose target is an application (UUID) rather than a person. A just-in-time provisioning from a source IP with no successful sign-in in the account in the 32 days before is reported only with one of those reasons; on its own, a first SSO sign-in from a new IP is routine and is not reported. SCIM adds and updates, user reactivation, workspace or SQL entitlement changes, or admins-group adds made by a non-browser client are reported as well. The IdP SCIM connector and Terraform are tuned by principal in the allow-list table.",
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
@@ -314,7 +468,21 @@
         "MITRE.T1136.Create_Account",
         "MITRE.T1098.Account_Manipulation"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "The IdP SCIM connector adding or updating users as part of directory sync.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "Terraform adding or re-enabling identities during provisioning.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A bulk onboarding script calling the account API to create many users at once.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "The IdP SCIM connector adding or updating users as part of directory sync.; Terraform adding or re-enabling identities during provisioning.; A bulk onboarding script calling the account API to create many users at once.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -336,7 +504,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who enrolls a new security key or phone after replacing a device.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin who enrolls keys for a new hire during onboarding.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who enrolls a new security key or phone after replacing a device.; An admin who enrolls keys for a new hire during onboarding.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -358,7 +536,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who removes an old or lost security key when replacing a device.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin who removes a departing user's keys during offboarding.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who removes an old or lost security key when replacing a device.; An admin who removes a departing user's keys during offboarding.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -380,7 +568,21 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A break-glass admin who signs in with a password when the SSO provider is down.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A service principal or automation job that authenticates with a certificate or JWT.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A CLI or API client on a fixed office network that logs in without the browser SSO flow.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A break-glass admin who signs in with a password when the SSO provider is down.; A service principal or automation job that authenticates with a certificate or JWT.; A CLI or API client on a fixed office network that logs in without the browser SSO flow.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -394,7 +596,7 @@
       "source_notebook": "base/detections/behavioral/one_new_ip_many_principals.py",
       "category": "behavioral",
       "description": "A public network (an IPv4 /24, or an IPv6 /64) with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in.",
-      "objective": "Credential-dump replay and token-pool validation. Owners do not share a hosting IP with each other's tokens; an actor holding a batch of leaked credentials does. The rule takes successful token and OAuth sign-ins (tokenLogin except cluster-internal PATs, oidcTokenAuthorization, mintOAuthToken, aadTokenLogin, in-house OAuth client authentication) from public addresses, keeps each network (an IPv4 /24, or an IPv6 /64) active in the run window whose first sign-in in the last 24 hours had no sign-in from that network in the 30 days before, and counts everything since that first sign-in, so waves hours apart add up. A principal counts toward the principal arm only with a client family that is not known for it: a family is known when the principal used it on 3 or more distinct days between 30 and 3 days before the network's first sign-in, from any address (an app host, CI runner or SaaS integration that moves to fresh cloud egress keeps its client; the last 3 days do not count, so an actor's own sign-ins from its first new network cannot vouch for its tool on the next one). A null user agent is never a known client. The alert reports a network that signed in as at least 3 distinct principals (oauth_passthrough is not one) or reached at least 5 workspaces, counting every principal's sign-ins (the reasons column says which). Many such waves are validation only (a sign-in and nothing else): the alert is still the start of the incident. Allow-list principal entries drop that principal's sign-ins before counting. False positives: a new corporate NAT or VPN exit, a newly connected SaaS integration (ETL, BI or monitoring vendor) or new CI runners; each fires for up to 24 hours and then becomes history.",
+      "objective": "Credential-dump replay and token-pool validation. Owners do not share a hosting IP with each other's tokens; an actor holding a batch of leaked credentials does. The rule takes successful token and OAuth sign-ins (tokenLogin except cluster-internal PATs, oidcTokenAuthorization, mintOAuthToken, aadTokenLogin, in-house OAuth client authentication) from public addresses, keeps each network (an IPv4 /24, or an IPv6 /64) active in the run window whose first sign-in in the last 24 hours had no sign-in from that network in the 30 days before, and counts everything since that first sign-in, so waves hours apart add up. A principal counts toward the principal arm only with a client family that is not known for it: a family is known when the principal used it on 3 or more distinct days between 30 and 3 days before the network's first sign-in, from any address (an app host, CI runner or SaaS integration that moves to fresh cloud egress keeps its client; the last 3 days do not count, so an actor's own sign-ins from its first new network cannot vouch for its tool on the next one). A null user agent is never a known client. The alert reports a network that signed in as at least 3 distinct principals (oauth_passthrough is not one) or reached at least 5 workspaces, counting every principal's sign-ins (the reasons column says which). Many such waves are validation only (a sign-in and nothing else): the alert is still the start of an investigation. Allow-list principal entries drop that principal's sign-ins before counting.",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -403,7 +605,21 @@
         "MITRE.T1078.Valid_Accounts",
         "MITRE.T1110.Brute_Force"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A new corporate NAT or VPN exit that several users reach with a client they have not used before.",
+          "allowlist_hint": "src_ip"
+        },
+        {
+          "scenario": "A newly connected SaaS integration, such as an ETL, BI or monitoring vendor, signing in as several principals.",
+          "allowlist_hint": "src_ip"
+        },
+        {
+          "scenario": "New CI runners that sign in as several service principals with a client those principals have not used.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A new corporate NAT or VPN exit that several users reach with a client they have not used before.; A newly connected SaaS integration, such as an ETL, BI or monitoring vendor, signing in as several principals.; New CI runners that sign in as several service principals with a client those principals have not used.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -426,7 +642,17 @@
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1537.Transfer_Data_to_Cloud_Account"
       ],
-      "false_positives": "normal user behavior that involves copying data, and normal admin activity that should generally be reviewed.",
+      "benign_scenarios": [
+        {
+          "scenario": "A data engineer who creates a storage credential or external location for a new project.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin who mounts a storage path or sets up a federated catalog connection during platform setup.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A data engineer who creates a storage credential or external location for a new project.; An admin who mounts a storage path or sets up a federated catalog connection during platform setup.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -449,7 +675,13 @@
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1537.Transfer_Data_to_Cloud_Account"
       ],
-      "false_positives": "normal user behavior that involves copying data.",
+      "benign_scenarios": [
+        {
+          "scenario": "An analyst who runs COPY INTO with a credential clause to load a partner file.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An analyst who runs COPY INTO with a credential clause to load a partner file.",
       "source_tables": [
         "system.query.history"
       ],
@@ -463,7 +695,7 @@
       "source_notebook": "base/detections/behavioral/potential_data_movement_workspace_downloads.py",
       "category": "behavioral",
       "description": "Detects downloads from the workspace including exports, large query results, file downloads, and model artifacts that could indicate data exfiltration attempts.",
-      "objective": "Identify potentially suspicious download activities that could indicate data exfiltration attempts. This includes large query result downloads, workspace exports (all formats), file downloads, MLflow artifact/trace reads and model version downloads, aggregated per principal, source IP and hour. These activities may indicate unauthorized data movement or intellectual property theft. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 - Exfiltration Over Web Service.",
+      "objective": "Identify potentially suspicious download activities that could indicate data exfiltration attempts. This includes large query result downloads, workspace exports (all formats), file downloads, MLflow artifact/trace reads and model version downloads, aggregated per principal, source IP and hour. These activities may indicate unauthorized data movement or intellectual property theft. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 - Exfiltration Over Web Service. A principal with high normal daily volume is judged against its own baseline. A first-seen principal is judged against min_objects, so tune min_objects per environment.",
       "severity": "high",
       "consequence": "data_exfiltration",
       "impact": "High",
@@ -472,7 +704,21 @@
         "MITRE.TA0010.Exfiltration",
         "MITRE.T1567.Exfiltration_Over_Web_Service"
       ],
-      "false_positives": "A principal with high normal daily volume is judged against its own baseline. A first-seen principal is judged against min_objects, so tune min_objects per environment. Cross-home sweeps (min_foreign_homes) are rarer.",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who downloads several of their own exports or result sets during routine reporting.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A team lead who exports several teammates' shared folders while handing over a project.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An ML engineer who reads model artifacts or traces while reviewing experiment runs.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who downloads several of their own exports or result sets during routine reporting.; A team lead who exports several teammates' shared folders while handing over a project.; An ML engineer who reads model artifacts or traces while reviewing experiment runs.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -494,7 +740,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An identity sync or onboarding job that adds new hires to their team groups.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin who adds a service principal to a group so a deployment can use it.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An identity sync or onboarding job that adds new hires to their team groups.; An admin who adds a service principal to a group so a deployment can use it.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -508,7 +764,7 @@
       "source_notebook": "base/detections/behavioral/refused_auth_spray.py",
       "category": "behavioral",
       "description": "Refused token logins or IP access list denials across workspaces from one source, with a success from the same source in the same run window.",
-      "objective": "Testing a stolen credential everywhere it might work. Per source IP in the run window, over refused token logins (tokenLogin, aadTokenLogin, oidcTokenLogin, oidcTokenAuthorization, jwtLogin with 401/403) and IpAccessDenied, the rule reports refusals in at least 3 workspaces, or in at least 2 workspaces with at least 5 refusals. A burst of refusals confined to one workspace is not reported (the spray must cross workspaces). The alert context also counts how many principals signed in successfully from the same IP after the first refusal in the same run window (succeeded_after; triage those first). A success outside the run window is not seen by this rule. Refused Entra logins carry the object ID in request_params.user with no email; both count. An allow-listed principal (allow-list row with a principal, optionally with a source IP) is removed from the events before counting, so its refusals and successes count for nothing; a source-IP-only allow-list row drops the source. False positives: an expired CI credential replayed by a job at a steady rate (baseline it by IP, or allow-list the principal).",
+      "objective": "Testing a stolen credential everywhere it might work. Per source IP in the run window, over refused token logins (tokenLogin, aadTokenLogin, oidcTokenLogin, oidcTokenAuthorization, jwtLogin with 401/403) and IpAccessDenied, the rule reports refusals in at least 3 workspaces, or in at least 2 workspaces with at least 5 refusals. A burst of refusals confined to one workspace is not reported (the spray must cross workspaces). The alert context also counts how many principals signed in successfully from the same IP after the first refusal in the same run window (succeeded_after; triage those first). A success outside the run window is not seen by this rule. Refused Entra logins carry the object ID in request_params.user with no email; both count. An allow-listed principal (allow-list row with a principal, optionally with a source IP) is removed from the events before counting, so its refusals and successes count for nothing; a source-IP-only allow-list row drops the source. A steady replay by a job can be baselined by IP or allow-listed by principal.",
       "severity": "medium",
       "consequence": "access_attempt",
       "impact": "Medium",
@@ -517,7 +773,13 @@
         "MITRE.T1110.Brute_Force",
         "MITRE.T1078.Valid_Accounts"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "An expired CI credential that a job keeps replaying at a steady rate.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An expired CI credential that a job keeps replaying at a steady rate.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -531,7 +793,7 @@
       "source_notebook": "base/detections/behavioral/secret_bulk_read_burst.py",
       "category": "behavioral",
       "description": "A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute.",
-      "objective": "Secret harvesting, the most common collection step after a credential is stolen. Per principal, the rule counts distinct secrets read (workspace:scope:key of getSecret with status 200) in the run window and reports at least 15 when one of these holds: the count is at least 3 times the principal's busiest hour in the 32 days before; the principal listed scopes or keys in the same window (enumerate then read), unless it lists on at least 5 of the 14 days before, every source in the window is an established network (one the principal used for secrets calls on 3 or more distinct days of the 32 before; an IPv4 /24 or IPv6 /64), and it reads no more than its own busiest hour (a job that lists and reads its usual keys daily from its usual network); or a read came from a public IP that is not Databricks platform egress (REST from the actor's host rather than a job on a cluster) and the count is above the principal's busiest hour or that IP is new for the principal (no successful action from it in the 32 days before). Users behind a corporate proxy read from outside every day, so outside alone is not enough. In-cluster reads come from cluster egress, so look for the actor's IP on the principal's command or job activity. False positives: a new job that reads many secrets on its first run; a secret-rotation or migration script.",
+      "objective": "Secret harvesting, the most common collection step after a credential is stolen. Per principal, the rule counts distinct secrets read (workspace:scope:key of getSecret with status 200) in the run window and reports at least 15 when one of these holds: the count is at least 3 times the principal's busiest hour in the 32 days before; the principal listed scopes or keys in the same window (enumerate then read), unless it lists on at least 5 of the 14 days before, every source in the window is an established network (one the principal used for secrets calls on 3 or more distinct days of the 32 before; an IPv4 /24 or IPv6 /64), and it reads no more than its own busiest hour (a job that lists and reads its usual keys daily from its usual network); or a read came from a public IP that is not Databricks platform egress (REST from the actor's host rather than a job on a cluster) and the count is above the principal's busiest hour or that IP is new for the principal (no successful action from it in the 32 days before). Users behind a corporate proxy read from outside every day, so outside alone is not enough. In-cluster reads come from cluster egress, so look for the actor's IP on the principal's command or job activity.",
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
@@ -540,7 +802,17 @@
         "MITRE.T1552.Unsecured_Credentials",
         "MITRE.T1555.Credentials_from_Password_Stores"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A new job that reads many secrets on its first run.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A secret-rotation or migration script that reads many keys in one run.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A new job that reads many secrets on its first run.; A secret-rotation or migration script that reads many keys in one run.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -554,7 +826,7 @@
       "source_notebook": "base/detections/behavioral/secret_scope_enumeration.py",
       "category": "behavioral",
       "description": "Secret scope enumeration -- keys listed across many scopes, refusals across scopes, scopes listed in several workspaces, or a principal enumerating secrets for the first time from a public IP.",
-      "objective": "Discovery before secret theft. An attacker with a fresh credential does not know which scopes it can read, so it walks every scope and collects ACL refusals; an owner's job reads the few keys it needs and rarely lists. Per principal and source IP in the run window the rule reports any of: keys listed (a successful listSecrets) in at least 10 distinct scopes; refusals (status other than 200 on listSecrets, getSecret or listAcls) in at least 5 distinct scopes, from a public IP that also lists scopes or keys in the window (a job on Databricks compute that is refused every run does not count); successful listScopes calls in at least 3 workspaces; or a principal with no successful listScopes or listSecrets in the 32 days before that makes a successful listing from a public IP. Refused listings are not listings. The first three stay quiet for a routine lister (listing on at least 5 of the 14 days before) from an established network: one the principal has listed from on 3 or more distinct days in the 32 days before (an IPv4 /24, or an IPv6 /64). A single earlier listing from an address does not establish it, so an attacker holding a routine lister's credential cannot make its sweep quiet with one call. Private sources still count, so an in-cluster sweep by an identity that does not list every day fires. Fires without any successful read. False positives: secret-inventory and security tooling (add them to the allow-list table), a new admin exploring scopes.",
+      "objective": "Discovery before secret theft. An attacker with a fresh credential does not know which scopes it can read, so it walks every scope and collects ACL refusals; an owner's job reads the few keys it needs and rarely lists. Per principal and source IP in the run window the rule reports any of: keys listed (a successful listSecrets) in at least 10 distinct scopes; refusals (status other than 200 on listSecrets, getSecret or listAcls) in at least 5 distinct scopes, from a public IP that also lists scopes or keys in the window (a job on Databricks compute that is refused every run does not count); successful listScopes calls in at least 3 workspaces; or a principal with no successful listScopes or listSecrets in the 32 days before that makes a successful listing from a public IP. Refused listings are not listings. The first three stay quiet for a routine lister (listing on at least 5 of the 14 days before) from an established network: one the principal has listed from on 3 or more distinct days in the 32 days before (an IPv4 /24, or an IPv6 /64). A single earlier listing from an address does not establish it, so an attacker holding a routine lister's credential cannot make its sweep quiet with one call. Private sources still count, so an in-cluster sweep by an identity that does not list every day fires. Fires without any successful read. Secret-inventory and security tooling are tuned in the allow-list table.",
       "severity": "medium",
       "consequence": "reconnaissance",
       "impact": "Medium",
@@ -563,7 +835,17 @@
         "MITRE.T1526.Cloud_Service_Discovery",
         "MITRE.T1555.Credentials_from_Password_Stores"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "Secret-inventory or security tooling that lists scopes and keys across many scopes.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A new admin exploring the scopes in a workspace they have just joined.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "Secret-inventory or security tooling that lists scopes and keys across many scopes.; A new admin exploring the scopes in a workspace they have just joined.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -577,7 +859,7 @@
       "source_notebook": "base/detections/behavioral/secret_scanning_activity.py",
       "category": "behavioral",
       "description": "Detects when someone enumerates what secrets exist in the environment by looking for principals who list secret scopes, secrets or ACLs and read many distinct secrets on the same day.",
-      "objective": "Identify potential reconnaissance activities where an attacker or malicious insider enumerates available secrets in the environment. This detection triggers when users list secret scopes and subsequently access a high number of secrets, which may indicate secret discovery or credential harvesting attempts. Maps to MITRE ATT&CK TA0007 - Discovery - T1526 - Cloud Service Discovery.",
+      "objective": "Identify potential reconnaissance activities where an attacker or malicious insider enumerates available secrets in the environment. This detection triggers when users list secret scopes and subsequently access a high number of secrets, which may indicate secret discovery or credential harvesting attempts. Adjust scopes_threshold and secrets_threshold for your environment. Maps to MITRE ATT&CK TA0007 - Discovery - T1526 - Cloud Service Discovery.",
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
@@ -586,7 +868,17 @@
         "MITRE.TA0007.Discovery",
         "MITRE.T1526.Cloud_Service_Discovery"
       ],
-      "false_positives": "Adjust scopes_threshold and secrets_threshold to manage false positives for your environment. Real world testing shows this behavior is rare.",
+      "benign_scenarios": [
+        {
+          "scenario": "A secrets management tool that lists scopes and reads many secrets during a scheduled sync.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin who audits secret scopes and their keys during an access review.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A secrets management tool that lists scopes and reads many secrets during a scheduled sync.; An admin who audits secret scopes and their keys during an access review.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -600,7 +892,7 @@
       "source_notebook": "base/detections/behavioral/session_hijacking_frequent_logins.py",
       "category": "behavioral",
       "description": "Detects a high volume of login events from different public IPs and user agents in a short time window.",
-      "objective": "Identify burst login activity that may indicate session hijacking or automated attempts to reuse stolen credentials, by tracking users logging in from multiple IPs with unusual frequency over a short duration.",
+      "objective": "Identify burst login activity that may indicate session hijacking or automated attempts to reuse stolen credentials, by tracking users logging in from multiple IPs with unusual frequency over a short duration. JSESSION_ID has been redacted in Databricks logs.",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -608,7 +900,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "High -- JSESSION_ID has been redacted in databricks logs",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who signs in from a laptop and a phone within minutes.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A service account that logs in from several batch runners at once.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who signs in from a laptop and a phone within minutes.; A service account that logs in from several batch runners at once.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -622,7 +924,7 @@
       "source_notebook": "base/detections/behavioral/session_hijacking_multi_device.py",
       "category": "behavioral",
       "description": "Detects rapid user session reuse across different IP addresses or user agents",
-      "objective": "Identify potential session hijacking by flagging a login that comes from a different IP or device within 600 seconds (threshold_secs) of the previous login for the same session or token, which may indicate credential theft, account compromise, or abuse of persistent sessions. A token replayed hours apart from a second network is not flagged by this rule.",
+      "objective": "Identify potential session hijacking by flagging a login that comes from a different IP or device within 600 seconds (threshold_secs) of the previous login for the same session or token, which may indicate credential theft, account compromise, or abuse of persistent sessions. A token replayed hours apart from a second network is not flagged by this rule. Databricks redacts the JSESSION_ID field.",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -630,7 +932,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "databricks redacts the JSESSION_ID field making this detection noisy, and prone to errors",
+      "benign_scenarios": [
+        {
+          "scenario": "A user whose browser moves between a corporate VPN and a home network during one session.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A shared automation token used by several runners that log in within minutes.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user whose browser moves between a corporate VPN and a home network during one session.; A shared automation token used by several runners that log in within minutes.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -644,7 +956,7 @@
       "source_notebook": "base/detections/behavioral/session_hijacking_session_count.py",
       "category": "behavioral",
       "description": "Detects user sessions reused across multiple public IPs or devices within a short timeframe.",
-      "objective": "Identify suspicious reuse of authenticated sessions by tracking access patterns that involve multiple distinct public IP addresses or user agents within a 24-hour period, indicating potential session hijacking or credential sharing.",
+      "objective": "Identify suspicious reuse of authenticated sessions by tracking access patterns that involve multiple distinct public IP addresses or user agents within a 24-hour period, indicating potential session hijacking or credential sharing. JSESSION_ID needed for reliable tracking is redacted in the Databricks audit logs.",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -652,7 +964,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "High. JSESSION_ID needed for reliable tracking is redacted in the databricks audit logs",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who works from a laptop and a phone on the same day.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A user who connects from a corporate VPN exit and a home network in one day.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who works from a laptop and a phone on the same day.; A user who connects from a corporate VPN exit and a home network in one day.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -674,7 +996,21 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A data platform admin who runs a batch of grant changes while onboarding a new team.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A provisioning job that applies grants and user settings across many new schemas.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A DBA who applies a password policy change to many accounts in one session.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A data platform admin who runs a batch of grant changes while onboarding a new team.; A provisioning job that applies grants and user settings across many new schemas.; A DBA who applies a password policy change to many accounts in one session.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -688,7 +1024,7 @@
       "source_notebook": "base/detections/behavioral/staged_code_one_time_run.py",
       "category": "behavioral",
       "description": "Code staged and run once from a new source -- import or upload, a one-time run or a create-and-run job, then the run output fetched or the code deleted, by one principal and IP with no run history from that IP.",
-      "objective": "How actors run code on customer compute without the Command Execution API: import a notebook or upload a script, submit a one-time run (or create and run a job), read the result through getRunOutput, and delete the evidence. Per principal and public source IP in the run window, the rule reports at least one run (submitRun, runNow) with staging (importNotebook, workspace import, dbfs put) or a job creation, and an output read or a delete, when the principal never submitted a run from that IP in the 32 days before. CI/CD also imports and runs, but from fixed runner egress with a long history. False positives: a developer's first deployment from a new network; new CI runners.",
+      "objective": "How actors run code on customer compute without the Command Execution API: import a notebook or upload a script, submit a one-time run (or create and run a job), read the result through getRunOutput, and delete the evidence. Per principal and public source IP in the run window, the rule reports at least one run (submitRun, runNow) with staging (importNotebook, workspace import, dbfs put) or a job creation, and an output read or a delete, when the principal never submitted a run from that IP in the 32 days before. CI/CD also imports and runs, but from fixed runner egress with a long history.",
       "severity": "high",
       "consequence": "code_execution",
       "impact": "High",
@@ -697,7 +1033,17 @@
         "MITRE.T1651.Cloud_Administration_Command",
         "MITRE.T1070.Indicator_Removal"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A developer's first deployment from a new network that imports a notebook, runs it and reads the output.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "New CI runners that import code, run it and read the output from fresh egress.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A developer's first deployment from a new network that imports a notebook, runs it and reads the output.; New CI runners that import code, run it and read the output from fresh egress.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -711,7 +1057,7 @@
       "source_notebook": "base/detections/behavioral/token_multi_network_rotation.py",
       "category": "behavioral",
       "description": "One PAT or service principal credential authenticates from many networks in one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential.",
-      "objective": "A token lives in one place; a leaked one is replayed through proxy pools, Tor, rotating hosting exits or several actors at once. Per credential (an external PAT's tokenId, or a service principal -- its short-lived OAuth tokens count as the principal) over successful authentications from public IPs in the run window, the rule reports at least 10 distinct networks (an IPv4 /24, or an IPv6 /64), or at least 3 networks the credential did not use in the 32 days before. Private addresses (IPv4 RFC 1918 and CGNAT, IPv6 unique-local fc00::/7, link-local, loopback) do not count. Databricks platform egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart of the session rules, which see browser sessions. False positives: a credential shared across CI runners in several clouds; a corporate egress pool spanning several /24s on its first use.",
+      "objective": "A token lives in one place; a leaked one is replayed through proxy pools, Tor, rotating hosting exits or several actors at once. Per credential (an external PAT's tokenId, or a service principal -- its short-lived OAuth tokens count as the principal) over successful authentications from public IPs in the run window, the rule reports at least 10 distinct networks (an IPv4 /24, or an IPv6 /64), or at least 3 networks the credential did not use in the 32 days before. Private addresses (IPv4 RFC 1918 and CGNAT, IPv6 unique-local fc00::/7, link-local, loopback) do not count. Databricks platform egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart of the session rules, which see browser sessions.",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -720,7 +1066,17 @@
         "MITRE.T1550.Use_Alternate_Authentication_Material",
         "MITRE.T1090.Proxy"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A credential shared across CI runners in several clouds, each with its own address range.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A corporate egress pool spanning several /24 networks on a credential's first use, which is tuned through the three-new-networks threshold rather than a principal allow-list row, since that row would also hide a later replay of a stolen token.",
+          "allowlist_hint": "none"
+        }
+      ],
+      "false_positives": "A credential shared across CI runners in several clouds, each with its own address range.; A corporate egress pool spanning several /24 networks on a credential's first use, which is tuned through the three-new-networks threshold rather than a principal allow-list row, since that row would also hide a later replay of a stolen token.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -742,7 +1098,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A client that re-authenticates with the same token from several networks as a user moves between office and home.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A CI runner that authenticates once per job from a rotating pool of egress addresses.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A client that re-authenticates with the same token from several networks as a user moves between office and home.; A CI runner that authenticates once per job from a rotating pool of egress addresses.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -756,7 +1122,7 @@
       "source_notebook": "base/detections/behavioral/user_account_created.py",
       "category": "behavioral",
       "description": "Detects new user accounts created via the admin console.",
-      "objective": "Identify user account creation events through the admin console to detect unauthorized provisioning activity, potential insider threats, or abuse of administrative privileges.",
+      "objective": "Identify user account creation events through the admin console to detect unauthorized provisioning activity, potential insider threats, or abuse of administrative privileges. Account creation is also a key way to maintain persistence.",
       "severity": "medium",
       "consequence": "identity_change",
       "impact": "Medium",
@@ -767,7 +1133,13 @@
         "MITRE.T1078.Valid_Accounts",
         "MITRE.T1078.001.Valid_Accounts.Default_Accounts"
       ],
-      "false_positives": "If the account is created by a user whose role requires creating user accounts, then this is likely a false positive. But account creation is also a key way to maintain persistence.",
+      "benign_scenarios": [
+        {
+          "scenario": "An admin whose role includes onboarding who creates a user account for a new hire.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An admin whose role includes onboarding who creates a user account for a new hire.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -789,7 +1161,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A user who changes their own password during routine rotation.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A helpdesk admin who resets a password for a locked-out user.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A user who changes their own password during routine rotation.; A helpdesk admin who resets a password for a locked-out user.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -803,7 +1185,7 @@
       "source_notebook": "base/detections/behavioral/workspace_export_burst.py",
       "category": "behavioral",
       "description": "Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported.",
-      "objective": "Source-code and embedded-credential theft. Attackers with a stolen token pull code and configuration wholesale to look for embedded credentials; owners export their own work. Per principal and source IP in the run window, over successful workspaceExport in any format (SOURCE included), the rule reports any of: exports from at least 3 other users' home folders (/Users/<x>/ other than service principals, or /Repos/<email>/); a credential-shaped file (.env, .databrickscfg, kubeconfig, .pgpass, .tfvars, .tfstate, .docker/config.json, .pem, .key, .p12, .pfx, .jks, id_rsa, .npmrc, .git/config, .mcp_servers.json, credentials, secrets.json/yaml/toml) exported from another user's home by any client; or at least 20 distinct paths from a public IP (not Databricks platform egress) from a network (an IPv4 /24 or IPv6 /64) the principal has not exported from on 3 or more days in the 32 days before, with a client family it has not exported with on 3 or more days (CI on rotating runner addresses keeps its client). The home and credential-file tests count every source, but stay quiet for a routine exporter (at least 5 such days of the 14 before) from an established network, one it has exported from on 3 or more days. Browser user agents count as the browser product (edge, chrome, firefox, safari), not the shared mozilla token; a null user agent never establishes a client. False positives: an admin exporting a leaver's folder, a deploy identity reading another user's .env, a new backup job; a CI runner whose client was used on fewer than 3 days before it moved to new egress.",
+      "objective": "Source-code and embedded-credential theft. Attackers with a stolen token pull code and configuration wholesale to look for embedded credentials; owners export their own work. Per principal and source IP in the run window, over successful workspaceExport in any format (SOURCE included), the rule reports any of: exports from at least 3 other users' home folders (/Users/<x>/ other than service principals, or /Repos/<email>/); a credential-shaped file (.env, .databrickscfg, kubeconfig, .pgpass, .tfvars, .tfstate, .docker/config.json, .pem, .key, .p12, .pfx, .jks, id_rsa, .npmrc, .git/config, .mcp_servers.json, credentials, secrets.json/yaml/toml) exported from another user's home by any client; or at least 20 distinct paths from a public IP (not Databricks platform egress) from a network (an IPv4 /24 or IPv6 /64) the principal has not exported from on 3 or more days in the 32 days before, with a client family it has not exported with on 3 or more days (CI on rotating runner addresses keeps its client). The home and credential-file tests count every source, but stay quiet for a routine exporter (at least 5 such days of the 14 before) from an established network, one it has exported from on 3 or more days. Browser user agents count as the browser product (edge, chrome, firefox, safari), not the shared mozilla token; a null user agent never establishes a client.",
       "severity": "high",
       "consequence": "data_exfiltration",
       "impact": "High",
@@ -813,7 +1195,25 @@
         "MITRE.T1567.Exfiltration_Over_Web_Service",
         "MITRE.T1552.Unsecured_Credentials"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "An admin exporting several departing users' folders during offboarding.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A deploy identity reading a credential-shaped file, such as an env file, from another user's home during a rollout.",
+          "allowlist_hint": "principal+src_ip"
+        },
+        {
+          "scenario": "A new backup job that exports many home folders on its first run.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A CI runner that moves to new egress with a client it has used on fewer than three days.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An admin exporting several departing users' folders during offboarding.; A deploy identity reading a credential-shaped file, such as an env file, from another user's home during a rollout.; A new backup job that exports many home folders on its first run.; A CI runner that moves to new egress with a client it has used on fewer than three days.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -827,7 +1227,7 @@
       "source_notebook": "base/detections/event-based/account_admin_privileged_role_assignment.py",
       "category": "event-based",
       "description": "Detects when account admin privileges are assigned to specific users or service principals through direct privilege grants, or when users/SPNs are added to designated account admin groups.",
-      "objective": "Identify targeted and granular account admin privilege grants through direct assignment to individual principals (setAccountAdmin, setAdmin), account ownership changes (changeAccountOwner), or by adding specific users/SPNs to monitored account admin groups. Uses a configurable widget to specify known account admin group names (comma-separated). This detection focuses on individual and targeted privilege escalation events rather than group-level role assignments. Account admin is the highest privilege level in Databricks and grants complete control over workspace management, billing, user management, and security settings. Unauthorized grants could indicate privilege escalation attempts, insider threats, or compromised accounts attempting to establish persistence.",
+      "objective": "Identify targeted and granular account admin privilege grants through direct assignment to individual principals (setAccountAdmin, setAdmin), account ownership changes (changeAccountOwner), or by adding specific users/SPNs to monitored account admin groups. Uses a configurable widget to specify known account admin group names (comma-separated). This detection focuses on individual and targeted privilege escalation events rather than group-level role assignments. Account admin grants complete control over workspace management, billing, user management, and security settings. Unauthorized grants could indicate privilege escalation attempts, insider threats, or compromised accounts attempting to establish persistence. Ensure the admin_groups parameter includes only groups that actually have account admin entitlements.",
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
@@ -836,7 +1236,17 @@
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
       ],
-      "false_positives": "Legitimate administrative actions by authorized account admins during normal user provisioning, role changes, or organizational restructuring. Ensure the admin_groups parameter includes only groups that actually have account admin entitlements to reduce false positives.",
+      "benign_scenarios": [
+        {
+          "scenario": "An authorized account admin granting account admin to a new administrator during onboarding or a role change.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An approved set of users moved into a monitored admin group during an organizational restructuring.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An authorized account admin granting account admin to a new administrator during onboarding or a role change.; An approved set of users moved into a monitored admin group during an organizational restructuring.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -859,7 +1269,17 @@
         "MITRE.TA0004.Privilege_Escalation",
         "MITRE.T1484.Domain_or_Tenant_Policy_Modification"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An account admin adjusting a routine account setting, such as a display or billing preference, during administration.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An identity or network team's scripted update to account IP access lists or network policies during a planned network change.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An account admin adjusting a routine account setting, such as a display or billing preference, during administration.; An identity or network team's scripted update to account IP access lists or network policies during a planned network change.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -873,7 +1293,7 @@
       "source_notebook": "base/detections/event-based/user_admin_account_change.py",
       "category": "event-based",
       "description": "Detects when users modify admin-level privileges or admin group memberships, which could indicate privilege escalation attempts or unauthorized administrative access modifications.",
-      "objective": "Identify potentially suspicious changes to administrative privileges including direct admin role assignments, account ownership changes, and modifications to admin group memberships. These activities could indicate attempts to establish persistence through elevated privileges or unauthorized administrative access. Maps to MITRE ATT&CK TA0003 - Persistence - T1098 - Account Manipulation.",
+      "objective": "Identify potentially suspicious changes to administrative privileges including direct admin role assignments, account ownership changes, and modifications to admin group memberships. These activities could indicate attempts to establish persistence through elevated privileges or unauthorized administrative access. Routine admin activity is flagged too and should generally be reviewed. Maps to MITRE ATT&CK TA0003 - Persistence - T1098 - Account Manipulation.",
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
@@ -882,7 +1302,13 @@
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
       ],
-      "false_positives": "normal admin activity that should generally be reviewed.",
+      "benign_scenarios": [
+        {
+          "scenario": "An administrator's routine change to admin roles or admin group membership during normal access administration.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An administrator's routine change to admin roles or admin group membership during normal access administration.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -904,7 +1330,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A user retrying a login from a network that an administrator has just removed from the allowed list.",
+          "allowlist_hint": "src_ip"
+        },
+        {
+          "scenario": "A service principal's scheduled pipeline run that still originates from a network that was denied in the access list.",
+          "allowlist_hint": "principal+src_ip"
+        }
+      ],
+      "false_positives": "A user retrying a login from a network that an administrator has just removed from the allowed list.; A service principal's scheduled pipeline run that still originates from a network that was denied in the access list.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -926,7 +1362,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "A Databricks support engineer signing in during an approved, ticketed support session.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A Databricks staff member signing in to a customer workspace for a planned, announced maintenance task.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A Databricks support engineer signing in during an approved, ticketed support session.; A Databricks staff member signing in to a customer workspace for a planned, announced maintenance task.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -948,7 +1394,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An identity-provider sync or admin removing a group that was retired during an organizational change.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An admin deleting unused groups during a periodic access review cleanup.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An identity-provider sync or admin removing a group that was retired during an organizational change.; An admin deleting unused groups during a periodic access review cleanup.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -961,8 +1417,8 @@
       "sql_function_name": "detect_configuration_changes_high_priority",
       "source_notebook": "base/detections/event-based/configuration_changes_high_priority.py",
       "category": "event-based",
-      "description": "Detects high-priority configuration changes including verbose audit logging modifications, IP access list changes, and customer-approved workspace login configuration updates that could impact security posture.",
-      "objective": "Monitor critical configuration changes that could weaken security controls, modify access policies, or reduce system visibility. This includes verbose audit logging being disabled, IP access list modifications, and customer-approved workspace login configuration changes which may signal attacker evasion, insider threat activity, or unauthorized configuration tampering.",
+      "description": "Detects configuration changes including verbose audit logging modifications, IP access list changes, and customer-approved workspace login configuration updates that could impact security posture.",
+      "objective": "Monitor configuration changes that could weaken security controls, modify access policies, or reduce system visibility. This includes verbose audit logging being disabled, IP access list modifications, and customer-approved workspace login configuration changes which may signal attacker evasion, insider threat activity, or unauthorized configuration tampering. Consider coping to production or sensitive workspaces.",
       "severity": "high",
       "consequence": "control_weakened",
       "impact": "High",
@@ -971,7 +1427,17 @@
         "MITRE.TA0004.Privilege_Escalation",
         "MITRE.T1484.Domain_or_Tenant_Policy_Modification"
       ],
-      "false_positives": "admins reconfiguring workspaces. Consider coping to production or sensitive workspaces.",
+      "benign_scenarios": [
+        {
+          "scenario": "An admin reconfiguring a workspace's audit logging, IP access list, or login settings during routine administration.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A provisioning tool that applies the same login or IP access list settings across workspaces on each deployment.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An admin reconfiguring a workspace's audit logging, IP access list, or login settings during routine administration.; A provisioning tool that applies the same login or IP access list settings across workspaces on each deployment.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -994,7 +1460,21 @@
         "MITRE.T1562.Impair_Defenses",
         "MITRE.T1098.Account_Manipulation"
       ],
-      "false_positives": "planned network changes and infrastructure-as-code rollouts (allow-list the deploying principal), a network that was denied and has just been added on purpose.",
+      "benign_scenarios": [
+        {
+          "scenario": "A planned network change made through an approved change process that deletes or loosens a network policy or IP access list.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An infrastructure-as-code rollout that updates network policies or IP access lists on each deployment.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An administrator deliberately adding a source network that was previously denied, such as a new office or VPN range.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A planned network change made through an approved change process that deletes or loosens a network policy or IP access list.; An infrastructure-as-code rollout that updates network policies or IP access lists on each deployment.; An administrator deliberately adding a source network that was previously denied, such as a new office or VPN range.",
       "source_tables": [
         "system.access.audit",
         "system.access.inbound_network"
@@ -1009,7 +1489,7 @@
       "source_notebook": "base/detections/event-based/metastore_admin_privilege_granted.py",
       "category": "event-based",
       "description": "Detects when metastore ownership is changed or when users/SPNs are added to designated metastore admin groups.",
-      "objective": "Identify metastore admin privilege grants through metastore ownership changes (updateMetastore with owner field) or by adding specific users/SPNs/nested groups to monitored metastore admin groups. Uses a configurable widget to specify known metastore admin group names (comma-separated). Metastore admin is a high-level Unity Catalog privilege that grants complete control over managing catalogs, schemas, tables, views, and all data access permissions. Unauthorized grants could indicate privilege escalation attempts, insider threats, or compromised accounts attempting to establish persistence and gain unauthorized data access.",
+      "objective": "Identify metastore admin privilege grants through metastore ownership changes (updateMetastore with owner field) or by adding specific users/SPNs/nested groups to monitored metastore admin groups. Uses a configurable widget to specify known metastore admin group names (comma-separated). Metastore admin is a Unity Catalog privilege that grants complete control over managing catalogs, schemas, tables, views, and all data access permissions. Unauthorized grants could indicate privilege escalation attempts, insider threats, or compromised accounts attempting to establish persistence and gain unauthorized data access.",
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
@@ -1018,7 +1498,17 @@
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
       ],
-      "false_positives": "Legitimate administrative actions by authorized account or metastore admins during normal user provisioning, role changes, or data governance restructuring.",
+      "benign_scenarios": [
+        {
+          "scenario": "An authorized account or metastore admin granting metastore admin during normal user provisioning or a role change.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An approved set of users moved into a monitored metastore admin group during a data governance restructuring.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An authorized account or metastore admin granting metastore admin during normal user provisioning or a role change.; An approved set of users moved into a monitored metastore admin group during a data governance restructuring.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1032,7 +1522,7 @@
       "source_notebook": "base/detections/event-based/offensive_code_in_commands.py",
       "category": "event-based",
       "description": "A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction.",
-      "objective": "Offensive code on customer compute. The rule reads the text of Command Execution API calls (commandExecute, request_params.command), notebook and job commands (runCommand/submitCommand commandText, verbose audit logging only) and Unity Catalog Python UDF definitions (createFunction/updateFunction routine_definition), and reports code that reaches the instance metadata service for role credentials (169.254.169.254 .../security-credentials, metadata.google.internal, /metadata/identity/oauth2/token), opens a reverse-shell style socket (a socket connected to an address together with a shell, subprocess or file-descriptor redirect in the same code), or encodes a secret value to get past output redaction: an encoder (base64, base32, base16, base85, hex) applied to dbutils.secrets.get, directly or through the variable it was read into, or the secret split into characters, or a list-read-encode dump of scopes. Plain .encode('utf-8') on a secret (HMAC signing, request auth) is not an encoder and is not flagged. Only a hash of the code is returned. False positives: platform engineering notebooks that test instance roles; a diagnostic script that connects a socket and also runs a subprocess; a basic-auth header built by base64-encoding a bare secret. subprocess on its own, and a socket connect on its own (a connectivity check), are not flagged. The rule runner's own hourly runs (its generated notebook and runtime library, logged as commandText) are not reported; the same text from any other identity is.",
+      "objective": "Offensive code on customer compute. The rule reads the text of Command Execution API calls (commandExecute, request_params.command), notebook and job commands (runCommand/submitCommand commandText, verbose audit logging only) and Unity Catalog Python UDF definitions (createFunction/updateFunction routine_definition), and reports code that reaches the instance metadata service for role credentials (169.254.169.254 .../security-credentials, metadata.google.internal, /metadata/identity/oauth2/token), opens a reverse-shell style socket (a socket connected to an address together with a shell, subprocess or file-descriptor redirect in the same code), or encodes a secret value to get past output redaction: an encoder (base64, base32, base16, base85, hex) applied to dbutils.secrets.get, directly or through the variable it was read into, or the secret split into characters, or a list-read-encode dump of scopes. Plain .encode('utf-8') on a secret (HMAC signing, request auth) is not an encoder and is not flagged. Only a hash of the code is returned. Subprocess on its own, and a socket connect on its own (a connectivity check), are not flagged. The rule runner's own runs (its generated notebook and runtime library, logged as commandText) are not reported; the same text from any other identity is.",
       "severity": "high",
       "consequence": "code_execution",
       "impact": "High",
@@ -1041,7 +1531,21 @@
         "MITRE.T1552.Unsecured_Credentials",
         "MITRE.T1059.Command_and_Scripting_Interpreter"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A platform engineering notebook that tests whether instance roles can reach the metadata service.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A diagnostic script that opens a socket and also runs a subprocess.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A client integration that base64-encodes a bare secret to build a basic-auth header.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "A platform engineering notebook that tests whether instance roles can reach the metadata service.; A diagnostic script that opens a socket and also runs a subprocess.; A client integration that base64-encodes a bare secret to build a basic-auth header.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1063,7 +1567,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An offboarding process removing a departing employee or a retired service principal from its access groups.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An identity-provider group sync that drops principals who no longer belong to a group.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An offboarding process removing a departing employee or a retired service principal from its access groups.; An identity-provider group sync that drops principals who no longer belong to a group.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1085,7 +1599,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An identity administrator updating single sign-on settings during a planned identity-provider migration or certificate rotation.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An administrator re-saving an unchanged single sign-on configuration during routine review.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An identity administrator updating single sign-on settings during a planned identity-provider migration or certificate rotation.; An administrator re-saving an unchanged single sign-on configuration during routine review.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1099,7 +1623,7 @@
       "source_notebook": "base/detections/event-based/suspicious_client_user_agent.py",
       "category": "event-based",
       "description": "A client user agent that does not belong on the credential -- a browser on a PAT login, or a known offensive tool.",
-      "objective": "PATs are used by people and tools, not browsers, so a browser string on a PAT login is a spoof or a human holding a token. In the run window the rule reports: a known offensive or scanning tool user agent (trufflehog, gitleaks, nuclei, sqlmap, kali, nmap, masscan, zgrab, a self-labelled recon/probe string); and a browser user agent on at least 5 external PAT logins. Client-credentials mints and service principal logins are not judged by user agent here: curl and browser-like strings on them are common in ordinary tooling and are not reported (cwdf_credential_new_network_and_client covers a machine client that is new for its principal). False positives: a BI/ETL connector or script that copies a browser user agent; the customer's own red team or sanctioned scans.",
+      "objective": "PATs are used by people and tools, not browsers, so a browser string on a PAT login is a spoof or a human holding a token. In the run window the rule reports: a known offensive or scanning tool user agent (trufflehog, gitleaks, nuclei, sqlmap, kali, nmap, masscan, zgrab, a self-labelled recon/probe string); and a browser user agent on at least 5 external PAT logins. Client-credentials mints and service principal logins are not judged by user agent here: curl and browser-like strings on them are common in ordinary tooling and are not reported (cwdf_credential_new_network_and_client covers a machine client that is new for its principal).",
       "severity": "high",
       "consequence": "credential_use",
       "impact": "High",
@@ -1108,7 +1632,17 @@
         "MITRE.T1550.Use_Alternate_Authentication_Material",
         "MITRE.T1595.Active_Scanning"
       ],
-      "false_positives": "see objective",
+      "benign_scenarios": [
+        {
+          "scenario": "A BI or ETL connector, or a script, that sends a browser user agent on a personal access token.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A sanctioned security scan that identifies itself with a known scanner user agent.",
+          "allowlist_hint": "src_ip"
+        }
+      ],
+      "false_positives": "A BI or ETL connector, or a script, that sends a browser user agent on a personal access token.; A sanctioned security scan that identifies itself with a known scanner user agent.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1122,7 +1656,7 @@
       "source_notebook": "base/detections/event-based/trufflehog_scan_detected.py",
       "category": "event-based",
       "description": "Detects when TruffleHog scanning tool is used, indicating potential credential scanning activity and likely credential leakage.",
-      "objective": "Identify when TruffleHog scanning tool is used in the environment, which typically indicates an attacker is scanning for hardcoded credentials, API keys, or other secrets. This is a high-fidelity indicator of credential scanning activity and potential credential compromise.",
+      "objective": "Identify when TruffleHog scanning tool is used in the environment, which typically indicates an attacker is scanning for hardcoded credentials, API keys, or other secrets. The match is on the TruffleHog user agent string.",
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
@@ -1131,7 +1665,13 @@
         "MITRE.TA0007.Discovery",
         "MITRE.T1526.Cloud_Service_Discovery"
       ],
-      "false_positives": "Low -- TruffleHog is a specific security scanning tool with a distinctive user agent string. False positives are unlikely unless there are legitimate security testing activities.",
+      "benign_scenarios": [
+        {
+          "scenario": "An authorized security team's scheduled secret-scanning run that uses the same tool.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An authorized security team's scheduled secret-scanning run that uses the same tool.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1153,7 +1693,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An HR or identity-provider deprovisioning job removing the account of a departed employee.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An administrator deleting a duplicate or test account created during setup.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An HR or identity-provider deprovisioning job removing the account of a departed employee.; An administrator deleting a duplicate or test account created during setup.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1175,7 +1725,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An administrator adding a user to an admin group during an approved role change.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An identity-provider sync that updates a user's role attributes after a team move.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An administrator adding a user to an admin group during an approved role change.; An identity-provider sync that updates a user's role attributes after a team move.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1197,7 +1757,17 @@
       "taxonomy": [
         "none"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An admin temporarily disabling verbose audit logging during a documented maintenance or troubleshooting window.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A provisioning tool that sets verbose audit logging to false while rebuilding a workspace from a template.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An admin temporarily disabling verbose audit logging during a documented maintenance or troubleshooting window.; A provisioning tool that sets verbose audit logging to false while rebuilding a workspace from a template.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1220,7 +1790,17 @@
         "MITRE.TA0003.Persistence",
         "MITRE.T1098.Account_Manipulation"
       ],
-      "false_positives": "Legitimate administrative actions by authorized workspace admins during normal user provisioning, role changes, or organizational restructuring.",
+      "benign_scenarios": [
+        {
+          "scenario": "An authorized workspace admin granting admin to a new administrator during normal user provisioning or a role change.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "An approved set of users moved into the workspace admins group during an organizational restructuring.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An authorized workspace admin granting admin to a new administrator during normal user provisioning or a role change.; An approved set of users moved into the workspace admins group during an organizational restructuring.",
       "source_tables": [
         "system.access.audit"
       ],
@@ -1243,7 +1823,17 @@
         "MITRE.TA0004.Privilege_Escalation",
         "MITRE.T1484.Domain_or_Tenant_Policy_Modification"
       ],
-      "false_positives": "unknown",
+      "benign_scenarios": [
+        {
+          "scenario": "An admin enabling or adjusting a routine workspace feature setting during normal administration.",
+          "allowlist_hint": "principal"
+        },
+        {
+          "scenario": "A provisioning or infrastructure-as-code tool that applies the same workspace settings on each deployment.",
+          "allowlist_hint": "principal"
+        }
+      ],
+      "false_positives": "An admin enabling or adjusting a routine workspace feature setting during normal administration.; A provisioning or infrastructure-as-code tool that applies the same workspace settings on each deployment.",
       "source_tables": [
         "system.access.audit"
       ],
