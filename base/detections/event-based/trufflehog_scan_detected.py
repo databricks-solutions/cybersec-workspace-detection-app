@@ -19,11 +19,10 @@
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify when TruffleHog scanning tool is used in the environment,
 # MAGIC       which typically indicates an attacker is scanning for hardcoded credentials,
-# MAGIC       API keys, or other secrets. This is a high-fidelity indicator of credential
-# MAGIC       scanning activity and potential credential compromise.
-# MAGIC     false_positives: Low -- TruffleHog is a specific security scanning tool with
-# MAGIC       a distinctive user agent string. False positives are unlikely unless there
-# MAGIC       are legitimate security testing activities.
+# MAGIC       API keys, or other secrets. The match is on the TruffleHog user agent string.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An authorized security team's scheduled secret-scanning run that uses the same tool.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_exposure
 # MAGIC     taxonomy:

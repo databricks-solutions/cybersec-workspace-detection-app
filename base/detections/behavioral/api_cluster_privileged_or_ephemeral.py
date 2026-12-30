@@ -23,30 +23,36 @@
 # MAGIC     description: A cluster created or edited over the API with privilege-bearing configuration
 # MAGIC       -- instance profiles, no isolation created by a service principal or from a public address,
 # MAGIC       literal storage keys -- or created and permanently deleted within the hour.
-# MAGIC     objective: 'Actors create their own compute to reach the cloud role behind an instance
+# MAGIC     objective: Actors create their own compute to reach the cloud role behind an instance
 # MAGIC       profile (then the metadata service), to escape Unity Catalog isolation, or to run a
 # MAGIC       tool briefly and erase it. Per principal and source IP in the run window, over clusters
-# MAGIC       create/edit by any client (Databricks'' own services, a service principal creating clusters
+# MAGIC       create/edit by any client (Databricks' own services, a service principal creating clusters
 # MAGIC       from a private source with the platform user agent, are excluded; a user agent alone
 # MAGIC       never excludes), the rule reports at least 3 distinct instance profiles, a cluster with
 # MAGIC       data_security_mode NONE when its creator is a service principal or its source address
-# MAGIC       is not private (a human''s no-isolation cluster from a private address is routine and
+# MAGIC       is not private (a human's no-isolation cluster from a private address is routine and
 # MAGIC       is not reported; a create with no source address is reported, since the address cannot
 # MAGIC       be judged private), a storage credential in spark_conf given as a literal value (fs.azure.account.key.*,
 # MAGIC       fs.azure.sas.*, fs.azure.account.oauth2.client.secret*, fs.s3a.secret.key, fs.s3a.access.key,
 # MAGIC       the Google service-account private key; each key is judged on its own, so a secret-scope
 # MAGIC       reference on another key does not hide it), or a cluster permanently deleted within
 # MAGIC       60 minutes of its creation. Job clusters are not created this way and drop out by design.
-# MAGIC       Instance profiles are AWS; Azure and GCP equivalents are not covered. False positives:
-# MAGIC       Terraform or platform automation creating clusters (add them to the allow-list table);
-# MAGIC       service principals and public-address users on workspaces that still create no-isolation
-# MAGIC       clusters routinely.'
+# MAGIC       Instance profiles are AWS; Azure and GCP equivalents are not covered. Platform automation
+# MAGIC       that creates clusters is tuned in the allow-list table.
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1578.Modify_Cloud_Compute_Infrastructure
 # MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: Terraform or platform automation that creates clusters as part of provisioning.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A service principal that creates no-isolation clusters routinely on a workspace
+# MAGIC         that still allows them.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A user on a public address who creates no-isolation clusters routinely on
+# MAGIC         a workspace that still allows them.
+# MAGIC       allowlist_hint: principal+src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: code_execution
 # MAGIC     platform:

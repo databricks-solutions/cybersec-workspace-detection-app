@@ -22,19 +22,20 @@
 # MAGIC       monitored account admin groups. Uses a configurable widget to specify known
 # MAGIC       account admin group names (comma-separated). This detection focuses on individual
 # MAGIC       and targeted privilege escalation events rather than group-level role assignments.
-# MAGIC       Account admin is the highest privilege level in Databricks and grants complete
+# MAGIC       Account admin grants complete
 # MAGIC       control over workspace management, billing, user management, and security settings.
 # MAGIC       Unauthorized grants could indicate privilege escalation attempts, insider threats,
-# MAGIC       or compromised accounts attempting to establish persistence.'
+# MAGIC       or compromised accounts attempting to establish persistence. Ensure the admin_groups parameter includes only groups that actually have account admin entitlements.'
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0003.Persistence
 # MAGIC       - MITRE.T1098.Account_Manipulation
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: Legitimate administrative actions by authorized account admins
-# MAGIC       during normal user provisioning, role changes, or organizational restructuring.
-# MAGIC       Ensure the admin_groups parameter includes only groups that actually have
-# MAGIC       account admin entitlements to reduce false positives.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An authorized account admin granting account admin to a new administrator during onboarding or a role change.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An approved set of users moved into a monitored admin group during an organizational restructuring.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: privilege_grant
 # MAGIC     platform:

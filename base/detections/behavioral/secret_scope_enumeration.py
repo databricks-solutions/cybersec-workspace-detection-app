@@ -38,14 +38,19 @@
 # MAGIC       IPv4 /24, or an IPv6 /64). A single earlier listing from an address does not establish
 # MAGIC       it, so an attacker holding a routine lister''s credential cannot make its sweep quiet
 # MAGIC       with one call. Private sources still count, so an in-cluster sweep by an identity that
-# MAGIC       does not list every day fires. Fires without any successful read. False positives: secret-inventory
-# MAGIC       and security tooling (add them to the allow-list table), a new admin exploring scopes.'
+# MAGIC       does not list every day fires. Fires without any successful read. Secret-inventory and
+# MAGIC       security tooling are tuned in the allow-list table.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1526.Cloud_Service_Discovery
 # MAGIC     - MITRE.T1555.Credentials_from_Password_Stores
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: Secret-inventory or security tooling that lists scopes and keys across many
+# MAGIC         scopes.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A new admin exploring the scopes in a workspace they have just joined.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: reconnaissance
 # MAGIC     platform:

@@ -13,17 +13,17 @@
 # MAGIC   content_type: detection
 # MAGIC   detection:
 # MAGIC     name: High Priority Configuration Changes
-# MAGIC     description: 'Detects high-priority configuration changes including verbose audit 
+# MAGIC     description: 'Detects configuration changes including verbose audit 
 # MAGIC       logging modifications, IP access list changes, and customer-approved workspace 
 # MAGIC       login configuration updates that could impact security posture.
 # MAGIC 
 # MAGIC       '
-# MAGIC     objective: 'Monitor critical configuration changes that could weaken security 
+# MAGIC     objective: 'Monitor configuration changes that could weaken security 
 # MAGIC       controls, modify access policies, or reduce system visibility. This includes 
 # MAGIC       verbose audit logging being disabled, IP access list modifications, and 
 # MAGIC       customer-approved workspace login configuration changes which may signal 
 # MAGIC       attacker evasion, insider threat activity, or unauthorized configuration 
-# MAGIC       tampering.
+# MAGIC       tampering. Consider coping to production or sensitive workspaces.
 # MAGIC 
 # MAGIC       '
 # MAGIC     taxonomy: 
@@ -31,7 +31,11 @@
 # MAGIC       - MITRE.T1484.Domain_or_Tenant_Policy_Modification
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: admins reconfiguring workspaces. Consider coping to production or sensitive workspaces.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An admin reconfiguring a workspace's audit logging, IP access list, or login settings during routine administration.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A provisioning tool that applies the same login or IP access list settings across workspaces on each deployment.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: control_weakened
 # MAGIC     platform:

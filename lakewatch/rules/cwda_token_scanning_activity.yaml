@@ -12,6 +12,12 @@ objective: Identify suspicious low-usage patterns of API tokens (PATs, Entra ID 
   credentials. API connectivity using a token for scanning appears as a single login event, - with no further actions..
   Look for a comparatively low number per src_ip. (1 event is registered per connection attempt, whereas a genuine
   connection (auth'd) will have potentially 100's of entries)
+benign_scenarios:
+- scenario: A client that re-authenticates with the same token from several networks as a user moves between office
+    and home.
+  allowlist_hint: principal
+- scenario: A CI runner that authenticates once per job from a rotating pool of egress addresses.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

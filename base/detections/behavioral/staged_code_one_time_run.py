@@ -29,14 +29,18 @@
 # MAGIC       source IP in the run window, the rule reports at least one run (submitRun, runNow) with
 # MAGIC       staging (importNotebook, workspace import, dbfs put) or a job creation, and an output
 # MAGIC       read or a delete, when the principal never submitted a run from that IP in the 32 days
-# MAGIC       before. CI/CD also imports and runs, but from fixed runner egress with a long history.
-# MAGIC       False positives: a developer''s first deployment from a new network; new CI runners.'
+# MAGIC       before. CI/CD also imports and runs, but from fixed runner egress with a long history.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1651.Cloud_Administration_Command
 # MAGIC     - MITRE.T1070.Indicator_Removal
 # MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A developer's first deployment from a new network that imports a notebook,
+# MAGIC         runs it and reads the output.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: New CI runners that import code, run it and read the output from fresh egress.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: code_execution
 # MAGIC     platform:

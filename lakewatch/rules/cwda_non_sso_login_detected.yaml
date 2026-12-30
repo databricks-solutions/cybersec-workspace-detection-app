@@ -9,6 +9,13 @@ category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Identify authentication events that do not use the approved browser-based SAML SSO method, which may
   signal use of service credentials, misconfigured identity settings, or potential account compromise.
+benign_scenarios:
+- scenario: A break-glass admin who signs in with a password when the SSO provider is down.
+  allowlist_hint: principal
+- scenario: A service principal or automation job that authenticates with a token or certificate.
+  allowlist_hint: principal
+- scenario: A CLI or API client on a fixed office network that logs in without the browser SSO flow.
+  allowlist_hint: src_ip
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

@@ -20,7 +20,11 @@
 # MAGIC     objective: Identify logon attempts from explicitly denied IPs that bypass known
 # MAGIC       service agents and telemetry paths, which may indicate unauthorized scanning
 # MAGIC       activity, policy testing, or brute-force attempts from untrusted networks.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user retrying a login from a network that an administrator has just removed from the allowed list.
+# MAGIC       allowlist_hint: src_ip
+# MAGIC     - scenario: A service principal's scheduled pipeline run that still originates from a network that was denied in the access list.
+# MAGIC       allowlist_hint: principal+src_ip
 # MAGIC     severity: medium
 # MAGIC     consequence: access_attempt
 # MAGIC     taxonomy:

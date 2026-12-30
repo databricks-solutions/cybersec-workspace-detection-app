@@ -25,6 +25,15 @@ objective: 'An attacker holding an admin credential widens front-end access befo
   > Networking, or the network policies API) and check for an allow rule covering all IP ranges, a broad CIDR, or
   enforcement switched to dry run. Maps to MITRE ATT&CK T1562.007 - Disable or Modify Cloud Firewall and T1098 -
   Account Manipulation.'
+benign_scenarios:
+- scenario: A planned network change made through an approved change process that deletes or loosens a network policy
+    or IP access list.
+  allowlist_hint: principal
+- scenario: An infrastructure-as-code rollout that updates network policies or IP access lists on each deployment.
+  allowlist_hint: principal
+- scenario: An administrator deliberately adding a source network that was previously denied, such as a new office
+    or VPN range.
+  allowlist_hint: src_ip
 mitre:
 - taxonomy: Enterprise
   tactic: Defense Evasion

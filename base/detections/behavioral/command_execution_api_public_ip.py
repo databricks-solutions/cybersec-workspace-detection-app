@@ -22,20 +22,23 @@
 # MAGIC     name: Command Execution API Public IP
 # MAGIC     description: Remote command execution through the Command Execution API (1.2) from a public
 # MAGIC       IP by a principal and IP with no such history.
-# MAGIC     objective: 'The Command Execution API (1.2) runs arbitrary code on an existing cluster
+# MAGIC     objective: The Command Execution API (1.2) runs arbitrary code on an existing cluster
 # MAGIC       without creating a notebook or job; actors use it to dump secrets in the cluster, steal
 # MAGIC       instance credentials, mine on production clusters and pivot. Legitimate use is rare
 # MAGIC       and comes from IDE plugins or legacy orchestration on stable IPs. The rule reports commandExecute
 # MAGIC       calls in the run window from a public IP that is not Databricks platform egress, where
 # MAGIC       the (principal, IP) pair has no commandExecute in the 32 days before. Needs verbose
-# MAGIC       audit logging for the command text, but the call itself is logged either way. False
-# MAGIC       positives: a developer''s IDE plugin from a new network; a new orchestration host.'
+# MAGIC       audit logging for the command text, but the call itself is logged either way.
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1059.Command_and_Scripting_Interpreter
 # MAGIC     - MITRE.T1651.Cloud_Administration_Command
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A developer's IDE plugin running commands from a new network.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A new orchestration host running commands for a legacy pipeline.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: code_execution
 # MAGIC     platform:

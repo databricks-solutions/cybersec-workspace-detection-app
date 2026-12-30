@@ -26,7 +26,11 @@
 # MAGIC       - MITRE.T1537.Transfer_Data_to_Cloud_Account
 # MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: normal user behavior that involves copying data, and normal admin activity that should generally be reviewed.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A data engineer who creates a storage credential or external location for a new project.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin who mounts a storage path or sets up a federated catalog connection during platform setup.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: data_exfiltration
 # MAGIC     platform:

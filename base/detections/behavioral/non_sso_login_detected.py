@@ -20,7 +20,13 @@
 # MAGIC     objective: Identify authentication events that do not use the approved browser-based
 # MAGIC       SAML SSO method, which may signal use of service credentials, misconfigured
 # MAGIC       identity settings, or potential account compromise.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A break-glass admin who signs in with a password when the SSO provider is down.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A service principal or automation job that authenticates with a token or certificate.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A CLI or API client on a fixed office network that logs in without the browser SSO flow.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     taxonomy:

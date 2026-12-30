@@ -12,9 +12,16 @@ objective: Identify targeted and granular account admin privilege grants through
   principals (setAccountAdmin, setAdmin), account ownership changes (changeAccountOwner), or by adding specific
   users/SPNs to monitored account admin groups. Uses a configurable widget to specify known account admin group
   names (comma-separated). This detection focuses on individual and targeted privilege escalation events rather
-  than group-level role assignments. Account admin is the highest privilege level in Databricks and grants complete
-  control over workspace management, billing, user management, and security settings. Unauthorized grants could
-  indicate privilege escalation attempts, insider threats, or compromised accounts attempting to establish persistence.
+  than group-level role assignments. Account admin grants complete control over workspace management, billing, user
+  management, and security settings. Unauthorized grants could indicate privilege escalation attempts, insider threats,
+  or compromised accounts attempting to establish persistence. Ensure the admin_groups parameter includes only groups
+  that actually have account admin entitlements.
+benign_scenarios:
+- scenario: An authorized account admin granting account admin to a new administrator during onboarding or a role
+    change.
+  allowlist_hint: principal
+- scenario: An approved set of users moved into a monitored admin group during an organizational restructuring.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Persistence

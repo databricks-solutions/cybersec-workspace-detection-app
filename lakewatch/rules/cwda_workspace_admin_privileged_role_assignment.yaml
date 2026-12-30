@@ -14,6 +14,12 @@ objective: 'Identify workspace admin privilege grants through two mechanisms: (1
   that cannot be removed. Workspace admin grants full administrative control over workspace resources including
   clusters, jobs, notebooks, repos, and workspace settings. Unauthorized grants could indicate privilege escalation
   attempts, insider threats, or compromised accounts attempting to establish persistence.'
+benign_scenarios:
+- scenario: An authorized workspace admin granting admin to a new administrator during normal user provisioning
+    or a role change.
+  allowlist_hint: principal
+- scenario: An approved set of users moved into the workspace admins group during an organizational restructuring.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Persistence

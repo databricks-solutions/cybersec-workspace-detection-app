@@ -22,10 +22,10 @@
 # MAGIC     name: Credential New Network And Client
 # MAGIC     description: An external credential (personal access token or service principal OAuth
 # MAGIC       secret) is used from a network and a client family that this credential has never used.
-# MAGIC     objective: 'Leaked-credential replay. A successful external PAT login (tokenLogin, API_EXT_PAT_TOKEN)
+# MAGIC     objective: Leaked-credential replay. A successful external PAT login (tokenLogin, API_EXT_PAT_TOKEN)
 # MAGIC       or a service principal OAuth or Entra authentication (mintOAuthToken, oidcTokenAuthorization,
 # MAGIC       aadTokenLogin, workspace/accountInHouseOAuthClientAuthentication) arrives from a public
-# MAGIC       network (an IPv4 /24, or an IPv6 /64) that is absent from that credential''s history
+# MAGIC       network (an IPv4 /24, or an IPv6 /64) that is absent from that credential's history
 # MAGIC       in the 30 days before, AND with a user-agent family (the product name without its version;
 # MAGIC       for browser and PowerShell user agents, the browser product or powershell) that the
 # MAGIC       credential has not used often in those 30 days. A family is known once the credential
@@ -38,15 +38,19 @@
 # MAGIC       the credential; logins from private addresses (IPv4 RFC 1918 and CGNAT, IPv6 fc00::/7,
 # MAGIC       fe80::/10, ::1) count toward that history and toward known clients, but never make a
 # MAGIC       network known. Brand-new credentials are out of scope (see the dormant and minting rules).
-# MAGIC       False positives: an owner who moves to a new network and a new tool on the same day;
-# MAGIC       a CI system migrated to new runners with a different client; a service principal with
-# MAGIC       no user agent that moves to new egress.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An owner who moves to a new network and starts using a new tool on the same
+# MAGIC         day.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A CI system migrated to new runners that use a different client.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A service principal with no user agent that moves to new egress.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     platform:

@@ -10,7 +10,12 @@ fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify potential session hijacking by flagging a login that comes from a different IP or device within
   600 seconds (threshold_secs) of the previous login for the same session or token, which may indicate credential
   theft, account compromise, or abuse of persistent sessions. A token replayed hours apart from a second network
-  is not flagged by this rule.
+  is not flagged by this rule. Databricks redacts the JSESSION_ID field.
+benign_scenarios:
+- scenario: A user whose browser moves between a corporate VPN and a home network during one session.
+  allowlist_hint: principal
+- scenario: A shared automation token used by several runners that log in within minutes.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

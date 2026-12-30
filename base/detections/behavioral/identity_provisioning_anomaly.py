@@ -31,15 +31,20 @@
 # MAGIC       IP with no successful sign-in in the account in the 32 days before is reported only
 # MAGIC       with one of those reasons; on its own, a first SSO sign-in from a new IP is routine
 # MAGIC       and is not reported. SCIM adds and updates, user reactivation, workspace or SQL entitlement
-# MAGIC       changes, or admins-group adds made by a non-browser client are reported as well. False
-# MAGIC       positives: the IdP SCIM connector and Terraform (exclude their principals), a bulk onboarding
-# MAGIC       through the API.'
+# MAGIC       changes, or admins-group adds made by a non-browser client are reported as well. The
+# MAGIC       IdP SCIM connector and Terraform are tuned by principal in the allow-list table.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1136.Create_Account
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: The IdP SCIM connector adding or updating users as part of directory sync.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: Terraform adding or re-enabling identities during provisioning.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A bulk onboarding script calling the account API to create many users at once.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     platform:

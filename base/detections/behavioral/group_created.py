@@ -19,7 +19,11 @@
 # MAGIC     objective: Track group creation events to detect unauthorized role or permission
 # MAGIC       group provisioning, which could indicate privilege escalation or lateral movement
 # MAGIC       preparation by a threat actor.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An identity-provider sync job that creates groups for new teams.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin who creates a group to grant a new project access.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

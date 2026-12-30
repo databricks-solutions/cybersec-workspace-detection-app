@@ -35,15 +35,19 @@
 # MAGIC       token''s own owner) had authenticated from at least 7 days before the revocation is
 # MAGIC       not reported there, so a user behind a corporate NAT is not flagged. Principals who
 # MAGIC       only started using the IP shortly before the revocation do not make it shared. Platform
-# MAGIC       egress IPs are excluded (every job of a workspace shares them). False positives: pipelines
-# MAGIC       rotating between two tokens; a new hire''s first login from a small shared office IP
-# MAGIC       after a revocation.'
+# MAGIC       egress IPs are excluded (every job of a workspace shares them).'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A pipeline that rotates between two tokens and authenticates from the same
+# MAGIC         host after a revocation.
+# MAGIC       allowlist_hint: principal+src_ip
+# MAGIC     - scenario: A new hire whose first login comes from a small shared office address after
+# MAGIC         a revocation.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     platform:

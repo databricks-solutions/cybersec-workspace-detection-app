@@ -12,7 +12,13 @@ objective: Identify potential intellectual property or source-code exfiltration 
   principal is measured against their own history using a per-user IQR-based fence (Q3 + iqr_multiplier * max(IQR,
   iqr_floor)), so a user who never bulk-exports is flagged at a far lower volume than an automated backup account.
   Self-exports (a principal reading files under its own home directory, e.g. Databricks Apps deployment bundles)
-  are excluded as platform noise. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 - Exfiltration Over Web Service.
+  are excluded. Tune iqr_multiplier, iqr_floor, and no_baseline_threshold for your environment. Maps to MITRE ATT&CK
+  TA0010 - Exfiltration - T1567 - Exfiltration Over Web Service.
+benign_scenarios:
+- scenario: A scheduled backup or migration job that exports many notebooks in one day.
+  allowlist_hint: principal
+- scenario: An engineer who bulk-exports a project folder before a laptop refresh or team move.
+  allowlist_hint: none
 mitre:
 - taxonomy: Enterprise
   tactic: Exfiltration

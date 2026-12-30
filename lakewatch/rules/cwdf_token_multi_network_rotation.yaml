@@ -13,8 +13,12 @@ objective: >-
   least 10 distinct networks (an IPv4 /24, or an IPv6 /64), or at least 3 networks the credential did not use in the 32
   days before. Private addresses (IPv4 RFC 1918 and CGNAT, IPv6 unique-local fc00::/7, link-local, loopback) do not count.
   Databricks platform egress IPs (cluster and Apps / serverless egress) are excluded. Token-keyed counterpart of the session
-  rules, which see browser sessions. False positives: a credential shared across CI runners in several clouds; a
-  corporate egress pool spanning several /24s on its first use.
+  rules, which see browser sessions.
+benign_scenarios:
+  - scenario: A credential shared across CI runners in several clouds, each with its own address range.
+    allowlist_hint: principal
+  - scenario: A corporate egress pool spanning several /24 networks, seen on a credential's first use.
+    allowlist_hint: principal
 mitre:
 - {taxonomy: Enterprise, tactic: Defense Evasion, technique_id: T1550, technique: Use Alternate Authentication Material,
    sub_technique_id: T1550.001, sub_technique: Application Access Token}

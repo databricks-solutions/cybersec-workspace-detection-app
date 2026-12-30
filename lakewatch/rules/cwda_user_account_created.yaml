@@ -8,7 +8,11 @@ severity: Medium
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Identify user account creation events through the admin console to detect unauthorized provisioning activity,
-  potential insider threats, or abuse of administrative privileges.
+  potential insider threats, or abuse of administrative privileges. Account creation is also a key way to maintain
+  persistence.
+benign_scenarios:
+- scenario: An admin whose role includes onboarding who creates a user account for a new hire.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Persistence

@@ -9,6 +9,11 @@ category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Monitor for explicit revocation of access tokens to track potentially suspicious cleanup activity, such
   as unauthorized credential invalidation or the concealment of prior access.
+benign_scenarios:
+- scenario: A user who revokes their own token while rotating credentials.
+  allowlist_hint: principal
+- scenario: An admin who revokes a departing user's tokens during offboarding.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

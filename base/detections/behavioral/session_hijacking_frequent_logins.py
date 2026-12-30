@@ -19,8 +19,13 @@
 # MAGIC     category: DETECTION
 # MAGIC     objective: Identify burst login activity that may indicate session hijacking or
 # MAGIC       automated attempts to reuse stolen credentials, by tracking users logging in
-# MAGIC       from multiple IPs with unusual frequency over a short duration.
-# MAGIC     false_positives: High -- JSESSION_ID has been redacted in databricks logs
+# MAGIC       from multiple IPs with unusual frequency over a short duration. JSESSION_ID has been
+# MAGIC       redacted in Databricks logs.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who signs in from a laptop and a phone within minutes.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A service account that logs in from several batch runners at once.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     taxonomy:

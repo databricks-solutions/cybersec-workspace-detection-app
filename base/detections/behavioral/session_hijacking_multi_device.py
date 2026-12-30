@@ -21,9 +21,12 @@
 # MAGIC       a different IP or device within 600 seconds (threshold_secs) of the previous login
 # MAGIC       for the same session or token, which may indicate credential theft, account
 # MAGIC       compromise, or abuse of persistent sessions. A token replayed hours apart from a
-# MAGIC       second network is not flagged by this rule.
-# MAGIC     false_positives: databricks redacts the JSESSION_ID field making this detection
-# MAGIC       noisy, and prone to errors
+# MAGIC       second network is not flagged by this rule. Databricks redacts the JSESSION_ID field.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user whose browser moves between a corporate VPN and a home network during one session.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A shared automation token used by several runners that log in within minutes.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     taxonomy:

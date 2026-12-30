@@ -12,7 +12,15 @@ objective: Identify potentially suspicious download activities that could indica
   includes large query result downloads, workspace exports (all formats), file downloads, MLflow artifact/trace
   reads and model version downloads, aggregated per principal, source IP and hour. These activities may indicate
   unauthorized data movement or intellectual property theft. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567
-  - Exfiltration Over Web Service.
+  - Exfiltration Over Web Service. A principal with high normal daily volume is judged against its own baseline.
+  A first-seen principal is judged against min_objects, so tune min_objects per environment.
+benign_scenarios:
+- scenario: A user who downloads several of their own exports or result sets during routine reporting.
+  allowlist_hint: principal
+- scenario: A team lead who exports several teammates' shared folders while handing over a project.
+  allowlist_hint: principal
+- scenario: An ML engineer who reads model artifacts or traces while reviewing experiment runs.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Exfiltration

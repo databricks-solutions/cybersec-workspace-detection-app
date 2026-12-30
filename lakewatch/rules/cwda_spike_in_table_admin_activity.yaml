@@ -9,6 +9,13 @@ category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify spikes in administrative command usage by calculating deviations from a user average query volume,
   helping detect potential misuse of privileges, compromised accounts, or scripted attacks.
+benign_scenarios:
+- scenario: A data platform admin who runs a batch of grant changes while onboarding a new team.
+  allowlist_hint: principal
+- scenario: A provisioning job that applies grants and user settings across many new schemas.
+  allowlist_hint: principal
+- scenario: A DBA who applies a password policy change to many accounts in one session.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

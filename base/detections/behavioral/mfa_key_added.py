@@ -20,7 +20,11 @@
 # MAGIC     objective: Monitor MFA key enrollment activity to detect security posture changes
 # MAGIC       or unauthorized configuration updates that could indicate account setup by attackers
 # MAGIC       or privilege escalation attempts.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who enrolls a new security key or phone after replacing a device.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin who enrolls keys for a new hire during onboarding.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

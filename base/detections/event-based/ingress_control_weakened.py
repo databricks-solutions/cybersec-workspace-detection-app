@@ -44,8 +44,13 @@
 # MAGIC       - MITRE.T1098.Account_Manipulation
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: planned network changes and infrastructure-as-code rollouts (allow-list
-# MAGIC       the deploying principal), a network that was denied and has just been added on purpose.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A planned network change made through an approved change process that deletes or loosens a network policy or IP access list.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An infrastructure-as-code rollout that updates network policies or IP access lists on each deployment.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An administrator deliberately adding a source network that was previously denied, such as a new office or VPN range.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: control_weakened
 # MAGIC     platform:

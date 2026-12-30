@@ -24,6 +24,8 @@ or updated when its content changed. Deploy is idempotent and safe to re-run:
   reported as "edited" and left alone, so a deploy never erases a customer's change. --force overwrites it.
   Tune rules through the allow-list table instead: every rule drops findings that match a row in it, and
   deploy creates it (default <catalog>.<schema>.cwd_allowlist) if it is missing.
+- benign_scenarios (REPO_ONLY) is repository documentation: render() removes it, so it is never sent to Lakewatch
+  and never changes a content hash.
 - {{runner_principal}} is the identity the rules run as (--run-as, else the rule's current run-as, else you).
   Rules that read command or query text exclude the rule runner's own detection SQL only for that identity.
 - --prune disables rules in the schema that carry managed_by=cybersec-workspace-detection-app but no
@@ -54,6 +56,9 @@ IDENTITY = ("catalog_name", "schema_name", "rule_name")
 OWNED = ("description", "severity", "category", "fidelity", "objective", "mitre", "deduplication",
          "deduplication_time_window", "schedule", "timerange", "batch", "output", "annotations",
          "runbook", "references")
+# Keys a rule file carries for this repository only (documentation for analysts and the Genie Agent). They are
+# stripped before a rule is hashed or sent, so Lakewatch never receives them and they never change a hash.
+REPO_ONLY = ("benign_scenarios",)
 
 
 def quote_table(name: str) -> str:
@@ -81,12 +86,13 @@ def render(path: Path, catalog: str, schema: str, warehouse_id: str, audit_table
               "allowlist_table": quote_table(allowlist_table) if allowlist_table else EMPTY_ALLOWLIST,
               "runner_principal": runner_principal.replace("'", "''")}
     text = re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: values[m.group(1)], path.read_text())
-    return yaml.safe_load(text)
+    return {k: v for k, v in yaml.safe_load(text).items() if k not in REPO_ONLY}
 
 
 def content_hash(rule: dict) -> str:
     # run_as_principal is left out so a deploy with or without --run-as hashes the same rule the same.
-    body = {k: v for k, v in rule.items() if k not in ("annotations", "run_as_principal")}
+    # REPO_ONLY keys are left out too: they are not part of what Lakewatch stores.
+    body = {k: v for k, v in rule.items() if k not in ("annotations", "run_as_principal", *REPO_ONLY)}
     body["schedule"] = {k: v for k, v in (rule.get("schedule") or {}).items() if k != "enabled"}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
 

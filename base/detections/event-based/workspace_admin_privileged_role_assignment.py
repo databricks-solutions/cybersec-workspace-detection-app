@@ -29,8 +29,11 @@
 # MAGIC       - MITRE.T1098.Account_Manipulation
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: Legitimate administrative actions by authorized workspace admins
-# MAGIC       during normal user provisioning, role changes, or organizational restructuring.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An authorized workspace admin granting admin to a new administrator during normal user provisioning or a role change.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An approved set of users moved into the workspace admins group during an organizational restructuring.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: privilege_grant
 # MAGIC     platform:

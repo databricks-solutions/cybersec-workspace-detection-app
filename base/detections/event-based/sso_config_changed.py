@@ -20,7 +20,11 @@
 # MAGIC     objective: Monitor for changes to SSO configuration to detect unauthorized identity
 # MAGIC       provider tampering, which could allow attackers to redirect authentication flows
 # MAGIC       or weaken enterprise access controls.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An identity administrator updating single sign-on settings during a planned identity-provider migration or certificate rotation.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An administrator re-saving an unchanged single sign-on configuration during routine review.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: control_weakened
 # MAGIC     taxonomy:

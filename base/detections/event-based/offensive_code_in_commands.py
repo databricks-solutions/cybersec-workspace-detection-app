@@ -33,19 +33,24 @@
 # MAGIC       base16, base85, hex) applied to dbutils.secrets.get, directly or through the variable
 # MAGIC       it was read into, or the secret split into characters, or a list-read-encode dump of
 # MAGIC       scopes. Plain .encode(''utf-8'') on a secret (HMAC signing, request auth) is not an
-# MAGIC       encoder and is not flagged. Only a hash of the code is returned. False positives: platform
-# MAGIC       engineering notebooks that test instance roles; a diagnostic script that connects a
-# MAGIC       socket and also runs a subprocess; a basic-auth header built by base64-encoding a bare
-# MAGIC       secret. subprocess on its own, and a socket connect on its own (a connectivity check),
-# MAGIC       are not flagged. The rule runner''s own hourly runs (its generated notebook and runtime
-# MAGIC       library, logged as commandText) are not reported; the same text from any other identity
-# MAGIC       is.'
+# MAGIC       encoder and is not flagged. Only a hash of the code is returned. Subprocess on its own,
+# MAGIC       and a socket connect on its own (a connectivity check), are not flagged. The rule runner''s
+# MAGIC       own runs (its generated notebook and runtime library, logged as commandText) are not
+# MAGIC       reported; the same text from any other identity is.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1552.Unsecured_Credentials
 # MAGIC     - MITRE.T1059.Command_and_Scripting_Interpreter
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A platform engineering notebook that tests whether instance roles can reach
+# MAGIC         the metadata service.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A diagnostic script that opens a socket and also runs a subprocess.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A client integration that base64-encodes a bare secret to build a basic-auth
+# MAGIC         header.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: code_execution
 # MAGIC     platform:

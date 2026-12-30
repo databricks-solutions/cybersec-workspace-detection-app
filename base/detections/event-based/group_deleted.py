@@ -20,7 +20,11 @@
 # MAGIC     objective: Monitor group deletions to detect unauthorized dismantling of access
 # MAGIC       control structures, which could indicate privilege abuse, insider threats, or
 # MAGIC       attempts to erase evidence of prior access.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An identity-provider sync or admin removing a group that was retired during an organizational change.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin deleting unused groups during a periodic access review cleanup.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

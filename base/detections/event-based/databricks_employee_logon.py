@@ -19,7 +19,11 @@
 # MAGIC     category: POLICY
 # MAGIC     objective: Identify successful authentication events from Databricks employees
 # MAGIC       to ensure compliance with policies.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A vendor support engineer signing in to a workspace during an approved support session.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An internal automation identity that signs in to workspaces with the same authentication method during routine operations.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: low
 # MAGIC     consequence: hygiene
 # MAGIC     taxonomy:

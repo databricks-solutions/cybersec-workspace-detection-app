@@ -19,7 +19,11 @@
 # MAGIC     objective: Track modifications to user roles or elevation to administrative groups
 # MAGIC       to identify potential privilege escalation, unauthorized access provisioning,
 # MAGIC       or insider threat activity.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An administrator adding a user to an admin group during an approved role change.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An identity-provider sync that updates a user's role attributes after a team move.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: privilege_grant
 # MAGIC     taxonomy:

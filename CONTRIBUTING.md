@@ -113,8 +113,12 @@ Fill in honestly:
   activity is, change the class's impact in that table, in its own PR
 - `fidelity` — a triage hint, not a verdict
 - `taxonomy` — MITRE technique(s)
-- `false_positives` — what will legitimately fire this. Every detection has some;
-  naming them is what makes it usable
+- `benign_scenarios` — the benign activity that will legitimately fire this, one item
+  per scenario: `scenario` (one sentence describing a kind of activity, not a tool or a
+  person) and `allowlist_hint` (`principal`, `src_ip`, `principal+src_ip` or `none`: which
+  allow-list row would exclude it). Every detection has some; naming them is what makes it
+  usable. Write `[]` only when there are none. The same list goes at the top level of a
+  `lakewatch/rules/cwdf_*.yaml` rule; `deploy.py` keeps it out of what is sent to Lakewatch
 - `objective` — what an analyst learns from a hit
 
 Then update `lib/threat_model_mappings.py` and `docs/detection_tracker.md`.
