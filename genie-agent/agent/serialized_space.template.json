@@ -81,17 +81,17 @@
         "identifier": "system.query.history",
         "column_configs": [
           { "column_name": "account_id", "enable_format_assistance": true },
-          { "column_name": "workspace_id", "enable_format_assistance": true },
+          { "column_name": "client_application", "enable_format_assistance": true, "enable_entity_matching": true },
+          { "column_name": "compute" },
+          { "column_name": "end_time", "enable_format_assistance": true },
+          { "column_name": "executed_as", "enable_format_assistance": true, "enable_entity_matching": true },
+          { "column_name": "executed_by", "enable_format_assistance": true, "enable_entity_matching": true },
+          { "column_name": "execution_status", "enable_format_assistance": true, "enable_entity_matching": true },
+          { "column_name": "start_time", "enable_format_assistance": true },
           { "column_name": "statement_id", "enable_format_assistance": true },
           { "column_name": "statement_text" },
           { "column_name": "statement_type", "enable_format_assistance": true, "enable_entity_matching": true },
-          { "column_name": "execution_status", "enable_format_assistance": true, "enable_entity_matching": true },
-          { "column_name": "executed_by", "enable_format_assistance": true, "enable_entity_matching": true },
-          { "column_name": "executed_as", "enable_format_assistance": true, "enable_entity_matching": true },
-          { "column_name": "start_time", "enable_format_assistance": true },
-          { "column_name": "end_time", "enable_format_assistance": true },
-          { "column_name": "client_application", "enable_format_assistance": true, "enable_entity_matching": true },
-          { "column_name": "compute" }
+          { "column_name": "workspace_id", "enable_format_assistance": true }
         ]
       }
     ]
@@ -273,7 +273,7 @@
           }
         ],
         "usage_guidance": [
-          "Security-weakening configuration changes: verbose audit logging disabled, IP access list modifications, and Databricks employee access window changes. MITRE T1484. Audit logging disabled ranks CRITICAL because it blinds every other detection. Use for: what security settings changed, show me configuration changes, did anyone disable audit logging, security posture changes, config changelog, who changed workspace settings, evasion activity, verbose audit logging."
+          "Security-weakening configuration changes: verbose audit logging disabled, IP access lists turned off or modified, Databricks employee access window changes and maximum token lifetime changes. A single workspaceConfEdit can change several settings at once (comma-joined keys and values in matching positions); every setting in the request is examined, so a security setting bundled with another change is still caught. MITRE T1484, T1562. Audit logging disabled and IP access lists disabled rank CRITICAL: the first blinds every other detection, the second removes the network control for the whole workspace. Use for: what security settings changed, show me configuration changes, did anyone disable audit logging, were IP access lists turned off, security posture changes, config changelog, who changed workspace settings, evasion activity, verbose audit logging."
         ]
       },
       {
@@ -562,7 +562,7 @@
           }
         ],
         "usage_guidance": [
-          "User accounts created through the admin console. MITRE T1136 Create Account. Attacker-created accounts are a persistence mechanism that survives password resets on the compromised original. Use for: new user accounts, who was added to the account, account creation, new users created, who created a user."
+          "User accounts and service principals created in the account, through the admin console, the SCIM API (scripts, Terraform, IdP provisioning, or an attacker holding an admin token) or just-in-time SSO provisioning (autoUserCreation). target_kind says whether a user or a service principal was created. MITRE T1136 Create Account. Attacker-created accounts are a persistence mechanism that survives password resets on the compromised original. Service principals that Databricks Apps create for themselves (endpoint DatabricksApps) are not included. Use for: new user accounts, who was added to the account, account creation, new users created, who created a user, new service principal created, SCIM user creation, auto-provisioned users."
         ]
       },
       {
@@ -598,7 +598,7 @@
           }
         ],
         "usage_guidance": [
-          "Creation or modification of external storage mounts, storage credentials, and external connections (mount, createStorageCredential, updateStorageCredential, createConnection, updateConnection). MITRE T1567 Exfiltration Over Web Service, TA0010 Exfiltration. These are the control-plane steps that attach an external destination BEFORE data moves, so they are an early indicator rather than evidence of transfer. Inspect request_params for where the external target points. Use for: data exfiltration setup, new storage credentials, external connections created, who mounted external storage, data movement, exfiltration paths, suspicious storage configuration."
+          "Creation or modification of external storage mounts, storage credentials, external locations, external connections and foreign catalogs (mount, createStorageCredential, updateStorageCredential, createExternalLocation, updateExternalLocation, createConnection, updateConnection, createCatalog with a connection). MITRE T1567 Exfiltration Over Web Service, TA0010 Exfiltration. These are the control-plane steps that attach an external destination BEFORE data moves, so they are an early indicator rather than evidence of transfer. Refused attempts are kept (status_code 403): probing for a credential or location the actor cannot create is itself a signal. Inspect request_params for where the external target points. Use for: data exfiltration setup, new storage credentials, external locations created, external connections created, foreign catalog created, who mounted external storage, data movement, exfiltration paths, suspicious storage configuration."
         ]
       },
       {
@@ -743,7 +743,7 @@
           }
         ],
         "usage_guidance": [
-          "Personal access tokens (authenticationMethod API_EXT_PAT_TOKEN) grouped by token, showing how many distinct source IPs presented each one. MITRE T1078 Valid Accounts, T1552 Unsecured Credentials. A single token presenting from MANY IPs is the leaked-token signal -- one token is meant to live in one place. Geo enrichment from the source notebook is not available here (it needs a MaxMind database file), so judge by IP spread and user agent instead. Use for: token scanning, leaked tokens, PAT used from multiple locations, token abuse, stolen access token, is a token compromised, token used from many IPs."
+          "External API tokens -- personal access tokens (API_EXT_PAT_TOKEN), Entra ID tokens (API_AAD_OAUTH_TOKEN) and Databricks OAuth tokens (API_OIDC_TOKEN) -- grouped by credential, showing how many distinct source IPs presented each one. The credential is the token id, else the OAuth client id, else the principal for that token type; credential_type says which. Only credentials presented from more than one IP are returned. Cluster-internal tokens (API_INT_PAT_TOKEN) and IPs that are Databricks platform egress (they carry cluster-internal or in-house OAuth tokens, or in-house OAuth client sign-ins from a private IP or at service volume (one principal at least 200 times a day), e.g. a Databricks App relaying the user token) are excluded. MITRE T1078 Valid Accounts, T1552 Unsecured Credentials, T1550.001 Application Access Token. A single credential presenting from MANY IPs is the leaked-token signal -- one token is meant to live in one place. Geo enrichment from the source notebook is not available here (it needs a MaxMind database file), so judge by IP spread and user agent instead. Use for: token scanning, leaked tokens, PAT used from multiple locations, OAuth token used from multiple IPs, Entra or service principal token abuse, token abuse, stolen access token, is a token compromised, token used from many IPs, was any token used from more than one IP."
         ]
       },
       {
@@ -852,7 +852,7 @@
           }
         ],
         "usage_guidance": [
-          "A single session id used from more than one public IP or more than one user agent. MITRE T1550 Use Alternate Authentication Material, T1539 Steal Web Session Cookie. This is the strongest session signal available in audit data: one session belongs to one browser on one machine, and a legitimate user changing network gets a NEW session rather than carrying the old one. Private IPs and Databricks service agents are excluded. Use for: session hijacking, stolen session, session cookie theft, same session from different devices, session used from two IPs, hijacked session, session anomaly."
+          "A single credential -- a browser session, or a personal access token / OAuth token / OAuth client -- used from more than one public IP (or, for a browser session, more than one user agent). MITRE T1550 Use Alternate Authentication Material, T1539 Steal Web Session Cookie. One session belongs to one browser on one machine, and one token replayed from a second network is the PAT/OAuth replay pattern. Token and OAuth login rows carry no session_id, so they are keyed by request_params tokenId / client_id. A token seen with two user agents from the same IP is normal (CLI plus a script) and is not reported. Private IPs, Databricks service agents and Databricks platform egress (IPs that carry cluster-internal or in-house OAuth tokens, or in-house OAuth client sign-ins from a private IP or at service volume (one principal at least 200 times a day), e.g. a Databricks App relaying the user token) are excluded. Use for: session hijacking, stolen session, session cookie theft, token replay, PAT used from two IPs, same token from different networks, hijacked session, session anomaly."
         ]
       },
       {
@@ -868,7 +868,8 @@
           ",\n  2",
           ",\n  5.0",
           ",\n  100",
-          ",\n  600",
+          ",\n  50",
+          ",\n  30",
           "\n)"
         ],
         "parameters": [
@@ -892,7 +893,7 @@
           }
         ],
         "usage_guidance": [
-          "Bulk notebook export scored against each principal OWN history (Tukey fence: Q3 + multiplier * max(IQR, floor)), not a global threshold. MITRE T1567 Exfiltration Over Web Service, TA0010 Exfiltration. This is source-code / IP exfiltration, and it is deliberately NOT covered by the general download detection, which excludes SOURCE-format exports as normal development -- the exact format bulk code theft uses. Self-exports from a principal own home directory are excluded as platform tooling; first-seen principals with no baseline are scored against a flat threshold so they are never invisible. Counts DISTINCT notebooks, so breadth of code taken rather than request volume. Use for: bulk notebook export, source code exfiltration, who exported many notebooks, IP theft, someone downloading all our code, notebook export spike, mass export, code exfiltration."
+          "Bulk notebook export scored against each principal OWN history (Tukey fence: Q3 + multiplier * max(IQR, floor)), not a global threshold. The baseline comes from its own window of baseline_days ending baseline_exclude_days before start_time, so any search window works. MITRE T1567 Exfiltration Over Web Service, TA0010 Exfiltration. This is source-code / IP exfiltration. Self-exports from a principal own home directory are excluded as platform tooling UNLESS they come from a network the principal did not use in the baseline window and the IP is not Databricks platform egress (self_home_new_network counts those) -- a stolen token emptying its owner home. First-seen principals with no baseline are scored against a flat threshold so they are never invisible. Counts DISTINCT notebooks, so breadth of code taken rather than request volume. Use for: bulk notebook export, source code exfiltration, who exported many notebooks, exported other users notebooks, IP theft, someone downloading all our code, notebook export spike, mass export, code exfiltration, stolen token exporting a home folder."
         ]
       },
       {
@@ -929,7 +930,7 @@
           }
         ],
         "usage_guidance": [
-          "Public source IPs producing an unusually high number of distinct sessions, with the count of distinct identities per IP. MITRE T1078 Valid Accounts, T1110 Brute Force. Many sessions for ONE identity suggests scripted re-authentication; many DISTINCT identities from one IP suggests a shared exit node, a proxy, or credential stuffing. Private IPs and Databricks service agents are excluded. Use for: many sessions from one IP, credential stuffing, brute force, suspicious IP activity, shared IP address, session count anomaly, proxy or VPN abuse."
+          "Public source IPs where an unusually high number of distinct credentials signed in (browser sessions, PATs, OAuth clients; short-lived OAuth tokens count as their client), with the count of distinct identities per IP. MITRE T1078 Valid Accounts, T1110 Brute Force. Many sessions for ONE identity suggests scripted re-authentication; many DISTINCT identities from one IP suggests a shared exit node, a proxy, or credential stuffing. Private IPs, Databricks service agents and Databricks platform egress IPs are excluded. Use for: many sessions from one IP, credential stuffing, brute force, suspicious IP activity, shared IP address, session count anomaly, proxy or VPN abuse."
         ]
       },
       {
@@ -1014,6 +1015,11 @@
           "FROM ${catalog}.${schema}.detect_data_movement_downloads(\n",
           "  :start_time,\n",
           "  :end_time",
+          ",\n  2",
+          ",\n  5.0",
+          ",\n  40",
+          ",\n  200",
+          ",\n  30",
           "\n)"
         ],
         "parameters": [
@@ -1037,7 +1043,7 @@
           }
         ],
         "usage_guidance": [
-          "Data leaving the workspace via download or export, AGGREGATED per actor, action and day: downloadPreviewResults, downloadLargeResults, filesGet, getModelVersionDownloadUri, getModelVersionSignedDownloadUri, workspaceExport (excluding SOURCE format, which is normal source control) and downloadQueryResult (excluding arrows, which is UI rendering). MITRE T1567, TA0010 Exfiltration. Deliberately aggregated, not row-per-event: this is the highest-volume detection here (227,000+ filesGet events from 6 actors in one reference 90-day window), so per-event rows would be unreadable and would truncate. Look for an actor whose daily volume is out of character, or an identity that should not be downloading at all. Use for: data downloads, who exported data, workspace exports, bulk downloads, result downloads, data leaving the workspace, exfiltration via download, download volume by user."
+          "Data leaving the workspace via download or export, AGGREGATED per actor, action and day: workspaceExport in every format (SOURCE included -- it is what the REST API, CLI and scripted dumps use), filesGet, createDownloadUrl, downloadPreviewResults, downloadLargeResults, downloadQueryResult (excluding arrows, which is UI rendering), getModelVersionDownloadUri, getModelVersionSignedDownloadUri, MLflow readArtifact and readTraceData, and UC model-version read credentials. MITRE T1567, TA0010 Exfiltration. distinct_objects counts distinct notebooks, files, artifacts or model versions; foreign_homes counts OTHER users home folders (/Users/<x>, /Repos/<x>) exported from. Heavy legitimate exporters (CLI sync, CI, scanners) export one home folder; a sweep across several users homes is the exfiltration shape, so sort by foreign_homes, then distinct_objects. Deliberately aggregated, not row-per-event, because this is the highest-volume detection. Look for an actor whose daily volume is out of character, or an identity that should not be downloading at all. Use for: data downloads, who exported data, workspace exports, bulk downloads, notebook export sweep, exported other users notebooks, result downloads, artifact downloads, data leaving the workspace, exfiltration via download, download volume by user."
         ]
       },
       {
@@ -1073,7 +1079,7 @@
           }
         ],
         "usage_guidance": [
-          "Personal access tokens (PATs) created, with computed lifetime in days. MITRE T1098 Account Manipulation. A long-lived token is a durable credential that survives password rotation and often SSO; tokens minted from an unexpected user_agent or IP are the signal. Use for: who created a personal access token, new PATs, token creation, long-lived tokens, generateDbToken, who minted API credentials, token lifetime."
+          "Personal access tokens (PATs) created, with computed lifetime in days (fractional, so tokens living hours are visible) and a no_expiry flag for tokens created without an expiry -- the most durable credential and the first to review. MITRE T1098 Account Manipulation. A long-lived token is a durable credential that survives password rotation and often SSO; tokens minted from an unexpected user_agent or IP are the signal. Use for: who created a personal access token, new PATs, token creation, long-lived tokens, tokens that never expire, generateDbToken, who minted API credentials, token lifetime."
         ]
       },
       {
@@ -1217,7 +1223,7 @@
           }
         ],
         "usage_guidance": [
-          "Account-level setting changes (setSetting at ACCOUNT_LEVEL), including the audit-safe new value. These apply across every workspace in the account, so blast radius is account-wide. Use for: account level configuration changes, account settings modified, what changed at the account level, setSetting events, account-wide config changes, who changed an account setting."
+          "Account-level setting changes and deletions (setSetting and deleteSetting at ACCOUNT_LEVEL), including the audit-safe new value. These apply across every workspace in the account, so blast radius is account-wide. severity is High for account IP access list and network policy settings (acct_ip_acl_rule, acct_ip_acl_enable, network_policy, network_policy_binding): deleting or loosening them removes network controls everywhere. Use for: account level configuration changes, account settings modified or deleted, what changed at the account level, setSetting, deleteSetting, account IP access list rule deleted, network policy changed, account-wide config changes, who changed an account setting."
         ]
       },
       {
@@ -1255,7 +1261,7 @@
           }
         ],
         "usage_guidance": [
-          "Secret discovery behaviour: an identity that both enumerates secret scopes (listScopes) and reads distinct secrets (getSecret) above the given thresholds on the same day. MITRE T1552 Unsecured Credentials, TA0006 Credential Access. Reading one known secret is normal application behaviour -- enumerate-then-read is the discovery pattern, which is why both thresholds must be met. Volume is high in most accounts, so raise the thresholds rather than widening the window. Use for: secret scanning, credential harvesting, who enumerated secret scopes, secrets discovery, listScopes activity, someone reading many secrets, credential access."
+          "Secret discovery behaviour: an identity that both enumerates secrets (listScopes, listSecrets or listAcls) and successfully reads distinct secrets (getSecret) above the given thresholds on the same day. MITRE T1552 Unsecured Credentials, TA0006 Credential Access. Reading one known secret is normal application behaviour -- enumerate-then-read is the discovery pattern, which is why both thresholds must be met. Refused secrets calls are returned as secrets_refused for context. Volume is high in most accounts, so raise the thresholds rather than widening the window. Use for: secret scanning, credential harvesting, who enumerated secret scopes, secrets discovery, listScopes activity, someone reading many secrets, credential access."
         ]
       },
       {
@@ -1400,7 +1406,7 @@
           }
         ],
         "usage_guidance": [
-          "SQL statements or notebook/job commands that decode a hex or base64 payload at runtime (UNHEX(), xxd -r, base64 -d | bash, printf hex | bash) to obfuscate an executed command. MITRE T1027 Obfuscated Files or Information, T1059 Command and Scripting Interpreter, TA0005 Defense Evasion. Reads BOTH system.query.history AND system.access.audit (notebook + job command events); requires SELECT on system.query.history. statement_text carries the payload itself -- SENSITIVE, redact before sharing. Legitimate UNHEX/base64 data engineering is the expected false positive. Use for: encoded command execution, obfuscated commands, hex encoded payload, base64 decode and execute, UNHEX, xxd, obfuscation, defense evasion, hidden shell command, encoded reverse shell, command injection obfuscation."
+          "SQL statements, notebook/job commands and Command Execution API calls that decode a hex or base64 payload at runtime (UNHEX( calls, xxd -r, base64 -d | bash, printf hex | bash) to obfuscate an executed command, or that ENCODE secret values (base64/hex of dbutils.secrets.get or SQL secret(), or a list-read-encode dump of scopes) to get past output redaction. MITRE T1027 Obfuscated Files or Information, T1059 Command and Scripting Interpreter, TA0005 Defense Evasion. Observed in Databricks pen tests to hide curl exfiltration, reverse shells and credential harvesting from plain-text keyword detections. Reads BOTH system.query.history AND system.access.audit (notebook + job command events, and data-plane-router commandExecute when verbose audit logging is on) -- requires SELECT on system.query.history. statement_text is the payload itself: SENSITIVE, redact before sharing. Legitimate UNHEX/base64 data engineering is the expected false positive. Statements that carry the marker of this function (its encoding_technique column) are excluded only when the identity that runs the function wrote them (current_user(): the analyst, or the notebook runner; the Lakewatch rule uses its run-as principal), so a marker in a comment from anyone else does not hide a payload. Not matched: secret encoding or decoding through a variable or across cells. Use for: encoded command execution, obfuscated commands, hex encoded payload, base64 decode and execute, UNHEX, xxd, obfuscation, defense evasion, hidden shell command, encoded reverse shell, command injection obfuscation, secret redaction bypass, secrets printed encoded, remote command execution API."
         ]
       },
       {
@@ -1510,6 +1516,690 @@
         ],
         "usage_guidance": [
           "Investigation triage and starting point: ranks actors and their source IPs by how many distinct security-sensitive control actions they touched in the window (breadth across families first, then failed attempts, then volume), so the investigation lead surfaces without a raw sweep. Excludes routine logins by design. Run this FIRST for any open-ended investigation, then pivot on the top actor/IP with the per-family detection queries. Use for: where do I start, triage, who looks suspicious, rank actors by risk, investigation starting point, who touched the most security controls, find the lead, who should I investigate first, suspicious activity overview, prioritize actors for review."
+        ]
+      },
+      {
+        "id": "a4787106c44f4598be9fc7c8dbb7033c",
+        "question": [
+          "detect_ingress_control_weakened"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_ingress_control_weakened(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-30d/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Front-end ingress protection weakened: a context-based ingress (network) policy deleted, a workspace rebound to the default policy, an account or workspace IP access list deleted or switched off, an ingress control changed by a principal or from a public IP with no such history, or a source the policy was denying that gets in (or moves to dry-run denials) right after a change. The audit log does not record policy rules or CIDRs, so check the current policy for an allow rule covering all IP ranges. Needs system.access.inbound_network for the denied-source arm. MITRE T1562.007, T1098. Use for: who disabled context-based ingress, was CBI turned off, network policy deleted, network policy opened to all IPs, 0.0.0.0/0 added, IP access list disabled, ingress policy weakened, front-end network protection removed, who changed the network policy, did a blocked IP get in after a policy change, enforcement switched to dry run."
+        ]
+      },
+      {
+        "id": "a65572b9741fde60b3b5ff9d5ccb6a1b",
+        "question": [
+          "detect_anomalous_credential_minting"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_anomalous_credential_minting(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A credential is minted anomalously -- a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own PAT from a script (reported only with another reason and only when the token lasts at least a day), a token with no or very long expiry (reported only with another reason), or a PAT first used from a different IP new to the account within 72 hours of being minted. The known gap is that a service principal minting its own sub-day token with a script is not reported, even from a new network, because the minter sets the lifetime. MITRE T1098.001, T1550.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_anomalous_credential_minting. Use for: new PAT created from a new IP, service principal minted its own token, token with no expiry, long-lived token created, OAuth secret created, suspicious token creation, credential minting."
+        ]
+      },
+      {
+        "id": "515dffcbd41e8afd0b9900755e96a9b9",
+        "question": [
+          "detect_api_cluster_privileged_or_ephemeral"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_api_cluster_privileged_or_ephemeral(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation created by a service principal or from a public address, literal storage keys -- or created and permanently deleted within the hour. MITRE T1078.004, T1578.002. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_api_cluster_privileged_or_ephemeral. Use for: cluster created over the API with an instance profile, cluster with no isolation, storage keys in cluster config, cluster created and deleted quickly, ephemeral cluster, privileged cluster."
+        ]
+      },
+      {
+        "id": "b44bc84314455f6b5ce6549010518d0d",
+        "question": [
+          "detect_command_execution_api_public_ip"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_command_execution_api_public_ip(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Remote command execution through the Command Execution API (1.2) from a public IP by a principal and IP with no such history. MITRE T1059, T1651. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_command_execution_api_public_ip. Use for: remote command execution, Command Execution API from a public IP, commands run over the API, new IP running commands."
+        ]
+      },
+      {
+        "id": "2b17c0ea8a9e97a7af093dd4d29f3ee5",
+        "question": [
+          "detect_credential_new_network_and_client"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_credential_new_network_and_client(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "An external credential (personal access token or service principal OAuth secret) is used from a network and a client family that this credential has never used. MITRE T1078.004, T1550.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_credential_new_network_and_client. Use for: token used from a new network, PAT used from a new client, stolen token, credential used from an unusual place, OAuth secret used from new IP."
+        ]
+      },
+      {
+        "id": "79b55fce50b27712575e9dbac1e44f15",
+        "question": [
+          "detect_credential_pivot_same_source"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_credential_pivot_same_source(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "After a token is revoked, the IP that used it authenticates again -- with the revoked token itself, or with another credential it had not used from that IP before the revocation. The harvest arm (a credential first used from the IP that just read a secret or exported a credential file) is held back and not reported; see the objective. MITRE T1550.001, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_credential_pivot_same_source. Use for: credential pivot, token used from the IP that read secrets, revoked token still used, attacker switched credentials, harvested credentials used."
+        ]
+      },
+      {
+        "id": "89fca4aeaad0ded5ca3caa219b3e3267",
+        "question": [
+          "detect_denied_privileged_action_burst"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_denied_privileged_action_burst(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A burst of refused privileged or data actions by one principal -- many distinct refused action types, a self-grant attempt, or failed creates across several workspaces. MITRE T1069.003, T1098. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_denied_privileged_action_burst. Use for: many permission denied errors, refused admin actions, privilege escalation attempts, self-grant attempt, failed creates across workspaces."
+        ]
+      },
+      {
+        "id": "b3cdeae01104ffd19490478aef7dcbe6",
+        "question": [
+          "detect_discovery_breadth_or_novel_actions"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_discovery_breadth_or_novel_actions(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "One principal suddenly surveys many surfaces -- five or more discovery families from a new source IP, or several discovery actions it has never performed. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_discovery_breadth_or_novel_actions. Use for: discovery activity, reconnaissance, user enumerating many services, new kinds of actions, account survey."
+        ]
+      },
+      {
+        "id": "ee9c324a43fc62a83737579a33e61ede",
+        "question": [
+          "detect_dormant_credential_reactivation"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_dormant_credential_reactivation(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-7d/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. MITRE T1078.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 25 hours matches one run of the Lakewatch rule cwdf_dormant_credential_reactivation. Use for: dormant token used again, idle service principal reactivated, old PAT came back, stale credential use."
+        ]
+      },
+      {
+        "id": "532d5275e9660f34bc1ca0bea728b57a",
+        "question": [
+          "detect_identity_provisioning_anomaly"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_identity_provisioning_anomaly(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login or as an application (an IP new to the account is a reason only alongside one of those), or added, re-enabled or made admin by an API client. MITRE T1136.003, T1098. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_identity_provisioning_anomaly. Use for: user provisioned outside SCIM, auto-provisioned user, new admin created by an API client, account re-enabled, identity created from a new IP."
+        ]
+      },
+      {
+        "id": "0cc39e7223e04b9e25d0d6d636037971",
+        "question": [
+          "detect_offensive_code_in_commands"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_offensive_code_in_commands(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. MITRE T1552.005, T1059. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_offensive_code_in_commands. Use for: instance metadata credential theft, reverse shell in a notebook, socket in a command, secret redaction bypass, offensive code, malicious notebook command."
+        ]
+      },
+      {
+        "id": "69f4e8b5387b58f4b3d016168503ba0b",
+        "question": [
+          "detect_one_new_ip_many_principals"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_one_new_ip_many_principals(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A public network (an IPv4 /24, or an IPv6 /64) with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. MITRE T1078.004, T1110.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_one_new_ip_many_principals. Use for: one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces."
+        ]
+      },
+      {
+        "id": "fbc3873fc2491fbad865413c214a65cd",
+        "question": [
+          "detect_refused_auth_spray"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_refused_auth_spray(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Refused token logins or IP access list denials across workspaces from one source, with a success from the same source in the same run window. MITRE T1110, T1078.004. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_refused_auth_spray. Use for: failed logins across workspaces, token spray, IP access list denials from one source, brute force then success."
+        ]
+      },
+      {
+        "id": "f835a4265b9fd333a35999aa1f416830",
+        "question": [
+          "detect_secret_bulk_read_burst"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_secret_bulk_read_burst(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute. MITRE T1552.001, T1555. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_secret_bulk_read_burst. Use for: bulk secret reads, secrets read in one hour, secret exfiltration, secrets read from outside Databricks."
+        ]
+      },
+      {
+        "id": "d06304f328238416562614e5585f3dbd",
+        "question": [
+          "detect_secret_scope_enumeration"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_secret_scope_enumeration(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Secret scope enumeration -- keys listed across many scopes, refusals across scopes, scopes listed in several workspaces, or a principal enumerating secrets for the first time from a public IP. MITRE T1526, T1555. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_secret_scope_enumeration. Use for: secret scope enumeration, listing secrets across scopes, secret ACL listing, first time listing secrets."
+        ]
+      },
+      {
+        "id": "b1bfbbd3de6a1a44a1532d6216e18c1c",
+        "question": [
+          "detect_staged_code_one_time_run"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_staged_code_one_time_run(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Code staged and run once from a new source -- import or upload, a one-time run or a create-and-run job, then the run output fetched or the code deleted, by one principal and IP with no run history from that IP. MITRE T1651, T1070. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_staged_code_one_time_run. Use for: code uploaded and run once, one-time job run, create and run job then delete, staged payload, run output fetched."
+        ]
+      },
+      {
+        "id": "f64e9e0ee6eb05e03e44955cc289093f",
+        "question": [
+          "detect_suspicious_client_user_agent"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_suspicious_client_user_agent(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "A client user agent that does not belong on the credential -- a browser on a PAT login, or a known offensive tool. MITRE T1550.001, T1595. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_suspicious_client_user_agent. Use for: browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential."
+        ]
+      },
+      {
+        "id": "3ab9db555d332c5651246fe3146b48c6",
+        "question": [
+          "detect_token_multi_network_rotation"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_token_multi_network_rotation(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "One PAT or service principal credential authenticates from many networks in one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential. MITRE T1550.001, T1090.003. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_token_multi_network_rotation. Use for: token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s."
+        ]
+      },
+      {
+        "id": "e86e5d5765ddf2e0bbda1b64c75f7d95",
+        "question": [
+          "detect_workspace_export_burst"
+        ],
+        "sql": [
+          "SELECT *\n",
+          "FROM ${catalog}.${schema}.detect_workspace_export_burst(\n",
+          "  :start_time,\n",
+          "  :end_time",
+          "\n)"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now-24h/s"
+              ]
+            }
+          },
+          {
+            "name": "end_time",
+            "type_hint": "DATETIME",
+            "default_value": {
+              "values": [
+                "now/s"
+              ]
+            }
+          }
+        ],
+        "usage_guidance": [
+          "Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported. MITRE T1213, T1567, T1552.001. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_workspace_export_burst. Use for: workspace export burst, exporting other users notebooks, exporting credential files, bulk notebook download."
         ]
       }
     ]

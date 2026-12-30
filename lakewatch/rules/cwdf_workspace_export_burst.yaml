@@ -1,0 +1,208 @@
+catalog_name: '{{catalog}}'
+schema_name: '{{schema}}'
+rule_name: cwdf_workspace_export_burst
+description: Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source
+  that never exported.
+severity: High
+category: Behavioral
+fidelity: FIDELITY_HIGH
+objective: >-
+  Source-code and embedded-credential theft. Attackers with a stolen token pull code and configuration wholesale to
+  look for embedded credentials; owners export their own work. Per principal and source IP in the run window, over
+  successful workspaceExport in any format (SOURCE included), the rule reports any of: exports from at least 3 other
+  users' home folders (/Users/<x>/ other than service principals, or /Repos/<email>/); a credential-shaped file
+  (.env, .databrickscfg, kubeconfig, .pgpass, .tfvars, .tfstate, .docker/config.json, .pem, .key, .p12, .pfx, .jks,
+  id_rsa, .npmrc, .git/config, .mcp_servers.json, credentials, secrets.json/yaml/toml) exported from another user's
+  home by any client; or at least 20 distinct paths from a public IP (not Databricks platform egress) from a network
+  (an IPv4 /24 or IPv6 /64) the principal has not exported from on 3 or more days in the 32 days before, with a client
+  family it has not exported with on 3 or more days (CI on rotating runner addresses keeps its client). The home and
+  credential-file tests count every source, but stay quiet for a routine exporter (at least 5 such days of the 14
+  before) from an established network, one it has exported from on 3 or more days. Browser user agents count as the
+  browser product (edge, chrome, firefox, safari), not the shared mozilla token; a null user agent never establishes a
+  client. False positives: an admin exporting a leaver's folder, a deploy identity reading another user's .env, a new
+  backup job; a CI runner whose client was used on fewer than 3 days before it moved to new egress.
+mitre:
+- {taxonomy: Enterprise, tactic: Collection, technique_id: T1213, technique: Data from Information Repositories}
+- {taxonomy: Enterprise, tactic: Exfiltration, technique_id: T1567, technique: Exfiltration Over Web Service}
+- {taxonomy: Enterprise, tactic: Credential Access, technique_id: T1552, technique: Unsecured Credentials,
+   sub_technique_id: T1552.001, sub_technique: Credentials In Files}
+deduplication: DEDUPLICATION_ENABLED
+deduplication_time_window: 24 hours
+schedule: {at_least_every: 1h, enabled: false}
+timerange: {extend_lookback: 30m}
+batch:
+  warehouse_id: '{{warehouse_id}}'
+  sql:
+    query: |
+      WITH platform_ips AS (
+        -- Platform egress: IPs Databricks itself authenticates from. An IP counts when it carries a
+        -- cluster-internal PAT or in-house OAuth token, or the in-house OAuth client action (Apps,
+        -- serverless), from a private address. A public address must be shared on one day: at least 2
+        -- principals, with a cluster-internal token or one principal at service volume (200 in-house calls).
+        -- An attacker replaying one stolen token from their own IP is one principal, so that IP stays in
+        -- scope however often it calls. Two days back, so a full day of service traffic is always in view.
+        SELECT ip FROM (
+          SELECT ip, auth_day, count(principal) AS principals, sum(internal_auth) AS internal_day,
+                 sum(inhouse_auth) AS inhouse_day, max(inhouse_auth) AS inhouse_peak
+          FROM (
+            SELECT p.source_ip_address AS ip, p.user_identity.email AS principal, to_date(p.event_time) AS auth_day,
+                   count_if(p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')) AS internal_auth,
+                   count_if(p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication')) AS inhouse_auth
+            FROM {{audit_table}} AS p
+            WHERE p.event_time >= TIMERANGE_NOW() - INTERVAL 2 DAYS AND p.event_time < TIMERANGE_NOW()
+              AND (p.request_params['authenticationMethod'] IN ('API_INT_PAT_TOKEN', 'API_INHOUSE_OAUTH_TOKEN')
+                   OR p.action_name IN ('workspaceInHouseOAuthClientAuthentication', 'accountInHouseOAuthClientAuthentication'))
+            GROUP BY p.source_ip_address, p.user_identity.email, to_date(p.event_time)
+          ) AS platform_principal_days
+          GROUP BY ip, auth_day
+        ) AS platform_days
+        GROUP BY ip
+        HAVING ((sum(internal_day) > 0 OR sum(inhouse_day) > 0) AND ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+            -- a public address must be shared: one stolen token replayed from the attacker's IP is one principal
+            OR max(CASE WHEN principals >= 2 AND (internal_day > 0 OR inhouse_peak >= 200) THEN 1 ELSE 0 END) = 1
+      ),
+      e AS (
+        SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.user_agent, a.event_time,
+               a.request_params['notebookFullPath'] AS path,
+               -- net24 is the network: the /24 of an IPv4 address, the /64 of an IPv6 address
+               CASE WHEN a.source_ip_address RLIKE '^::ffff:[0-9.]+$'
+                      THEN regexp_extract(a.source_ip_address, '^::ffff:([0-9]+[.][0-9]+[.][0-9]+)[.]', 1)
+                    WHEN a.source_ip_address LIKE '%:%'
+                      THEN -- IPv6: the /64 (first four groups after expanding '::' and dropping leading zeros)
+                                    concat_ws(':', slice(transform(
+                                      CASE WHEN lower(a.source_ip_address) LIKE '%::%' THEN concat(
+                                          CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[0], ':') END,
+                                          array_repeat('0', 8 - (CASE WHEN split(lower(a.source_ip_address), '::')[0] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[0], ':')) END)
+                                                              - (CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN 0 ELSE size(split(split(lower(a.source_ip_address), '::')[1], ':')) END)),
+                                          CASE WHEN split(lower(a.source_ip_address), '::')[1] = '' THEN CAST(array() AS ARRAY<STRING>) ELSE split(split(lower(a.source_ip_address), '::')[1], ':') END)
+                                      ELSE split(lower(a.source_ip_address), ':') END,
+                                      g -> regexp_replace(g, '^0+(?=.)', '')), 1, 4))
+                    ELSE coalesce(nullif(regexp_extract(a.source_ip_address, '^([0-9]+[.][0-9]+[.][0-9]+)[.]', 1), ''),
+                                  a.source_ip_address)
+               END AS net24,
+               CASE WHEN lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN
+                      CASE WHEN a.user_agent RLIKE '(?i)powershell/' THEN 'powershell'
+                           WHEN a.user_agent RLIKE 'Edg[A-Za-z]*/' THEN 'edge'
+                           WHEN a.user_agent RLIKE 'OPR/' THEN 'opera'
+                           WHEN a.user_agent RLIKE '(Firefox|FxiOS)/' THEN 'firefox'
+                           WHEN a.user_agent RLIKE '(Chrome|CriOS)/' THEN 'chrome'
+                           WHEN a.user_agent RLIKE 'Safari/' THEN 'safari'
+                           ELSE coalesce(nullif(regexp_replace(lower(regexp_extract(a.user_agent,
+                                  '[)][ ]*([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', ''), ''), 'mozilla')
+                      END
+                    ELSE regexp_replace(lower(regexp_extract(coalesce(a.user_agent, ''),
+                           '^([A-Za-z][A-Za-z0-9_]*([-.][A-Za-z][A-Za-z0-9_]*)*)', 1)), '[-_.]*v?[0-9]+$', '')
+               END AS ua_family,
+               -- A person's home: /Users/<name> (not a service principal's application id) or /Repos/<email>
+               CASE WHEN regexp_extract(coalesce(a.request_params['notebookFullPath'], ''), '^(/Workspace)?/(Users|Repos)/([^/]+)', 2) = 'Users'
+                         AND NOT lower(regexp_extract(a.request_params['notebookFullPath'], '^(/Workspace)?/Users/([^/]+)', 2))
+                             RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                      THEN lower(regexp_extract(a.request_params['notebookFullPath'], '^(/Workspace)?/Users/([^/]+)', 2))
+                    WHEN regexp_extract(coalesce(a.request_params['notebookFullPath'], ''), '^(/Workspace)?/Repos/([^/]+@[^/]+)', 2) <> ''
+                      THEN lower(regexp_extract(a.request_params['notebookFullPath'], '^(/Workspace)?/Repos/([^/]+@[^/]+)', 2))
+                    ELSE '' END AS home_owner
+        FROM {{audit_table}} AS a
+        WHERE a.action_name = 'workspaceExport' AND a.response.status_code = 200
+          AND a.event_time >= TIMERANGE_NOW() - INTERVAL 32 DAYS AND a.event_time < TIMERANGE_NOW()
+          AND a.user_identity.email IS NOT NULL
+      ),
+      hist_net AS (
+        -- Established networks: exported from the /24 (or IPv6 /64) on 3 or more distinct days of the 32 before (ending
+        -- 2 hours ago). One earlier export from an address does not establish it.
+        SELECT actor, net24 FROM e WHERE event_time < TIMERANGE_NOW() - INTERVAL 2 HOURS
+        GROUP BY actor, net24
+        HAVING count(DISTINCT to_date(event_time)) >= 3
+      ),
+      hist_client AS (
+        -- Established client families: exported with the family on 3 or more distinct days. A null user agent (ua_family '')
+        -- never establishes a client.
+        SELECT actor, ua_family FROM e
+        WHERE event_time < TIMERANGE_NOW() - INTERVAL 2 HOURS AND ua_family <> ''
+        GROUP BY actor, ua_family
+        HAVING count(DISTINCT to_date(event_time)) >= 3
+      ),
+      habit AS (
+        -- Routine exporters: days in the 14 before (ending 2 hours ago) on which the principal exported 3 or more
+        -- other people's homes or a credential-shaped file. A backup or scanning job does this every day.
+        SELECT actor, count(*) AS habit_days FROM (
+          SELECT actor, to_date(event_time) AS d,
+                 count(DISTINCT CASE WHEN home_owner <> '' AND home_owner <> lower(actor) THEN home_owner END) AS homes,
+                 count(DISTINCT CASE WHEN home_owner <> '' AND home_owner <> lower(actor)
+                                      AND lower(path) RLIKE
+                                          '((^|/)[.]env([.]|$)|[^/][.]env$|[.]databrickscfg|kubeconfig|[.]kube/config|[.]pgpass|[.]tfvars([.]json)?$|[.]docker/config[.]json|[.]mcp_servers[.]json|[.]tfstate|[.]npmrc|[.]git/config|[.](pem|key|p12|pfx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)credentials([.](json|ya?ml|csv|ini))?$|secrets?[.](json|ya?ml|toml))'
+                                     THEN path END) AS creds
+          FROM e
+          WHERE event_time >= TIMERANGE_NOW() - INTERVAL 14 DAYS - INTERVAL 2 HOURS
+            AND event_time < TIMERANGE_NOW() - INTERVAL 2 HOURS
+          GROUP BY actor, to_date(event_time)) AS per_day
+        WHERE homes >= 3 OR creds >= 1
+        GROUP BY actor
+      ),
+      scored AS (
+        -- new_source: a public, non-platform address in a network the principal has not exported from on 3 or more days,
+        -- with a client family it has not exported with on 3 or more days. CI on rotating runner IPs keeps its client,
+        -- so it does not look new.
+        SELECT w.actor, w.src_ip,
+               count(DISTINCT w.path) AS paths,
+               count(DISTINCT CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor) THEN w.home_owner END) AS other_homes,
+               count(DISTINCT CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor)
+                                    AND lower(w.path) RLIKE
+                                        '((^|/)[.]env([.]|$)|[^/][.]env$|[.]databrickscfg|kubeconfig|[.]kube/config|[.]pgpass|[.]tfvars([.]json)?$|[.]docker/config[.]json|[.]mcp_servers[.]json|[.]tfstate|[.]npmrc|[.]git/config|[.](pem|key|p12|pfx|jks|keystore)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)credentials([.](json|ya?ml|csv|ini))?$|secrets?[.](json|ya?ml|toml))'
+                                   THEN w.path END) AS credential_paths,
+               max(hn.actor IS NULL AND hc.actor IS NULL AND pi.ip IS NULL AND w.src_ip IS NOT NULL
+                   AND NOT w.src_ip RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$') AS new_source,
+               concat_ws(', ', slice(array_sort(collect_set(CASE WHEN w.home_owner <> '' AND w.home_owner <> lower(w.actor)
+                                                                 THEN w.home_owner END)), 1, 10)) AS homes,
+               concat_ws(', ', slice(array_sort(collect_set(w.user_agent)), 1, 5)) AS user_agents,
+               min(w.event_time) AS first_time, max(w.event_time) AS event_time,
+               max(hn.actor IS NOT NULL) AS known_net, max(coalesce(hb.habit_days, 0)) AS habit_days
+        FROM e AS w
+        LEFT JOIN hist_net AS hn ON hn.actor = w.actor AND hn.net24 = w.net24
+        LEFT JOIN hist_client AS hc ON hc.actor = w.actor AND hc.ua_family = w.ua_family
+        LEFT JOIN platform_ips AS pi ON pi.ip = w.src_ip
+        LEFT JOIN habit AS hb ON hb.actor = w.actor
+        WHERE IN_TIMERANGE(w.event_time)
+        GROUP BY w.actor, w.src_ip
+      ),
+      findings AS (
+        SELECT event_time, actor,
+               CASE WHEN actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+               src_ip, paths, other_homes, credential_paths, new_source, homes, user_agents, first_time
+        FROM scored
+        -- The homes and credential arms stay quiet for a routine exporter (5 or more such days of the last 14) from an
+        -- established network (exported from it on 3 or more days); the same identity from a new place still fires.
+        WHERE ((other_homes >= 3 OR credential_paths >= 1) AND NOT (habit_days >= 5 AND known_net))
+           OR (paths >= 20 AND new_source)
+      )
+      -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)
+      SELECT f.* FROM findings AS f
+      WHERE NOT EXISTS (
+        SELECT 1 FROM {{allowlist_table}} AS al
+        WHERE al.rule IN ('*', 'cwdf_workspace_export_burst')
+          AND (al.expires_at IS NULL OR al.expires_at > TIMERANGE_NOW())
+          AND (al.principal IS NOT NULL OR al.src_ip IS NOT NULL)
+          AND (al.principal IS NULL OR al.principal = f.actor)
+          AND (al.src_ip IS NULL OR al.src_ip = f.src_ip))
+output:
+  summary: '{actor} exported workspace content from {src_ip}'
+  event_time_column: event_time
+  context:
+    actor: '{actor}'
+    actor_kind: '{actor_kind}'
+    src_ip: '{src_ip}'
+    paths: '{paths}'
+    other_homes: '{other_homes}'
+    credential_paths: '{credential_paths}'
+    new_source: '{new_source}'
+    homes: '{homes}'
+    user_agents: '{user_agents}'
+    first_time: '{first_time}'
+  default_context: false
+runbook: |
+  1. Is the export explained (offboarding, migration, backup, or a security scanner that reads every notebook's
+     source on a schedule)? Ask the actor or its owner.
+  2. List the exported paths (workspaceExport by actor from src_ip) and look for embedded credentials in them.
+  3. Rotate any credential found in exported files; revoke the actor's token if the export is not explained.
+annotations:
+  source: cybersec-workspace-detection-app
+  family: workspace_export_burst_new_source_or_cross_user

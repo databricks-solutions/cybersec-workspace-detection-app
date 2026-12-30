@@ -77,26 +77,34 @@
 # COMMAND ----------
 
 @detect(output=Output.asDataFrame)
-def spikes_in_admin_activity(earliest: str, latest: str, threshold: int = 0):
+def spikes_in_admin_activity(earliest: str, latest: str, threshold: float = 1.5):
     """
     Identifies spikes in admin activity by analyzing unique queries issued by users.
     
     Args:
         earliest (str): The earliest timestamp to filter events.
         latest (str): The latest timestamp to filter events.
-        threshold (int): Minimum normalized rate threshold (default=0). Rows with a lower rate will be filtered out.
+        threshold (float): Minimum normalized rate (default=1.5, i.e. 50% above the principal's average).
+            Rows at or below it are filtered out. At 0 every matching statement is returned, because
+            RATE is always > 0; the generated notebooks call this with the signature default.
 
     Returns:
         pyspark.sql.DataFrame: Filtered DataFrame with normalized ratio (RATE) and threshold applied.
     """
     from pyspark.sql.functions import (
-        col, count, countDistinct, date_format, expr, lit, lower, max, min, to_date, upper, avg
+        col, count, countDistinct, date_format, expr, lit, lower, max, min, to_date, upper, avg, coalesce, current_user
     )    
     df = spark.table("system.access.audit")
 
     # Filter relevant events
     df_filtered = df.filter(
         (~upper(col("request_params.commandText")).like("%THIS IS A SYSTEM GENERATED QUERY%")) &
+        # The Lakewatch rule runner's own runs (its generated notebook or runtime library, which name these statements)
+        # are not admin DDL. The audit text is cut at 10,000 characters, so their start and banner are checked.
+        ~((col("user_identity.email") == current_user())
+          & ((coalesce(col("request_params.commandText"), lit("")).startswith("# Databricks notebook source")
+              & col("request_params.commandText").contains("Lakewatch V2 batch SQL rule notebook"))
+             | coalesce(col("request_params.commandText"), lit("")).rlike(r"^import json\s+import math\s+import re\s+import secrets\s+import threading"))) &
         (
             upper(col("request_params.commandText")).like("%CREATE USER%") |
             upper(col("request_params.commandText")).like("%ALTER USER%") |

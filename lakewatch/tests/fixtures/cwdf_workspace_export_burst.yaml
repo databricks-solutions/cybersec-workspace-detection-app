@@ -1,0 +1,744 @@
+# Planted: exports from 4 other homes; a .env from another user's repo; 25 paths from a new source.
+# Null principal: 192.0.2.90 has 250 in-house sign-ins from one SP and one sign-in with no principal (NULL). That is one
+# principal, so 192.0.2.90 is not platform egress and the 25 paths from it are a new source.
+# Near misses: an owner exporting 25 own notebooks from the usual IP; 2 other homes in a browser.
+rows:
+- t: -14400
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb0
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: mallory@corp.example
+  ip: 203.0.113.100
+  user_agent: python-requests/2.32
+  request_params:
+    notebookFullPath: /Users/u1@corp.example/etl0
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: mallory@corp.example
+  ip: 203.0.113.100
+  user_agent: python-requests/2.32
+  request_params:
+    notebookFullPath: /Users/u2@corp.example/etl1
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: mallory@corp.example
+  ip: 203.0.113.100
+  user_agent: python-requests/2.32
+  request_params:
+    notebookFullPath: /Users/u3@corp.example/etl2
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: mallory@corp.example
+  ip: 203.0.113.100
+  user_agent: python-requests/2.32
+  request_params:
+    notebookFullPath: /Users/u4@corp.example/etl3
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: trent@corp.example
+  ip: 203.0.113.101
+  user_agent: curl/8.4
+  request_params:
+    notebookFullPath: /Repos/ops@corp.example/infra/.env
+    workspaceExportFormat: AUTO
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb0
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb1
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb2
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb3
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb4
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb5
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb6
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb7
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb8
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb9
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb10
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb11
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb12
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb13
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb14
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb15
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb16
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb17
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb18
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb19
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb20
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb21
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb22
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb23
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: carol@corp.example
+  ip: 198.51.100.31
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/carol@corp.example/nb24
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb0
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb1
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb2
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb3
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb4
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb5
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb6
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb7
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb8
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb9
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb10
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb11
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb12
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb13
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb14
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb15
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb16
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb17
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb18
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb19
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb20
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb21
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb22
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb23
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: dave@corp.example
+  ip: 203.0.113.102
+  user_agent: databricks-cli/0.230
+  request_params:
+    notebookFullPath: /Users/dave@corp.example/nb24
+    workspaceExportFormat: SOURCE
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: erin@corp.example
+  ip: 198.51.100.33
+  user_agent: Mozilla/5.0
+  request_params:
+    notebookFullPath: /Users/v1@corp.example/x
+    workspaceExportFormat: HTML
+- t: -30
+  service_name: workspace
+  action_name: workspaceExport
+  email: erin@corp.example
+  ip: 198.51.100.33
+  user_agent: Mozilla/5.0
+  request_params:
+    notebookFullPath: /Users/v2@corp.example/x
+    workspaceExportFormat: HTML
+# tuning cases: CI keeps its client on a new runner /24 (miss); service principal and non-user repo folders are not homes (miss); .databrickscfg is a credential file (hit); id_rsa.pub is not (miss)
+- {t: -14400, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "198.51.100.40", user_agent: "databricks-cli/0.230", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb0", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb0", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb1", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb2", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb3", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb4", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb5", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb6", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb7", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb8", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb9", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb10", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb11", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb12", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb13", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb14", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb15", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb16", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb17", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb18", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb19", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb20", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb21", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb22", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb23", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "44444444-5555-6666-7777-888888888888", ip: "203.0.113.110", user_agent: "databricks-cli/0.231", request_params: {notebookFullPath: "/Users/44444444-5555-6666-7777-888888888888/bundle/nb24", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "scanner@corp.example", ip: "198.51.100.41", user_agent: "python-requests/2.32", request_params: {notebookFullPath: "/Users/aaaaaaaa-0000-4000-8000-000000000001/job0", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "scanner@corp.example", ip: "198.51.100.41", user_agent: "python-requests/2.32", request_params: {notebookFullPath: "/Users/aaaaaaaa-0000-4000-8000-000000000002/job1", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "scanner@corp.example", ip: "198.51.100.41", user_agent: "python-requests/2.32", request_params: {notebookFullPath: "/Users/aaaaaaaa-0000-4000-8000-000000000003/job2", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "scanner@corp.example", ip: "198.51.100.41", user_agent: "python-requests/2.32", request_params: {notebookFullPath: "/Repos/fieldsec/tools/nb", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "thief@corp.example", ip: "203.0.113.111", user_agent: "curl/8.4", request_params: {notebookFullPath: "/Users/u9@corp.example/.databrickscfg", workspaceExportFormat: "SOURCE"}}
+- {t: -30, service_name: "workspace", action_name: "workspaceExport", email: "pubkey@corp.example", ip: "198.51.100.42", user_agent: "Mozilla/5.0", request_params: {notebookFullPath: "/Users/u8@corp.example/.ssh/id_rsa.pub", workspaceExportFormat: "SOURCE"}}
+# round 3 cases: a backup job that exports 4 users' homes every day, from its usual /24 (miss) and from a new /24 (hit); an Edge user's identity exporting 25 notebooks from a new /24 with Chrome (hit, new_source)
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "55555555-6666-7777-8888-999999999999", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -1440, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -2880, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -4320, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -5760, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -7200, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -8640, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "198.51.100.43", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "203.0.113.112", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h0@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "203.0.113.112", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h1@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "203.0.113.112", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h2@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "66666666-7777-8888-9999-aaaaaaaaaaaa", "ip": "203.0.113.112", "user_agent": "python-requests/2.32", "request_params": {"notebookFullPath": "/Users/h3@corp.example/nb", "workspaceExportFormat": "SOURCE"}}
+- {t: -14400, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "198.51.100.44", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36 Edg/154.0.0.0", "request_params": {"notebookFullPath": "/Users/sd@corp.example/old", "workspaceExportFormat": "HTML"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p0", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p1", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p2", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p3", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p4", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p5", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p6", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p7", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p8", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p9", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p10", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p11", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p12", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p13", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p14", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p15", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p16", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p17", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p18", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p19", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p20", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p21", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p22", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p23", "workspaceExportFormat": "SOURCE"}}
+- {t: -30, "service_name": "workspace", "action_name": "workspaceExport", "email": "sd@corp.example", "ip": "203.0.113.113", "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "request_params": {"notebookFullPath": "/Users/sd@corp.example/p24", "workspaceExportFormat": "SOURCE"}}
+# round 4: a routine exporter (a credential-shaped file from another home on 6 days, from its own /24) makes one export from an attacker /24 five hours before three home exports from it (hit: that /24 is not established); the same exporter from its established /24 stays quiet (miss); null-UA history does not establish a client, so 20 paths from a new /24 with null UA fire (hit).
+- {t: -2040, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 198.51.100.80, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -2040, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -2040, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 198.51.100.82, request_params: {notebookFullPath: /Users/exp-nua@corp.example/h1}}
+- {t: -3480, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 198.51.100.80, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -3480, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -3480, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 198.51.100.82, request_params: {notebookFullPath: /Users/exp-nua@corp.example/h2}}
+- {t: -4920, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 198.51.100.80, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -4920, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -4920, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 198.51.100.82, request_params: {notebookFullPath: /Users/exp-nua@corp.example/h3}}
+- {t: -6360, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 198.51.100.80, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -6360, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -6360, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 198.51.100.82, request_params: {notebookFullPath: /Users/exp-nua@corp.example/h4}}
+- {t: -7800, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 198.51.100.80, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -7800, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -7800, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 198.51.100.82, request_params: {notebookFullPath: /Users/exp-nua@corp.example/h5}}
+- {t: -9240, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 198.51.100.80, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -9240, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/bob@corp.example/.env}}
+- {t: -9240, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 198.51.100.82, request_params: {notebookFullPath: /Users/exp-nua@corp.example/h6}}
+- {t: -300, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 203.0.113.120, user_agent: python-requests/2.32, request_params: {notebookFullPath: /Users/zed@corp.example/x.py}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 203.0.113.120, user_agent: python-requests/2.32, request_params: {notebookFullPath: /Users/ann@corp.example/src.py}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/ann@corp.example/src.py}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 203.0.113.120, user_agent: python-requests/2.32, request_params: {notebookFullPath: /Users/ben@corp.example/src.py}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/ben@corp.example/src.py}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-routine@corp.example, ip: 203.0.113.120, user_agent: python-requests/2.32, request_params: {notebookFullPath: /Users/cy@corp.example/src.py}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-home@corp.example, ip: 198.51.100.81, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/cy@corp.example/src.py}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w00}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w01}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w02}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w03}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w04}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w05}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w06}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w07}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w08}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w09}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w10}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w11}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w12}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w13}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w14}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w15}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w16}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w17}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w18}}
+- {t: -40, service_name: workspace, action_name: workspaceExport, email: exp-nua@corp.example, ip: 203.0.113.130, request_params: {notebookFullPath: /Users/exp-nua@corp.example/w19}}
+# round 4: the usual IPs of these two owners were used on 3 days (a single earlier export does not establish a network)
+- {t: -2880, service_name: workspace, action_name: workspaceExport, email: carol@corp.example, ip: 198.51.100.31, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/carol@corp.example/nb-usual-2880, workspaceExportFormat: SOURCE}}
+- {t: -2880, service_name: workspace, action_name: workspaceExport, email: 44444444-5555-6666-7777-888888888888, ip: 198.51.100.40, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/44444444-5555-6666-7777-888888888888/bundle/nb-usual-2880, workspaceExportFormat: SOURCE}}
+- {t: -5760, service_name: workspace, action_name: workspaceExport, email: carol@corp.example, ip: 198.51.100.31, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/carol@corp.example/nb-usual-5760, workspaceExportFormat: SOURCE}}
+- {t: -5760, service_name: workspace, action_name: workspaceExport, email: 44444444-5555-6666-7777-888888888888, ip: 198.51.100.40, user_agent: databricks-cli/0.230, request_params: {notebookFullPath: /Users/44444444-5555-6666-7777-888888888888/bundle/nb-usual-5760, workspaceExportFormat: SOURCE}}
+
+- {t: -600, action_name: workspaceInHouseOAuthClientAuthentication, email: "66666666-aaaa-bbbb-cccc-dddddddddddd", ip: 192.0.2.90, user_agent: python-requests/2.32, repeat: 250}
+- {t: -590, action_name: workspaceInHouseOAuthClientAuthentication, ip: 192.0.2.90, user_agent: python-requests/2.32}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p0", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p1", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p2", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p3", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p4", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p5", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p6", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p7", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p8", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p9", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p10", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p11", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p12", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p13", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p14", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p15", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p16", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p17", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p18", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p19", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p20", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p21", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p22", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p23", workspaceExportFormat: SOURCE}}
+- {t: -30, service_name: workspace, action_name: workspaceExport, email: "nulsrc@corp.example", ip: 192.0.2.90, user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0", request_params: {notebookFullPath: "/Users/nulsrc@corp.example/p24", workspaceExportFormat: SOURCE}}
+expect:
+  hits:
+  - {actor: exp-routine@corp.example, src_ip: 203.0.113.120, other_homes: 3}
+  - {actor: exp-nua@corp.example, src_ip: 203.0.113.130, paths: 20, new_source: "true"}
+  - {actor: nulsrc@corp.example, src_ip: 192.0.2.90, new_source: "true"}
+  - {"actor": "66666666-7777-8888-9999-aaaaaaaaaaaa", "other_homes": 4}
+  - {"actor": "sd@corp.example", "new_source": "true"}
+  - actor: mallory@corp.example
+    other_homes: 4
+  - actor: trent@corp.example
+    credential_paths: 1
+  - actor: dave@corp.example
+    new_source: 'true'
+  - {actor: "thief@corp.example", credential_paths: 1}
+  misses:
+  - {actor: exp-home@corp.example}
+  - {"actor": "55555555-6666-7777-8888-999999999999"}
+  - actor: carol@corp.example
+  - actor: erin@corp.example
+  - {actor: "44444444-5555-6666-7777-888888888888"}
+  - {actor: "scanner@corp.example"}
+  - {actor: "pubkey@corp.example"}

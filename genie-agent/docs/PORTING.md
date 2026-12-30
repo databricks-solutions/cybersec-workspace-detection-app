@@ -47,10 +47,11 @@ calls them**, so all are SQL-portable today.
 | File | Functions | Detections covered |
 |---|---|---|
 | `00_investigation_triage.sql` | 1 | *not a detection* — the investigation-mode entry point (see below) |
-| `01_ip_access_and_config.sql` | 5 | IP access lists, high-priority + account-level config, denied logons |
+| `01_ip_access_and_config.sql` | 6 | IP access lists, high-priority + account-level config, denied logons, ingress control weakened |
 | `02_identity_and_access.sql` | 15 | tokens, admin grants (account/workspace/metastore), user lifecycle, roles, passwords, MFA, groups, non-SSO + employee logon, SSO config |
 | `03_data_movement_and_secrets.sql` | 9 | storage credentials, COPY INTO, downloads, bulk notebook export, secrets discovery, credential scanners, token scanning, admin SQL spike, encoded command execution |
 | `04_sessions_and_config.sql` | 5 | session hijacking ×3, verbose-audit-logging evasion, workspace config |
+| `05_attack_families.sql` | 18 | generated from `lakewatch/rules/cwdf_*.yaml` by `lakewatch/tools/build_family_assets.py` (do not edit); one per attack-family rule |
 
 ### The investigation-triage asset (not a detection)
 
@@ -132,6 +133,8 @@ returning one row per event. Discovered by running it: the un-aggregated form
 returned hundreds of thousands of rows in a 90-day window, which would truncate in
 any agent answer and tell an analyst nothing. Aggregated it returns the same total
 in a few hundred rows.
+
+It judges each principal against its own history, as `detect_bulk_notebook_export` does: `day_distinct_objects` (distinct objects across all download actions that day) against `threshold_applied` (the principal own IQR fence over `baseline_days`, or `no_baseline_threshold` when it has no baseline). An event with no object key (for example a query-result download) is not counted as a distinct object.
 
 **Environment-specific allowlists are NOT baked in.** A source notebook may
 exclude one account's known job by user agent and source IP. Shipping that would

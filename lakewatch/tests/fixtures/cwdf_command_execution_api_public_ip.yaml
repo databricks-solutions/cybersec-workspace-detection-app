@@ -1,0 +1,191 @@
+# Planted: an SP runs 3 commands on a production cluster from a new public IP with python-requests.
+# Planted: a user whose laptop also calls a Databricks App (in-house OAuth sign-ins from its own IP, at
+# laptop volume) runs commands with curl from that IP; the App traffic must not make it platform egress.
+# Near misses: an IDE plugin from its usual IP; a call from a private IP; a command from a public IP that
+# carries in-house OAuth sign-ins from several principals at service volume (Apps / serverless egress).
+# Planted: an SP's stolen token replayed 250 times from 192.0.2.60, plus one in-house sign-in with no principal (NULL).
+# The NULL is not a second principal, so 192.0.2.60 is not shared egress and the SP's commands fire.
+# Planted: a cluster-internal token used only from a private IPv6 unique-local address (fd00:1::5) by one principal; the
+# address is platform egress (private, cluster-internal), so the user's command there is not reported.
+# Near misses: a user's commands from fd00:2::7 (unique-local) and fe80::1 (link-local) with no platform token are private,
+# so they are not reported. The old IPv4-only filter counted both as public.
+rows:
+- t: -14400
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: ide@corp.example
+  ip: 198.51.100.40
+  user_agent: vscode-databricks/2.0
+  request_params:
+    cluster_id: c1
+    language: python
+- t: -20
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: ide@corp.example
+  ip: 198.51.100.40
+  user_agent: vscode-databricks/2.0
+  request_params:
+    cluster_id: c1
+    language: python
+- t: -20
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: 55555555-6666-7777-8888-999999999999
+  ip: 203.0.113.110
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: prod-1
+    language: python
+- t: -19
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: 55555555-6666-7777-8888-999999999999
+  ip: 203.0.113.110
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: prod-1
+    language: python
+- t: -18
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: 55555555-6666-7777-8888-999999999999
+  ip: 203.0.113.110
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: prod-1
+    language: python
+- t: -20
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: job@corp.example
+  ip: 10.5.5.5
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c2
+    language: python
+- t: -300
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: laptop@corp.example
+  ip: 198.51.100.77
+  user_agent: python-requests/2.33
+  repeat: 20
+- t: -15
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: laptop@corp.example
+  ip: 198.51.100.77
+  user_agent: curl/8.4.0
+  request_params:
+    cluster_id: c3
+    language: python
+- t: -600
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+  ip: 203.0.113.200
+  user_agent: python-requests/2.32
+  repeat: 250
+- t: -590
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee
+  ip: 203.0.113.200
+  user_agent: python-requests/2.32
+  repeat: 3
+# Planted: an attacker replaying one stolen SP token makes 250 in-house OAuth calls from their own IP to pass as
+# platform egress. One principal is not shared egress, so its commands still fire.
+- t: -600
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: 99999999-2222-3333-4444-555555555555
+  ip: 203.0.113.210
+  user_agent: python-requests/2.32
+  repeat: 250
+- t: -10
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: 99999999-2222-3333-4444-555555555555
+  ip: 203.0.113.210
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c5
+    language: python
+- t: -10
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: 11111111-2222-3333-4444-555555555555
+  ip: 203.0.113.200
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c4
+    language: python
+- t: -600
+  action_name: workspaceInHouseOAuthClientAuthentication
+  email: 88888888-1111-2222-3333-444444444444
+  ip: 192.0.2.60
+  user_agent: python-requests/2.32
+  repeat: 250
+- t: -500
+  action_name: workspaceInHouseOAuthClientAuthentication
+  ip: 192.0.2.60
+  user_agent: python-requests/2.32
+- t: -10
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: 88888888-1111-2222-3333-444444444444
+  ip: 192.0.2.60
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c6
+    language: python
+- t: -400
+  action_name: tokenLogin
+  email: svc-int@corp.example
+  ip: 'fd00:1::5'
+  request_params:
+    tokenId: int-fd
+    authenticationMethod: API_INT_PAT_TOKEN
+- t: -12
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: ops@corp.example
+  ip: 'fd00:1::5'
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c7
+    language: python
+- t: -12
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: fdnet@corp.example
+  ip: 'fd00:2::7'
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c8
+    language: python
+- t: -12
+  service_name: data-plane-router
+  action_name: commandExecute
+  email: linklocal@corp.example
+  ip: 'fe80::1'
+  user_agent: python-requests/2.32
+  request_params:
+    cluster_id: c9
+    language: python
+expect:
+  hits:
+  - actor: 55555555-6666-7777-8888-999999999999
+    commands: 3
+    raw_http_client: 'true'
+    actor_kind: sp
+  - actor: laptop@corp.example
+    src_ip: 198.51.100.77
+  - actor: 99999999-2222-3333-4444-555555555555
+    src_ip: 203.0.113.210
+  - actor: 88888888-1111-2222-3333-444444444444
+    src_ip: 192.0.2.60
+  misses:
+  - actor: ide@corp.example
+  - actor: ops@corp.example
+  - actor: job@corp.example
+  - actor: 11111111-2222-3333-4444-555555555555
+  - actor: fdnet@corp.example
+  - actor: linklocal@corp.example

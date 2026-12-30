@@ -1,0 +1,45 @@
+# Many credentials signing in from one public IP. Platform egress is excluded only when the IP is shared.
+# Hit: five tokens sign in from the attacker's own IP, where one service principal made 250 in-house OAuth calls
+# (a single principal does not make that IP platform egress).
+# Near miss: five tokens sign in from a shared egress IP (three principals, 210 in-house calls each): platform egress.
+# Null principal: the attacker's IP also has one in-house sign-in with no principal (NULL). That is still one principal, so
+# the five sign-ins are reported.
+rows:
+- {t: -600, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: attacker-sp, ip: 203.0.113.50, repeat: 250}
+- {t: -300, service_name: accounts, action_name: tokenLogin, email: attacker-sp, ip: 203.0.113.50, request_params: {tokenId: tok-a1}}
+- {t: -301, service_name: accounts, action_name: tokenLogin, email: svc-2, ip: 203.0.113.50, request_params: {tokenId: tok-a2}}
+- {t: -302, service_name: accounts, action_name: tokenLogin, email: svc-3, ip: 203.0.113.50, request_params: {tokenId: tok-a3}}
+- {t: -303, service_name: accounts, action_name: tokenLogin, email: svc-4, ip: 203.0.113.50, request_params: {tokenId: tok-a4}}
+- {t: -304, service_name: accounts, action_name: tokenLogin, email: svc-5, ip: 203.0.113.50, request_params: {tokenId: tok-a5}}
+- {t: -590, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, ip: 203.0.113.50}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-a, ip: 198.51.100.200, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-b, ip: 198.51.100.200, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-c, ip: 198.51.100.200, repeat: 210}
+- {t: -200, service_name: accounts, action_name: tokenLogin, email: app-a, ip: 198.51.100.200, request_params: {tokenId: tok-b1}}
+- {t: -201, service_name: accounts, action_name: tokenLogin, email: app-b, ip: 198.51.100.200, request_params: {tokenId: tok-b2}}
+- {t: -202, service_name: accounts, action_name: tokenLogin, email: app-c, ip: 198.51.100.200, request_params: {tokenId: tok-b3}}
+- {t: -203, service_name: accounts, action_name: tokenLogin, email: svc-6, ip: 198.51.100.200, request_params: {tokenId: tok-b4}}
+- {t: -204, service_name: accounts, action_name: tokenLogin, email: svc-7, ip: 198.51.100.200, request_params: {tokenId: tok-b5}}
+# Runtime user agent: five credentials signing in from 203.0.113.95 with a spoofed Databricks-Runtime UA are reported (hit).
+- {t: -200, service_name: accounts, action_name: tokenLogin, email: svc-s1@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s1}}
+- {t: -201, service_name: accounts, action_name: tokenLogin, email: svc-s2@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s2}}
+- {t: -202, service_name: accounts, action_name: tokenLogin, email: svc-s3@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s3}}
+- {t: -203, service_name: accounts, action_name: tokenLogin, email: svc-s4@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s4}}
+- {t: -204, service_name: accounts, action_name: tokenLogin, email: svc-s5@corp.example, ip: 203.0.113.95, user_agent: Databricks-Runtime/15.4, request_params: {tokenId: tok-s5}}
+# Port: five credentials from 198.51.100.201:443 (the bare address is shared platform egress: three principals) are platform egress (miss).
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-q1, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-q2, ip: 198.51.100.201, repeat: 210}
+- {t: -400, service_name: accounts, action_name: accountInHouseOAuthClientAuthentication, email: app-q3, ip: 198.51.100.201, repeat: 210}
+- {t: -200, service_name: accounts, action_name: tokenLogin, email: svc-p1@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p1}}
+- {t: -201, service_name: accounts, action_name: tokenLogin, email: svc-p2@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p2}}
+- {t: -202, service_name: accounts, action_name: tokenLogin, email: svc-p3@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p3}}
+- {t: -203, service_name: accounts, action_name: tokenLogin, email: svc-p4@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p4}}
+- {t: -204, service_name: accounts, action_name: tokenLogin, email: svc-p5@corp.example, ip: "198.51.100.201:443", request_params: {tokenId: tok-p5}}
+
+expect:
+  hits:
+  - {source_ip: 203.0.113.50, distinct_sessions: '5'}
+  - {source_ip: 203.0.113.95, distinct_sessions: '5'}
+  misses:
+  - {source_ip: 198.51.100.200}
+  - {source_ip: '198.51.100.201:443'}
