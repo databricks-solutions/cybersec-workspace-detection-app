@@ -15,8 +15,10 @@ objective: >-
   (succeeded_after; triage those first). A success outside the run window is not seen by this rule. Refused Entra logins carry the object ID in
   request_params.user with no email; both count. An allow-listed principal (allow-list row with a principal, optionally
   with a source IP) is removed from the events before counting, so its refusals and successes count for nothing;
-  a source-IP-only allow-list row drops the source. False positives: an expired CI credential replayed by a job at a
-  steady rate (baseline it by IP, or allow-list the principal).
+  a source-IP-only allow-list row drops the source. A steady replay by a job can be baselined by IP or allow-listed by principal.
+benign_scenarios:
+  - scenario: An expired CI credential that a job keeps replaying at a steady rate.
+    allowlist_hint: principal
 mitre:
 - {taxonomy: Enterprise, tactic: Credential Access, technique_id: T1110, technique: Brute Force}
 - {taxonomy: Enterprise, tactic: Initial Access, technique_id: T1078, technique: Valid Accounts,

@@ -19,7 +19,11 @@
 # MAGIC     objective: Monitor for explicit revocation of access tokens to track potentially
 # MAGIC       suspicious cleanup activity, such as unauthorized credential invalidation or
 # MAGIC       the concealment of prior access.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who revokes their own token while rotating credentials.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin who revokes a departing user's tokens during offboarding.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: low
 # MAGIC     consequence: hygiene
 # MAGIC     taxonomy:

@@ -23,7 +23,11 @@
 # MAGIC       Look for a comparatively low number per src_ip. (1 event is registered per connection
 # MAGIC       attempt, whereas a genuine connection (auth'd) will have potentially 100's of
 # MAGIC       entries)
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A client that re-authenticates with the same token from several networks as a user moves between office and home.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A CI runner that authenticates once per job from a rotating pool of egress addresses.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     taxonomy:

@@ -20,7 +20,13 @@
 # MAGIC     objective: Identify spikes in administrative command usage by calculating deviations
 # MAGIC       from a user average query volume, helping detect potential misuse of privileges,
 # MAGIC       compromised accounts, or scripted attacks.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A data platform admin who runs a batch of grant changes while onboarding a new team.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A provisioning job that applies grants and user settings across many new schemas.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A DBA who applies a password policy change to many accounts in one session.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: privilege_grant
 # MAGIC     taxonomy:

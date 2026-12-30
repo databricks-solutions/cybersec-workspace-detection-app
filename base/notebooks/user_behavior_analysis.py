@@ -138,7 +138,9 @@ def parse_detection_file(file_path: str) -> Dict[str, Any]:
         "name": detection_info.get('name', function_name.replace('_', ' ').title()),
         "description": detection_info.get('description', '').strip(),
         "objective": detection_info.get('objective', '').strip(),
-        "false_positives": detection_info.get('false_positives', '').strip(),
+        # The analyst-facing text is derived from the structured benign_scenarios list (repo-only, see deploy.py).
+        "false_positives": " ".join(str(s.get("scenario", "")).strip() for s in (detection_info.get("benign_scenarios") or []) if isinstance(s, dict)),
+        "benign_scenarios": detection_info.get("benign_scenarios") or [],
         "severity": detection_info.get('severity', '').strip(),
         "fidelity": detection_info.get('fidelity', '').strip(),
         "params": params,

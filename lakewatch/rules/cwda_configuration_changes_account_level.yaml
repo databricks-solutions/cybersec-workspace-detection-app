@@ -12,6 +12,13 @@ objective: Identify potentially suspicious account-level configuration changes t
   tenant. These modifications might indicate attempts to escalate privileges, weaken security controls, or establish
   persistence at the tenant level. Maps to MITRE ATT&CK TA0004 - Privilege Escalation - T1484 - Domain or Tenant
   Policy Modification.
+benign_scenarios:
+- scenario: An account admin adjusting a routine account setting, such as a display or billing preference, during
+    administration.
+  allowlist_hint: principal
+- scenario: An identity or network team's scripted update to account IP access lists or network policies during
+    a planned network change.
+  allowlist_hint: principal
 mitre:
 - taxonomy: Enterprise
   tactic: Privilege Escalation

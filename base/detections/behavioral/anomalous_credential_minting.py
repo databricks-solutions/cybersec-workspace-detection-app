@@ -39,15 +39,20 @@
 # MAGIC       Not reported: a lone long-or-no-expiry mint is no longer reported on its own, and a
 # MAGIC       lone service principal self-mint script is not reported on its own. Known gap: a service
 # MAGIC       principal minting its own sub-day token with a script is not reported, even from a new
-# MAGIC       network, because the minter sets the lifetime. False positives: a user who mints in
-# MAGIC       the browser and pastes the token into CI or a SaaS connector; a creator travelling;
-# MAGIC       Terraform or CI identities that mint tokens (add them to the allow-list table).'
+# MAGIC       network, because the minter sets the lifetime. Identities that mint tokens by design,
+# MAGIC       such as Terraform or CI, are tuned in the allow-list table.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who mints a token in the browser and pastes it into CI or a SaaS connector.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A creator who mints a token from a hotel or airport network while travelling.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A Terraform or CI identity that mints tokens as part of provisioning.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_exposure
 # MAGIC     platform:

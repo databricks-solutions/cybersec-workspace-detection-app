@@ -12,8 +12,12 @@ objective: >-
   Legitimate use is rare and comes from IDE plugins or legacy orchestration on stable IPs. The rule reports
   commandExecute calls in the run window from a public IP that is not Databricks platform egress, where the
   (principal, IP) pair has no commandExecute in the 32 days before. Needs verbose audit logging for the command
-  text, but the call itself is logged either way. False positives: a developer's IDE plugin from a new network; a
-  new orchestration host.
+  text, but the call itself is logged either way.
+benign_scenarios:
+  - scenario: A developer's IDE plugin running commands from a new network.
+    allowlist_hint: principal
+  - scenario: A new orchestration host running commands for a legacy pipeline.
+    allowlist_hint: src_ip
 mitre:
 - {taxonomy: Enterprise, tactic: Execution, technique_id: T1059, technique: Command and Scripting Interpreter}
 - {taxonomy: Enterprise, tactic: Execution, technique_id: T1651, technique: Cloud Administration Command}

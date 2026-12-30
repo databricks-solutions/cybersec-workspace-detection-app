@@ -256,7 +256,7 @@ exfiltration).
 
 **Execution & obfuscation** — SQL or notebook/job commands that decode a hex or
 base64 payload at runtime (`UNHEX`, `xxd -r`, `base64 -d | bash`) to hide an
-executed command — the obfuscation technique seen in Databricks pen tests. Reads
+executed command — an obfuscation technique. Reads
 both query history and job/notebook command events.
 
 **Secrets** — identities that enumerate secret scopes *and* read many distinct

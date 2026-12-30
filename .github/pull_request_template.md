@@ -20,7 +20,7 @@
       `NULL` rather than erroring
 - [ ] `service_name` filter checked for over-narrowness
       (`runCommand` is ~500× more common under `jobs` than `notebook`)
-- [ ] False positives named in the `dscc` YAML block
+- [ ] Benign scenarios named in the `dscc` YAML block (`benign_scenarios`)
 - [ ] High-volume output aggregated rather than row-per-event
 
 ## Genie Agent (if applicable)

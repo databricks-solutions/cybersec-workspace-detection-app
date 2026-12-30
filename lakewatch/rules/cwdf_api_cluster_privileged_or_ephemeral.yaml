@@ -18,9 +18,14 @@ objective: >-
   given as a literal value (fs.azure.account.key.*, fs.azure.sas.*, fs.azure.account.oauth2.client.secret*, fs.s3a.secret.key, fs.s3a.access.key, the Google service-account
   private key; each key is judged on its own, so a secret-scope reference on another key does not hide it), or a
   cluster permanently deleted within 60 minutes of its creation. Job clusters are not created this
-  way and drop out by design. Instance profiles are AWS; Azure and GCP equivalents are not covered. False positives:
-  Terraform or platform automation creating clusters (add them to the allow-list table); service principals and
-  public-address users on workspaces that still create no-isolation clusters routinely.
+  way and drop out by design. Instance profiles are AWS; Azure and GCP equivalents are not covered. Platform automation that creates clusters is tuned in the allow-list table.
+benign_scenarios:
+  - scenario: Terraform or platform automation that creates clusters as part of provisioning.
+    allowlist_hint: principal
+  - scenario: A service principal that creates no-isolation clusters routinely on a workspace that still allows them.
+    allowlist_hint: principal
+  - scenario: A user on a public address who creates no-isolation clusters routinely on a workspace that still allows them.
+    allowlist_hint: principal+src_ip
 mitre:
 - {taxonomy: Enterprise, tactic: Privilege Escalation, technique_id: T1078, technique: Valid Accounts,
    sub_technique_id: T1078.004, sub_technique: Cloud Accounts}

@@ -20,14 +20,16 @@
 # MAGIC       including direct admin role assignments, account ownership changes, and
 # MAGIC       modifications to admin group memberships. These activities could indicate
 # MAGIC       attempts to establish persistence through elevated privileges or unauthorized
-# MAGIC       administrative access. Maps to MITRE ATT&CK TA0003 - Persistence - T1098
+# MAGIC       administrative access. Routine admin activity is flagged too and should generally be reviewed. Maps to MITRE ATT&CK TA0003 - Persistence - T1098
 # MAGIC       - Account Manipulation.'
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0003.Persistence
 # MAGIC       - MITRE.T1098.Account_Manipulation
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: normal admin activity that should generally be reviewed.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An administrator's routine change to admin roles or admin group membership during normal access administration.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: privilege_grant
 # MAGIC     platform:

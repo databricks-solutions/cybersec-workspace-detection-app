@@ -22,20 +22,24 @@
 # MAGIC     name: Dormant Credential Reactivation
 # MAGIC     description: A PAT idle for at least 30 days, or a service principal idle for at least
 # MAGIC       90 days, authenticates again from a public IP.
-# MAGIC     objective: 'Leaked credentials are often old ones -- forgotten CI tokens, departed users,
+# MAGIC     objective: Leaked credentials are often old ones -- forgotten CI tokens, departed users,
 # MAGIC       idle integration service principals -- that the owner stopped using long before an actor
-# MAGIC       found them. Daily, for each external PAT (tokenId) and each service principal (OAuth
-# MAGIC       tokens count as their principal) that authenticated successfully from a public IP in
-# MAGIC       the run window, the rule finds its previous successful authentication in the year before
-# MAGIC       and reports an idle gap of at least 30 days for a PAT or 90 days for a service principal,
+# MAGIC       found them. For each external PAT (tokenId) and each service principal (OAuth tokens
+# MAGIC       count as their principal) that authenticated successfully from a public IP in the run
+# MAGIC       window, the rule finds its previous successful authentication in the year before and
+# MAGIC       reports an idle gap of at least 30 days for a PAT or 90 days for a service principal,
 # MAGIC       and whether the IP was seen for that credential before. A credential never used before
-# MAGIC       is out of scope (see cwdf_anomalous_credential_minting). False positives: seasonal or
-# MAGIC       quarterly jobs, re-enabled integrations.'
+# MAGIC       is out of scope (see cwdf_anomalous_credential_minting).
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     fidelity: medium
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A seasonal or quarterly job that runs again after a long idle period.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An integration that was switched off and later switched back on, reusing its
+# MAGIC         existing credential.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     platform:

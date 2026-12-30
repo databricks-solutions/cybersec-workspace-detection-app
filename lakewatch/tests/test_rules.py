@@ -438,3 +438,70 @@ def test_nothing_but_the_allow_list_follows_the_allow_list_marker():
         if lines != ["SELECT f.* FROM findings AS f", "WHERE NOT EXISTS (...)"]:
             bad.append((path.name, lines))
     assert not bad, bad
+
+
+BENIGN_HINTS = {"principal", "src_ip", "principal+src_ip", "none"}
+
+
+def _check_benign(where: str, items, errors: list):
+    if not isinstance(items, list):
+        errors.append(f"{where}: benign_scenarios must be a list")
+        return
+    for i, item in enumerate(items):
+        if not isinstance(item, dict) or set(item) != {"scenario", "allowlist_hint"}:
+            errors.append(f"{where}: item {i} needs exactly scenario and allowlist_hint")
+            continue
+        if not isinstance(item["scenario"], str) or not item["scenario"].strip():
+            errors.append(f"{where}: item {i} has an empty scenario")
+        elif re.search(r"\.\s+[A-Z]", item["scenario"].strip()):
+            errors.append(f"{where}: item {i} is more than one sentence")
+        if item["allowlist_hint"] not in BENIGN_HINTS:
+            errors.append(f"{where}: item {i} allowlist_hint {item['allowlist_hint']!r} is not one of {sorted(BENIGN_HINTS)}")
+
+
+def test_benign_scenarios_are_structured():
+    """Every detection says what legitimately fires it as a list (scenario + allow-list hint), not as free text.
+    Notebooks carry it in the dscc header; cwdf_* and cwda_* rules carry it as the repository-only top-level key."""
+    errors = []
+    for path in RULES:
+        rule = load(path)
+        if "benign_scenarios" not in rule:
+            errors.append(f"{path.name}: no benign_scenarios key")
+        else:
+            _check_benign(path.name, rule["benign_scenarios"], errors)
+    for nb in sorted((ROOT / "base" / "detections").rglob("*.py")):
+        text = nb.read_text()
+        block = re.search(r"# MAGIC ```yaml\n(.*?)# MAGIC ```", text, re.S)
+        assert block, f"{nb.name}: no dscc yaml block"
+        lines = [re.sub(r"^# MAGIC ?", "", ln) for ln in block.group(1).splitlines()]
+        det = (yaml.safe_load("\n".join(lines)) or {}).get("dscc", {}).get("detection", {})
+        if "false_positives" in det:
+            errors.append(f"{nb.name}: false_positives is replaced by benign_scenarios")
+        if "benign_scenarios" not in det:
+            errors.append(f"{nb.name}: no benign_scenarios key")
+        else:
+            _check_benign(nb.name, det["benign_scenarios"], errors)
+    assert not errors, "\n".join(errors)
+
+
+def test_benign_scenarios_never_reach_lakewatch():
+    """benign_scenarios is repository documentation: deploy.py strips it when it renders a rule, so the rule sent
+    to Lakewatch has no repo-only key, and the content hash does not change when only the scenarios change."""
+    import importlib.util
+    import tempfile
+    spec = importlib.util.spec_from_file_location("lw_deploy", Path(__file__).resolve().parents[1] / "deploy.py")
+    deploy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(deploy)
+    assert deploy.REPO_ONLY == ("benign_scenarios",)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "r.yaml"
+        path.write_text("rule_name: r\nbenign_scenarios:\n  - scenario: A backup job.\n    allowlist_hint: principal\n"
+                        "batch: {sql: {query: x}}\nschedule: {at_least_every: 1h, enabled: false}\n")
+        rendered = deploy.render(path, "cat", "sch", "wh", "system.access.audit")
+    assert "benign_scenarios" not in rendered
+    assert rendered["rule_name"] == "r"
+    other = {**rendered, "benign_scenarios": [{"scenario": "Something else.", "allowlist_hint": "none"}]}
+    assert deploy.content_hash(rendered) == deploy.content_hash(other)
+    for path in RULES:
+        rule = deploy.render(path, "{{catalog}}", "{{schema}}", "{{warehouse_id}}", "{{audit_table}}")
+        assert not set(deploy.REPO_ONLY) & set(rule), path.name

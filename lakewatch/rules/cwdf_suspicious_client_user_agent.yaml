@@ -12,8 +12,12 @@ objective: >-
   sqlmap, kali, nmap, masscan, zgrab, a self-labelled recon/probe string); and a browser user agent on at least 5
   external PAT logins. Client-credentials mints and service principal logins are not judged by user agent here: curl and
   browser-like strings on them are common in ordinary tooling and are not reported (cwdf_credential_new_network_and_client
-  covers a machine client that is new for its principal). False positives: a BI/ETL connector or script that copies a
-  browser user agent; the customer's own red team or sanctioned scans.
+  covers a machine client that is new for its principal).
+benign_scenarios:
+  - scenario: A BI or ETL connector, or a script, that sends a browser user agent on a personal access token.
+    allowlist_hint: principal
+  - scenario: A sanctioned security scan that identifies itself with a known scanner user agent.
+    allowlist_hint: src_ip
 mitre:
 - {taxonomy: Enterprise, tactic: Defense Evasion, technique_id: T1550, technique: Use Alternate Authentication Material,
    sub_technique_id: T1550.001, sub_technique: Application Access Token}

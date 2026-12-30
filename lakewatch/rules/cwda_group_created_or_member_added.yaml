@@ -9,6 +9,11 @@ category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Monitor group membership assignments to detect unauthorized privilege escalation or role provisioning,
   which may signal insider misuse or preparatory steps in a broader attack.
+benign_scenarios:
+- scenario: An identity sync or onboarding job that adds new hires to their team groups.
+  allowlist_hint: principal
+- scenario: An admin who adds a service principal to a group so a deployment can use it.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

@@ -18,10 +18,10 @@
 # MAGIC     category: POLICY
 # MAGIC     objective: Identify user account creation events through the admin console to
 # MAGIC       detect unauthorized provisioning activity, potential insider threats, or abuse
-# MAGIC       of administrative privileges.
-# MAGIC     false_positives: If the account is created by a user whose role requires creating 
-# MAGIC       user accounts, then this is likely a false positive. But account creation is also 
-# MAGIC       a key way to maintain persistence.
+# MAGIC       of administrative privileges. Account creation is also a key way to maintain persistence.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An admin whose role includes onboarding who creates a user account for a new hire.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

@@ -22,15 +22,20 @@
 # MAGIC       version downloads, aggregated per principal, source IP and hour.
 # MAGIC       These activities may indicate unauthorized data movement or intellectual property
 # MAGIC       theft. Maps to MITRE ATT&CK TA0010 - Exfiltration - T1567 - Exfiltration Over
-# MAGIC       Web Service.'
+# MAGIC       Web Service. A principal with high normal daily volume is judged against its own baseline. A
+# MAGIC       first-seen principal is judged against min_objects, so tune min_objects per environment.'
 # MAGIC     taxonomy: 
 # MAGIC       - MITRE.TA0010.Exfiltration
 # MAGIC       - MITRE.T1567.Exfiltration_Over_Web_Service
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: A principal with high normal daily volume is judged against its own baseline. A
-# MAGIC       first-seen principal is judged against min_objects, so tune min_objects per environment. Cross-home
-# MAGIC       sweeps (min_foreign_homes) are rarer.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who downloads several of their own exports or result sets during routine reporting.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A team lead who exports several teammates' shared folders while handing over a project.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An ML engineer who reads model artifacts or traces while reviewing experiment runs.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: data_exfiltration
 # MAGIC     platform:

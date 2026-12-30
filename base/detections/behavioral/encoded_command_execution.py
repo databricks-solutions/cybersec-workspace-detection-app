@@ -19,12 +19,13 @@
 # MAGIC       to evade content-based controls. It does not see encoding or decoding done
 # MAGIC       through a variable or across cells, where no single statement or command holds the payload.
 # MAGIC     objective: 'Identify SQL or notebook commands that contain encoded payloads
-# MAGIC       decoded at runtime — a classic command-injection obfuscation technique observed
-# MAGIC       in Databricks pen tests and red-team exercises. Encoded commands are used to
+# MAGIC       decoded at runtime — a classic command-injection obfuscation technique.
+# MAGIC       Encoded commands are used to
 # MAGIC       hide curl exfiltration, reverse shells, and credential harvesting from
 # MAGIC       plain-text keyword detections. Maps to MITRE ATT&CK TA0005 - Defense Evasion
 # MAGIC       - T1027 - Obfuscated Files or Information, and TA0002 - Execution
-# MAGIC       - T1059 - Command and Scripting Interpreter.'
+# MAGIC       - T1059 - Command and Scripting Interpreter. Review STATEMENT_TEXT for context
+# MAGIC       before escalating.'
 # MAGIC     taxonomy:
 # MAGIC       - MITRE.TA0005.Defense_Evasion
 # MAGIC       - MITRE.T1027.Obfuscated_Files_or_Information
@@ -32,9 +33,13 @@
 # MAGIC       - MITRE.T1059.Command_and_Scripting_Interpreter
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: legitimate data-engineering use of UNHEX for binary data processing,
-# MAGIC       developer testing of encoding functions, or hex literals in data migration scripts.
-# MAGIC       Review STATEMENT_TEXT for context before escalating.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A data engineer who uses UNHEX to decode binary columns in a processing job.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A developer testing encoding functions in a notebook or SQL editor.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A data migration script that writes hex literals into SQL statements.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: code_execution
 # MAGIC     platform:

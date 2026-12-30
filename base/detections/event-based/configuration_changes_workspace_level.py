@@ -27,7 +27,11 @@
 # MAGIC       - MITRE.T1484.Domain_or_Tenant_Policy_Modification
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An admin enabling or adjusting a routine workspace feature setting during normal administration.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A provisioning or infrastructure-as-code tool that applies the same workspace settings on each deployment.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: configuration_change
 # MAGIC     platform:

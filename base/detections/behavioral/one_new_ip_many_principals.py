@@ -39,16 +39,23 @@
 # MAGIC       client. The alert reports a network that signed in as at least 3 distinct principals
 # MAGIC       (oauth_passthrough is not one) or reached at least 5 workspaces, counting every principal''s
 # MAGIC       sign-ins (the reasons column says which). Many such waves are validation only (a sign-in
-# MAGIC       and nothing else): the alert is still the start of the incident. Allow-list principal
-# MAGIC       entries drop that principal''s sign-ins before counting. False positives: a new corporate
-# MAGIC       NAT or VPN exit, a newly connected SaaS integration (ETL, BI or monitoring vendor) or
-# MAGIC       new CI runners; each fires for up to 24 hours and then becomes history.'
+# MAGIC       and nothing else): the alert is still the start of an investigation. Allow-list principal
+# MAGIC       entries drop that principal''s sign-ins before counting.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
 # MAGIC     - MITRE.T1110.Brute_Force
 # MAGIC     fidelity: high
 # MAGIC     category: DETECTION
-# MAGIC     false_positives: see objective
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A new corporate NAT or VPN exit that several users reach with a client they
+# MAGIC         have not used before.
+# MAGIC       allowlist_hint: src_ip
+# MAGIC     - scenario: A newly connected SaaS integration, such as an ETL, BI or monitoring vendor,
+# MAGIC         signing in as several principals.
+# MAGIC       allowlist_hint: src_ip
+# MAGIC     - scenario: New CI runners that sign in as several service principals with a client those
+# MAGIC         principals have not used.
+# MAGIC       allowlist_hint: src_ip
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     platform:

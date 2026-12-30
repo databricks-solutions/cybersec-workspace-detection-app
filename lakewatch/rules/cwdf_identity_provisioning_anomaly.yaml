@@ -14,8 +14,14 @@ objective: >-
   is an application (UUID) rather than a person. A just-in-time provisioning from a source IP with no successful
   sign-in in the account in the 32 days before is reported only with one of those reasons; on its own, a first SSO
   sign-in from a new IP is routine and is not reported. SCIM adds and updates, user reactivation, workspace or SQL
-  entitlement changes, or admins-group adds made by a non-browser client are reported as well. False positives: the IdP SCIM connector and Terraform (exclude their principals),
-  a bulk onboarding through the API.
+  entitlement changes, or admins-group adds made by a non-browser client are reported as well. The IdP SCIM connector and Terraform are tuned by principal in the allow-list table.
+benign_scenarios:
+  - scenario: The IdP SCIM connector adding or updating users as part of directory sync.
+    allowlist_hint: principal
+  - scenario: Terraform adding or re-enabling identities during provisioning.
+    allowlist_hint: principal
+  - scenario: A bulk onboarding script calling the account API to create many users at once.
+    allowlist_hint: principal
 mitre:
 - {taxonomy: Enterprise, tactic: Persistence, technique_id: T1136, technique: Create Account,
    sub_technique_id: T1136.003, sub_technique: Cloud Account}

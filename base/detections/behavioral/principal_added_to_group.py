@@ -19,7 +19,11 @@
 # MAGIC     objective: Monitor group membership assignments to detect unauthorized privilege
 # MAGIC       escalation or role provisioning, which may signal insider misuse or preparatory
 # MAGIC       steps in a broader attack.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: An identity sync or onboarding job that adds new hires to their team groups.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin who adds a service principal to a group so a deployment can use it.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

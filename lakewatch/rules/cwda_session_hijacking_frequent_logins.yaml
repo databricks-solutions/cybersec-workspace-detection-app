@@ -8,7 +8,13 @@ severity: High
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify burst login activity that may indicate session hijacking or automated attempts to reuse stolen
-  credentials, by tracking users logging in from multiple IPs with unusual frequency over a short duration.
+  credentials, by tracking users logging in from multiple IPs with unusual frequency over a short duration. JSESSION_ID
+  has been redacted in Databricks logs.
+benign_scenarios:
+- scenario: A user who signs in from a laptop and a phone within minutes.
+  allowlist_hint: principal
+- scenario: A service account that logs in from several batch runners at once.
+  allowlist_hint: principal
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 24 hours
 schedule:

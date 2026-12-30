@@ -3,7 +3,7 @@
 The Genie Agent surface is GENERATED from the existing detections rather than
 hand-maintained beside them. Every notebook in ``base/detections/`` already
 carries a structured ``dscc`` YAML block (name, objective, MITRE taxonomy,
-severity, fidelity, false_positives, required columns) -- that block is the
+severity, fidelity, benign_scenarios, required columns) -- that block is the
 single source of truth, so the agent's instructions, its function COMMENTs and
 its detection catalog view all derive from it.
 
@@ -120,6 +120,11 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
     except ValueError as exc:
         print(f"  WARN {exc}", file=sys.stderr)
         return None
+    if "benign_scenarios" not in det:
+        print(f"  WARN no benign_scenarios: {path.name}", file=sys.stderr)
+        return None
+    scenarios = [{"scenario": _clean_prose(s.get("scenario")), "allowlist_hint": str(s.get("allowlist_hint", "none"))}
+                 for s in (det.get("benign_scenarios") or []) if isinstance(s, dict)]
 
     fn_match = _DETECT_FN.search(text)
     tables = sorted(set(_SPARK_TABLE.findall(text)))
@@ -140,7 +145,9 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         "impact": impact_value,
         "fidelity": det.get("fidelity", "unknown"),
         "taxonomy": det.get("taxonomy") or [],
-        "false_positives": _clean_prose(det.get("false_positives")),
+        "benign_scenarios": scenarios,
+        # One line of prose for consumers that read a single string; the structured list above is the source.
+        "false_positives": "; ".join(s["scenario"] for s in scenarios),
         "source_tables": tables,
         "uuid": dscc.get("uuid", ""),
         "author": dscc.get("author", ""),

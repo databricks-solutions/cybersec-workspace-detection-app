@@ -19,10 +19,15 @@ objective: >-
   sign-ins from its first new network cannot vouch for its tool on the next one). A null user agent is never a known
   client. The alert reports a network that signed in as at least 3 distinct principals (oauth_passthrough is not one)
   or reached at least 5 workspaces, counting every principal's sign-ins (the reasons column says which). Many such
-  waves are validation only (a sign-in and nothing else): the alert is still the start of the incident. Allow-list
-  principal entries drop that principal's sign-ins before counting. False positives: a new corporate NAT or VPN exit,
-  a newly connected SaaS integration (ETL, BI or monitoring vendor) or new CI runners; each fires for up to 24 hours
-  and then becomes history.
+  waves are validation only (a sign-in and nothing else): the alert is still the start of an investigation. Allow-list
+  principal entries drop that principal's sign-ins before counting.
+benign_scenarios:
+  - scenario: A new corporate NAT or VPN exit that several users reach with a client they have not used before.
+    allowlist_hint: src_ip
+  - scenario: A newly connected SaaS integration, such as an ETL, BI or monitoring vendor, signing in as several principals.
+    allowlist_hint: src_ip
+  - scenario: New CI runners that sign in as several service principals with a client those principals have not used.
+    allowlist_hint: src_ip
 mitre:
 - {taxonomy: Enterprise, tactic: Initial Access, technique_id: T1078, technique: Valid Accounts,
    sub_technique_id: T1078.004, sub_technique: Cloud Accounts}

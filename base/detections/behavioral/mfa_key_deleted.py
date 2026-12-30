@@ -19,7 +19,11 @@
 # MAGIC     objective: Monitor for MFA key deletion events to detect potential weakening of
 # MAGIC       account protection mechanisms, which may indicate malicious tampering, user
 # MAGIC       compromise, or unauthorized configuration changes.
-# MAGIC     false_positives: unknown
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who removes an old or lost security key when replacing a device.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: An admin who removes a departing user's keys during offboarding.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: medium
 # MAGIC     consequence: identity_change
 # MAGIC     taxonomy:

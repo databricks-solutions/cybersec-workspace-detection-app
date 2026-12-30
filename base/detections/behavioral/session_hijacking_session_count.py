@@ -20,8 +20,12 @@
 # MAGIC     objective: Identify suspicious reuse of authenticated sessions by tracking access
 # MAGIC       patterns that involve multiple distinct public IP addresses or user agents within
 # MAGIC       a 24-hour period, indicating potential session hijacking or credential sharing.
-# MAGIC     false_positives: High. JSESSION_ID needed for reliable tracking is redacted in
-# MAGIC       the databricks audit logs
+# MAGIC       JSESSION_ID needed for reliable tracking is redacted in the Databricks audit logs.
+# MAGIC     benign_scenarios:
+# MAGIC     - scenario: A user who works from a laptop and a phone on the same day.
+# MAGIC       allowlist_hint: principal
+# MAGIC     - scenario: A user who connects from a corporate VPN exit and a home network in one day.
+# MAGIC       allowlist_hint: principal
 # MAGIC     severity: high
 # MAGIC     consequence: credential_use
 # MAGIC     taxonomy:
