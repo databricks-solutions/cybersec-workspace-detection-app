@@ -736,7 +736,7 @@ expect:
   - actor: dave@corp.example
     new_source: 'true'
     scenario: new-source-export-chrome
-  - {actor: "thief@corp.example", credential_paths: 1, scenario: credential-file-export-alternate}
+  - {actor: "thief@corp.example", credential_paths: 1, scenario: credential-file-export-second}
   misses:
   - {actor: exp-home@corp.example}
   - {"actor": "55555555-6666-7777-8888-999999999999"}

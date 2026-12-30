@@ -6,8 +6,9 @@
 
 One source of truth: the SQL of each rule is the Genie Agent function that ports the notebook
 (genie-agent/functions/*.sql, inlined with genie-agent/tools/inline_functions.py and called with the
-same arguments the agent template passes), and the metadata (description, objective, severity,
-fidelity, MITRE) comes from the dscc YAML header of the notebook (base/detections/**/<name>.py).
+same arguments the agent template passes). The metadata comes from the dscc YAML header of the notebook
+(base/detections/**/<name>.py): description, objective and MITRE from the header itself, severity from the consequence
+class (lakewatch/impact_classes.yaml) and fidelity from the computed tier (lakewatch/tools/build_evidence.py).
 Fix a detection there, run this script, and the rule follows. tests/test_rules.py fails when a
 generated file is out of date.
 

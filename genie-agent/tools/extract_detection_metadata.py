@@ -124,8 +124,7 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
     # Public evidence fields (lakewatch/tools/build_evidence.py writes them; words only)
     ev_path = repo_root / "lakewatch" / "evidence" / f"{path.stem}.json"
     if not ev_path.is_file():
-        print(f"  WARN no evidence file for {path.stem}: run lakewatch/tools/build_evidence.py", file=sys.stderr)
-        return None
+        raise FileNotFoundError(f"no evidence file for {path.stem}: run lakewatch/tools/build_evidence.py")
     evidence = json.loads(ev_path.read_text(encoding="utf-8"))
 
     fn_match = _DETECT_FN.search(text)

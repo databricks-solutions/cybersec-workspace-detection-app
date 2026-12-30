@@ -1,88 +1,146 @@
 fixtures:
   cwda_bulk_notebook_export:
+    fixture_sha: 817ec6b47923
     missing: []
+    rule_sha: 42b9b15e3c49
     status: pass
   cwda_configuration_changes_high_priority:
+    fixture_sha: bf5b6e9963cb
     missing: []
+    rule_sha: daa32a0d56c2
     status: pass
   cwda_encoded_command_execution:
+    fixture_sha: f1d3e3e65cc8
     missing: []
+    rule_sha: 8bf656027b51
     status: pass
   cwda_ingress_control_weakened:
+    fixture_sha: ac84f980ce66
     missing: []
+    rule_sha: 0fb7f0a21f2a
     status: pass
   cwda_potential_data_movement_workspace_downloads:
+    fixture_sha: 1b9fc55d561b
     missing: []
+    rule_sha: d306ec78e5f1
     status: pass
   cwda_session_hijacking_frequent_logins:
+    fixture_sha: faadb7f09ff4
     missing: []
+    rule_sha: fa48ab215ec2
     status: pass
   cwda_session_hijacking_multi_device:
+    fixture_sha: 7c435ccf018f
     missing: []
+    rule_sha: 7a8515002c20
     status: pass
   cwda_session_hijacking_session_count:
+    fixture_sha: 4b003c8613c9
     missing: []
+    rule_sha: 5f9a68ecde12
     status: pass
   cwda_spike_in_table_admin_activity:
+    fixture_sha: afa3c6fa6ec0
     missing: []
+    rule_sha: daecdfc453a7
     status: pass
   cwda_token_scanning_activity:
+    fixture_sha: 6bc8453253ab
     missing: []
+    rule_sha: 889478121d54
     status: pass
   cwda_verbose_audit_logging_disabled:
+    fixture_sha: 07e1b57e1bbc
     missing: []
+    rule_sha: 426f777ff2a7
     status: pass
   cwdf_anomalous_credential_minting:
+    fixture_sha: 6c4c3145996d
     missing: []
+    rule_sha: 60fc4bf4433c
     status: pass
   cwdf_api_cluster_privileged_or_ephemeral:
+    fixture_sha: dc99e32f314b
     missing: []
+    rule_sha: d1ae1ca73eab
     status: pass
   cwdf_command_execution_api_public_ip:
+    fixture_sha: 199b0035b367
     missing: []
+    rule_sha: 56d59aacc4d4
     status: pass
   cwdf_credential_new_network_and_client:
+    fixture_sha: 4d1ad9c8e8c2
     missing: []
+    rule_sha: 16f5790c0995
     status: pass
   cwdf_credential_pivot_same_source:
+    fixture_sha: ead22ff93cec
     missing: []
+    rule_sha: ad71083c68ab
     status: pass
   cwdf_denied_privileged_action_burst:
+    fixture_sha: 8905fe346cff
     missing: []
+    rule_sha: 13692ec9c05d
     status: pass
   cwdf_discovery_breadth_or_novel_actions:
+    fixture_sha: 28840f355bc8
     missing: []
+    rule_sha: 94934fc2e24a
     status: pass
   cwdf_dormant_credential_reactivation:
+    fixture_sha: 3bb01b7fcfa8
     missing: []
+    rule_sha: 24ee2429b32e
     status: pass
   cwdf_identity_provisioning_anomaly:
+    fixture_sha: 52beb55305a8
     missing: []
+    rule_sha: ffdb8eb5be95
     status: pass
   cwdf_offensive_code_in_commands:
+    fixture_sha: 995ba69a63ec
     missing: []
+    rule_sha: 756bb14431c5
     status: pass
   cwdf_one_new_ip_many_principals:
+    fixture_sha: 45a05dbe5668
     missing: []
+    rule_sha: 6f0415f76d7f
     status: pass
   cwdf_refused_auth_spray:
+    fixture_sha: 7330aa27da22
     missing: []
+    rule_sha: '129425530655'
     status: pass
   cwdf_secret_bulk_read_burst:
+    fixture_sha: bbdfce35002f
     missing: []
+    rule_sha: 559f96ed62f8
     status: pass
   cwdf_secret_scope_enumeration:
+    fixture_sha: 25397dfdb33d
     missing: []
+    rule_sha: 1629d48a8179
     status: pass
   cwdf_staged_code_one_time_run:
+    fixture_sha: 113aed07e535
     missing: []
+    rule_sha: 97c3482d879a
     status: pass
   cwdf_suspicious_client_user_agent:
+    fixture_sha: 6ac54e1e31da
     missing: []
+    rule_sha: 736610441ffd
     status: pass
   cwdf_token_multi_network_rotation:
+    fixture_sha: 52d6b84b739d
     missing: []
+    rule_sha: 87c0533271ba
     status: pass
   cwdf_workspace_export_burst:
+    fixture_sha: a6c4293fcbd6
     missing: []
+    rule_sha: 6341adec7d00
     status: pass

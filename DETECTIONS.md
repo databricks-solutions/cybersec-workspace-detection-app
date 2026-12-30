@@ -5,7 +5,7 @@
 
 ## How to read this
 
-- **Start with Tier A.** Each detection there passed the most thorough tests we run on synthetic attack scenarios, and was quiet or only moderately noisy in noise testing.
+- **Start with Tier A.** Each detection there has Comprehensive validation: it detects all of its documented synthetic attack scenarios, and it was quiet or only moderately noisy in noise testing.
 - **Tier B** has been tested less thoroughly, or is noisier or misses a named scenario. Enable it after you have calibrated on your own data. **Tier C** has no tests yet. **Tier D** is noisy and is never enabled by default.
 - Noise, scenarios, depth and speed are explained in the [legend](#legend).
 
@@ -13,19 +13,19 @@
 
 | # | Detection | Impact · class | Looks for | Noise | Scenarios | Depth | Speed | Forms |
 |---|---|---|---|---|---|---|---|---|
-| 1 | [api_cluster_privileged_or_ephemeral](base/detections/behavioral/api_cluster_privileged_or_ephemeral.py) | High · code execution | A cluster created or edited over the API with privilege-bearing configuration -- instance profiles, no isolation created by a service principal or… | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 1 | [api_cluster_privileged_or_ephemeral](base/detections/behavioral/api_cluster_privileged_or_ephemeral.py) | High · code execution | A cluster created or edited over the API with privilege-bearing configuration – instance profiles, no isolation created by a service principal or from a public address, literal storage keys – or created and permanently… | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
 | 2 | [command_execution_api_public_ip](base/detections/behavioral/command_execution_api_public_ip.py) | High · code execution | Remote command execution through the Command Execution API (1.2) from a public IP by a principal and IP with no such history. | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 3 | [credential_pivot_same_source](base/detections/behavioral/credential_pivot_same_source.py) | High · credential use | After a token is revoked, the IP that used it authenticates again -- with the revoked token itself, or with another credential it had not used from… | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 4 | [offensive_code_in_commands](base/detections/event-based/offensive_code_in_commands.py) | High · code execution | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past… | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 5 | [one_new_ip_many_principals](base/detections/behavioral/one_new_ip_many_principals.py) | High · credential use | A public network (an IPv4 /24, or an IPv6 /64) with no sign-in history in the account presents the credentials of several principals, or reaches… | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 6 | [credential_new_network_and_client](base/detections/behavioral/credential_new_network_and_client.py) | High · credential use | An external credential (personal access token or service principal OAuth secret) is used from a network and a client family that this credential has… | Low | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 7 | [secret_bulk_read_burst](base/detections/behavioral/secret_bulk_read_burst.py) | High · credential exposure | A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside… | Low | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 3 | [credential_pivot_same_source](base/detections/behavioral/credential_pivot_same_source.py) | High · credential use | After a token is revoked, the IP that used it authenticates again – with the revoked token itself, or with another credential it had not used from that IP before the revocation. | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 4 | [offensive_code_in_commands](base/detections/event-based/offensive_code_in_commands.py) | High · code execution | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 5 | [one_new_ip_many_principals](base/detections/behavioral/one_new_ip_many_principals.py) | High · credential use | A public network (an IPv4 /24, or an IPv6 /64) with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. | Quiet | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 6 | [credential_new_network_and_client](base/detections/behavioral/credential_new_network_and_client.py) | High · credential use | An external credential (personal access token or service principal OAuth secret) is used from a network and a client family that this credential has never used. | Low | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 7 | [secret_bulk_read_burst](base/detections/behavioral/secret_bulk_read_burst.py) | High · credential exposure | A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute. | Low | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
 | 8 | [workspace_export_burst](base/detections/behavioral/workspace_export_burst.py) | High · data exfiltration | Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported. | Low | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 9 | [anomalous_credential_minting](base/detections/behavioral/anomalous_credential_minting.py) | High · credential exposure | A credential is minted anomalously -- a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own… | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 10 | [token_multi_network_rotation](base/detections/behavioral/token_multi_network_rotation.py) | High · credential use | One PAT or service principal credential authenticates from many networks in one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at… | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 11 | [secret_scope_enumeration](base/detections/behavioral/secret_scope_enumeration.py) | Medium · reconnaissance | Secret scope enumeration -- keys listed across many scopes, refusals across scopes, scopes listed in several workspaces, or a principal enumerating… | Low | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 12 | [discovery_breadth_or_novel_actions](base/detections/behavioral/discovery_breadth_or_novel_actions.py) | Medium · reconnaissance | One principal suddenly surveys many surfaces -- five or more discovery families from a new source IP, or several discovery actions it has never… | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
-| 13 | [identity_provisioning_anomaly](base/detections/behavioral/identity_provisioning_anomaly.py) | Medium · identity change | An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login or as an application (an IP new to the account… | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 9 | [anomalous_credential_minting](base/detections/behavioral/anomalous_credential_minting.py) | High · credential exposure | A credential is minted anomalously – a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own PAT from a script (reported only with another reason and only when the… | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 10 | [token_multi_network_rotation](base/detections/behavioral/token_multi_network_rotation.py) | High · credential use | One PAT or service principal credential authenticates from many networks in one run – at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential. | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 11 | [secret_scope_enumeration](base/detections/behavioral/secret_scope_enumeration.py) | Medium · reconnaissance | Secret scope enumeration – keys listed across many scopes, refusals across scopes, scopes listed in several workspaces, or a principal enumerating secrets for the first time from a public IP. | Low | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 12 | [discovery_breadth_or_novel_actions](base/detections/behavioral/discovery_breadth_or_novel_actions.py) | Medium · reconnaissance | One principal suddenly surveys many surfaces – five or more discovery families from a new source IP, or several discovery actions it has never performed. | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
+| 13 | [identity_provisioning_anomaly](base/detections/behavioral/identity_provisioning_anomaly.py) | Medium · identity change | An identity is provisioned or elevated outside the normal path – auto-provisioned on a refused login or as an application (an IP new to the account is a reason only alongside one of those), or added, re-enabled or made… | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
 | 14 | [refused_auth_spray](base/detections/behavioral/refused_auth_spray.py) | Medium · access attempt | Refused token logins or IP access list denials across workspaces from one source, with a success from the same source in the same run window. | Moderate | all documented | Comprehensive | within about 2 h | LW · NB · Genie |
 
 ## Tier B: enable after calibrating on your data
@@ -51,25 +51,25 @@
 <details>
 <summary>Tier C: unverified (26)</summary>
 
-No fixtures and no noise testing yet. It may be fine; nothing has shown it yet.
+No usable tests yet: no fixture with both a must-fire and a must-not-fire case, or no recorded passing run. It may be fine; nothing has shown it yet.
 
 | # | Detection | Impact · class | Looks for | Status |
 |---|---|---|---|---|
 | 30 | [access_token_created](base/detections/behavioral/access_token_created.py) | High · credential exposure | Detects access tokens created from unknown IPs or user agents. | — |
-| 31 | [account_admin_privileged_role_assignment](base/detections/event-based/account_admin_privileged_role_assignment.py) | High · privilege grant | Detects when account admin privileges are assigned to specific users or service principals through direct privilege grants, or when users/SPNs are… | full validation in progress |
+| 31 | [account_admin_privileged_role_assignment](base/detections/event-based/account_admin_privileged_role_assignment.py) | High · privilege grant | Detects when account admin privileges are assigned to specific users or service principals through direct privilege grants, or when users/SPNs are added to designated account admin groups. | full validation in progress |
 | 32 | [metastore_admin_privilege_granted](base/detections/event-based/metastore_admin_privilege_granted.py) | High · privilege grant | Detects when metastore ownership is changed or when users/SPNs are added to designated metastore admin groups. | full validation in progress |
 | 33 | [non_sso_login_detected](base/detections/behavioral/non_sso_login_detected.py) | High · credential use | Detects successful user logins that bypass SSO-based authentication methods. | — |
-| 34 | [potential_data_movement_explicit_creds](base/detections/behavioral/potential_data_movement_explicit_creds.py) | High · data exfiltration | Detects events where users execute commands that could involve explicit credentials for data movement operations, such as DBFS mounts, storage… | full validation in progress |
-| 35 | [potential_data_movement_sql_queries](base/detections/behavioral/potential_data_movement_sql_queries.py) | High · data exfiltration | Detects SQL queries that contain COPY INTO statements with explicit credentials, which could indicate data exfiltration attempts using SQL commands… | full validation in progress |
-| 36 | [secret_scanning_activity](base/detections/behavioral/secret_scanning_activity.py) | High · credential exposure | Detects when someone enumerates what secrets exist in the environment by looking for principals who list secret scopes, secrets or ACLs and read many… | — |
+| 34 | [potential_data_movement_explicit_creds](base/detections/behavioral/potential_data_movement_explicit_creds.py) | High · data exfiltration | Detects events where users execute commands that could involve explicit credentials for data movement operations, such as DBFS mounts, storage credential operations, or connection management. | full validation in progress |
+| 35 | [potential_data_movement_sql_queries](base/detections/behavioral/potential_data_movement_sql_queries.py) | High · data exfiltration | Detects SQL queries that contain COPY INTO statements with explicit credentials, which could indicate data exfiltration attempts using SQL commands with embedded credentials. | full validation in progress |
+| 36 | [secret_scanning_activity](base/detections/behavioral/secret_scanning_activity.py) | High · credential exposure | Detects when someone enumerates what secrets exist in the environment by looking for principals who list secret scopes, secrets or ACLs and read many distinct secrets on the same day. | — |
 | 37 | [sso_config_changed](base/detections/event-based/sso_config_changed.py) | High · control weakened | Detects creation or update of single sign-on (SSO) configuration settings. | full validation in progress |
 | 38 | [trufflehog_scan_detected](base/detections/event-based/trufflehog_scan_detected.py) | High · credential exposure | Detects when TruffleHog scanning tool is used, indicating potential credential scanning activity and likely credential leakage. | full validation in progress |
-| 39 | [user_admin_account_change](base/detections/event-based/user_admin_account_change.py) | High · privilege grant | Detects when users modify admin-level privileges or admin group memberships, which could indicate privilege escalation attempts or unauthorized… | — |
+| 39 | [user_admin_account_change](base/detections/event-based/user_admin_account_change.py) | High · privilege grant | Detects when users modify admin-level privileges or admin group memberships, which could indicate privilege escalation attempts or unauthorized administrative access modifications. | — |
 | 40 | [user_role_modified](base/detections/event-based/user_role_modified.py) | High · privilege grant | Detects changes to user roles or administrative group membership. | — |
 | 41 | [workspace_admin_privileged_role_assignment](base/detections/event-based/workspace_admin_privileged_role_assignment.py) | High · privilege grant | Detects when workspace admin privileges are assigned to users/SPNs through direct admin entitlement grants or additions to the workspace admins group. | full validation in progress |
 | 42 | [attempted_logon_from_denied_ip](base/detections/event-based/attempted_logon_from_denied_ip.py) | Medium · access attempt | Detects blocked login attempts from IP addresses denied by workspace access control policies. | — |
-| 43 | [configuration_changes_account_level](base/detections/event-based/configuration_changes_account_level.py) | Medium · configuration change | Detects when users modify account-level settings, which could indicate privilege escalation attempts or unauthorized administrative changes to… | — |
-| 44 | [configuration_changes_workspace_level](base/detections/event-based/configuration_changes_workspace_level.py) | Medium · configuration change | Detects when users modify workspace-level configurations, including security-relevant settings such as export restrictions and other workspace… | — |
+| 43 | [configuration_changes_account_level](base/detections/event-based/configuration_changes_account_level.py) | Medium · configuration change | Detects when users modify account-level settings, which could indicate privilege escalation attempts or unauthorized administrative changes to tenant-wide configurations. | — |
+| 44 | [configuration_changes_workspace_level](base/detections/event-based/configuration_changes_workspace_level.py) | Medium · configuration change | Detects when users modify workspace-level configurations, including security-relevant settings such as export restrictions and other workspace policies that could affect security posture. | — |
 | 45 | [group_created](base/detections/behavioral/group_created.py) | Medium · identity change | Detects the creation of user groups within the accounts service. | — |
 | 46 | [group_deleted](base/detections/event-based/group_deleted.py) | Medium · identity change | Detects the deletion of user or role groups through the accounts service. | — |
 | 47 | [mfa_key_added](base/detections/behavioral/mfa_key_added.py) | Medium · identity change | Detects the addition of multi-factor authentication keys to user accounts. | — |
@@ -113,11 +113,11 @@ How many detections at each tier cover each stage of the attack, so gaps show. D
 
 **Noise** (alerts per workspace-day in noise testing)
 
-- **Quiet**: under 0.1
-- **Low**: 0.1 to 0.25
+- **Quiet**: below 0.1
+- **Low**: 0.1 to below 0.25
 - **Moderate**: 0.25 to 0.5
-- **Elevated**: 0.5 to 1
-- **Noisy**: over 1
+- **Elevated**: above 0.5 to 1
+- **Noisy**: above 1
 - **not yet tested**: no noise testing yet
 
 **Scenarios** (synthetic attack and evasion scenarios, replayed as fixtures)
@@ -129,7 +129,7 @@ How many detections at each tier cover each stage of the attack, so gaps show. D
 **Depth** (which kinds of test the detection has passed)
 
 - **Basic**: a planted attack it must catch, and a near miss it must not
-- **Extended**: Basic, plus several attack and evasion variants, and the Lakewatch, notebook and Genie forms proven to give the same answer
+- **Extended**: Basic, plus several attack and evasion variants, and the Lakewatch and Genie forms come from one source
 - **Comprehensive**: Extended, plus extended noise testing and an independent review
 - **None**: no tests yet
 
@@ -143,7 +143,7 @@ How many detections at each tier cover each stage of the attack, so gaps show. D
 
 - **A**: Comprehensive depth, detects all documented scenarios, noise Moderate or quieter
 - **B**: Basic or Extended depth; or Comprehensive with Elevated noise or a named missed scenario
-- **C**: no fixtures and no noise testing
+- **C**: no usable tests yet (see Depth: None)
 - **D**: Noisy
 
 **Forms**: **LW** Lakewatch rule · **NB** detection notebook · **Genie** Genie Agent function

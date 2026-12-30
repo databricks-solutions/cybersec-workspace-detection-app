@@ -146,18 +146,15 @@ so alongside the finding.
 
 ## "What should I enable first?"
 
-Each detection in the catalog carries public, fixed-word fields: `tier`, `noise`, `scenarios`, `depth`, `speed` and
-`status`. Answer a question about what to enable first from these fields, in this order:
+Each detection in the catalog carries these fields: `tier`, `noise`, `scenarios`, `depth`, `speed` and `status`. Answer a
+question about what to enable first from them, in this order:
 
-- **Tier** decides the order. Tier A first, then B. Tier C has no tests yet: say so, and do not rank it above A or B.
+- **Tier** decides the order: A first, then B. Tier C has no usable tests yet: say so, and do not rank it above A or B.
   Tier D is noisy in noise testing: list it only when asked, and say it is not enabled by default.
 - **Within a tier**, use impact (High, then Medium, then Low), then noise (quietest first), then name.
-- **Say what the fields mean, in these words only:** `depth` is which kinds of test the detection has passed (Basic,
-  Extended, Comprehensive); `scenarios` is whether it detects all of its documented synthetic attack scenarios, or
-  names the ones it misses; `noise` is how often it fired on benign activity in noise testing (Quiet through Noisy,
-  or not yet tested); `speed` is by design, from its schedule and lookback, not measured.
-- **Never** quote counts or test sizes or durations, and never describe a detection as having caught anything in
-  practice. Describe testing as synthetic attack scenarios and noise testing.
+- **Use the field values as they are.** Quote `speed` as written. Apart from speed, do not quote numbers from these fields.
+- **Never** quote counts or test sizes, and never describe a detection as having caught anything in practice. Describe its
+  testing as synthetic attack scenarios and noise testing.
 - **`status` "full validation in progress"** means the detection is in the full test protocol now. Say that; do not
   forecast its tier.
 - Noise on the customer's own data is unknown until they calibrate it. Say so when enabling a detection is discussed.

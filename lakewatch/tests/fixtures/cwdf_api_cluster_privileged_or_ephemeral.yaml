@@ -233,7 +233,7 @@ expect:
     evasion: true
   - actor: raw@corp.example
     literal_keys: 1
-    scenario: literal-key-raw
+    scenario: literal-key-unstructured
   - actor: sas-user@corp.example
     literal_keys: 1
     scenario: sas-token-literal

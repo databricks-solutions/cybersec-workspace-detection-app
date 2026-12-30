@@ -110,17 +110,43 @@ def test_tier_rules(noise, depth, scen, want):
     assert BE.tier_of(noise, depth, scen) == want
 
 
-def test_depth_levels_are_computed_from_the_fixture_not_typed(tmp_path):
+def test_depth_is_computed_from_the_fixture_and_a_passing_run(tmp_path):
     fx = tmp_path / "x.yaml"
     fx.write_text(yaml.safe_dump({"rows": [], "expect": {
         "hits": [{"a": 1, "scenario": "one"}, {"a": 2, "scenario": "two", "evasion": True}, {"a": 3, "scenario": "three"}],
         "misses": [{"a": 9}, {"a": 8}]}}))
     assert BE.fixture_labels(fx) == (["one", "two", "three"], 1, 3, 2)
-    f = {"fixture": fx, "equivalent": True}
-    assert BE.depth_of(f, {"noise_testing": "extended", "review": "independent"}) == "Comprehensive"
-    assert BE.depth_of(f, {"noise_testing": "standard", "review": "independent"}) == "Extended"
-    assert BE.depth_of(dict(f, equivalent=False), None) == "Basic"
-    assert BE.depth_of({"fixture": None, "equivalent": True}, None) == "None"
+    run = {"status": "pass", "missing": [], "rule_sha": "0" * 12, "fixture_sha": "0" * 12}
+    f = {"fixture": fx, "one_source": True}
+    comp = {"noise_testing": "extended", "review": "independent"}
+    assert BE.depth_of(f, comp, run) == "Comprehensive"
+    assert BE.depth_of(f, {"noise_testing": "standard", "review": "independent"}, run) == "Extended"
+    assert BE.depth_of(dict(f, one_source=False), comp, run) == "Basic"
+    assert BE.depth_of(f, comp, None) == "None"                        # no recorded run: no depth
+    assert BE.depth_of(f, comp, dict(run, status="fail")) == "Basic"  # a failing run caps depth
+    assert BE.depth_of({"fixture": None, "one_source": True}, comp, run) == "None"
+
+
+def test_scenarios_need_a_recorded_run():
+    run = {"status": "pass", "missing": [], "rule_sha": "0" * 12, "fixture_sha": "0" * 12}
+    assert BE.scenarios_of(None, None) == "not yet tested"
+    assert BE.scenarios_of({"missed_scenarios": []}, None) == "not yet tested"
+    assert BE.scenarios_of(None, run) == "all documented"
+    assert BE.scenarios_of(None, dict(run, missing=["two-scenario"])) == "all but: two-scenario"
+    assert BE.scenarios_of({"missed_scenarios": ["one-scenario"]}, run) == "all but: one-scenario"
+    assert BE.scenarios_of(None, dict(run, status="fail")) == "not yet tested"
+
+
+def test_a_run_for_other_file_contents_is_stale(built):
+    run = {"status": "pass", "missing": [], "rule_sha": "0" * 12, "fixture_sha": "0" * 12}
+    assert BE.current_run(run, "cwdf_staged_code_one_time_run") is None
+    real = BE.TF.content_hashes("cwdf_staged_code_one_time_run")
+    assert BE.current_run(dict(run, **real), "cwdf_staged_code_one_time_run") is not None
+
+
+def test_every_rule_takes_one_source_from_the_generated_outputs():
+    missing = [d for d, f in BE.facts(ROOT).items() if f["rule"] is not None and not f["one_source"]]
+    assert not missing, missing
 
 
 def test_every_fixture_has_labelled_must_fire_cases():
@@ -220,10 +246,48 @@ def test_generated_files_hold_no_absolute_home_paths():
 
 # ---- the labels on the fixtures -----------------------------------------------------------------------------------
 
-def test_try_fixtures_ignores_the_label_keys():
+def test_try_fixtures_ignores_label_keys_only_when_the_output_has_no_such_column():
     tf = _load("try_fixtures", TOOLS / "try_fixtures.py")
     assert tf.matches({"actor": "a"}, {"actor": "a", "scenario": "x", "evasion": True})
     assert not tf.matches({"actor": "b"}, {"actor": "a", "scenario": "x"})
+    assert not tf.matches({"actor": "a", "scenario": "y"}, {"actor": "a", "scenario": "x"})  # a real column is compared
+
+
+def test_merging_keeps_existing_entries_unless_replace():
+    existing = {"a": {"status": "pass"}, "b": {"status": "pass"}}
+    tf = _load("try_fixtures", TOOLS / "try_fixtures.py")
+    assert tf.merge_by_key(existing, {"a": {"status": "fail"}}, replace=False) == {"a": {"status": "fail"}, "b": {"status": "pass"}}
+    assert tf.merge_by_key(existing, {"a": {"status": "fail"}}, replace=True) == {"a": {"status": "fail"}}
+
+
+def test_the_extractor_fails_on_a_missing_evidence_file(tmp_path):
+    ext = EXTRACT
+    src = ROOT / "base" / "detections" / "behavioral" / "mfa_key_added.py"
+    (tmp_path / "lakewatch").mkdir()
+    (tmp_path / "lakewatch" / "impact_classes.yaml").write_text((ROOT / "lakewatch" / "impact_classes.yaml").read_text())
+    nb = tmp_path / "base" / "detections" / "behavioral"
+    nb.mkdir(parents=True)
+    (nb / "mfa_key_added.py").write_text(src.read_text())
+    with pytest.raises(FileNotFoundError):
+        ext._parse_notebook(nb / "mfa_key_added.py", tmp_path)
+
+
+def test_evidence_files_are_not_git_ignored():
+    import subprocess
+    for name in ("configuration_changes_high_priority", "sso_config_changed"):
+        rel = f"lakewatch/evidence/{name}.json"
+        r = subprocess.run(["git", "check-ignore", "-q", rel], cwd=ROOT, capture_output=True)
+        if r.returncode == 2:  # not a git checkout
+            pytest.skip("not a git checkout")
+        assert r.returncode == 1, f"{rel} is ignored by .gitignore"
+
+
+def test_first_sentence_is_whole_up_to_the_limit_and_uses_an_en_dash():
+    s = BUILD_GUIDE.first_sentence("A short one -- with a dash. And more.")
+    assert s == "A short one – with a dash."
+    long = "word " * 80 + "end."
+    cut = BUILD_GUIDE.first_sentence(long)
+    assert len(cut) <= 221 and cut.endswith("…") and not cut[:-1].endswith("wor")
 
 
 # ---- the guide and the README excerpt -----------------------------------------------------------------------------

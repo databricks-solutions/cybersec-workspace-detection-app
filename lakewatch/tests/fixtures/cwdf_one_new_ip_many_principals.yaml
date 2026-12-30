@@ -33,7 +33,7 @@ rows:
      request_params: {tokenId: d2, authenticationMethod: API_EXT_PAT_TOKEN}}
   - {t: -30, action_name: tokenLogin, email: d3@corp.example, ip: "2001:db8:114:0::9", status: 401, user_agent: curl/8.4,
      request_params: {tokenId: d3, authenticationMethod: API_EXT_PAT_TOKEN}}
-  # tuning cases: two waves of two principals hours apart from one new /24 add up (hit); oauth_passthrough is not a principal (miss)
+  # tuning cases: two bursts of two principals hours apart from one new /24 add up (hit); oauth_passthrough is not a principal (miss)
   - {t: -400, action_name: "tokenLogin", email: "w1@corp.example", ip: "2001:db8:115:0::10", user_agent: "python-requests/2.32", request_params: {tokenId: "w1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -395, action_name: "tokenLogin", email: "w2@corp.example", ip: "2001:db8:115:0::10", user_agent: "python-requests/2.32", request_params: {tokenId: "w2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -25, action_name: "tokenLogin", email: "w3@corp.example", ip: "2001:db8:115:0::11", user_agent: "python-requests/2.32", request_params: {tokenId: "w3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
@@ -71,7 +71,7 @@ rows:
   - {t: -6000, action_name: "tokenLogin", email: "ap2@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -8000, action_name: "tokenLogin", email: "ap3@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -6000, action_name: "tokenLogin", email: "ap3@corp.example", ip: "198.51.100.21", user_agent: "PyDatabricksSqlConnector/4.6.0 (Python 3.11)", request_params: {tokenId: "ap3", authenticationMethod: "API_EXT_PAT_TOKEN"}}
-# pre-wave validation: four principals each sign in once with python-requests from "2001:db8:121:0::5" about 4 days before the wave (hit: one day of history does not make the client known)
+# short history: four principals each sign in once with python-requests from "2001:db8:121:0::5" about 4 days earlier (hit: one day of history does not make the client known)
   - {t: -6000, action_name: "tokenLogin", email: "val1@corp.example", ip: "2001:db8:121:0::5", user_agent: "python-requests/2.32", request_params: {tokenId: "val1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -40, action_name: "tokenLogin", email: "val1@corp.example", ip: "2001:db8:122:0::5", user_agent: "python-requests/2.32", request_params: {tokenId: "val1", authenticationMethod: "API_EXT_PAT_TOKEN"}}
   - {t: -6000, action_name: "tokenLogin", email: "val2@corp.example", ip: "2001:db8:121:0::5", user_agent: "python-requests/2.32", request_params: {tokenId: "val2", authenticationMethod: "API_EXT_PAT_TOKEN"}}
@@ -130,7 +130,7 @@ allowlist:
 
 expect:
   hits:
-    - {net24: "2001:db8:122:0", principals: 4, scenario: pre-wave-validation, evasion: true}
+    - {net24: "2001:db8:122:0", principals: 4, scenario: short-history-new-client, evasion: true}
     - {net24: "2001:db8:124:0", workspaces: 5, reasons: workspaces, scenario: known-principal-sweeps-workspaces}
     - {net24: "2001:db8:ee:1", principals: 3, scenario: ip-literal-rotation-one-prefix, evasion: true}
     - {net24: "2001:db8:ff:0", principals: 3, scenario: ip-literal-written-three-ways, evasion: true}

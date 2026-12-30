@@ -13,7 +13,6 @@ depth, speed, status) and the rule and Genie forms that exist. The records come 
 the guide and the catalog cannot disagree.
 
 Order: tier (A, B, C, D), then impact (High, Medium, Low), then noise (quietest first, not yet tested last), then name.
-deploy.py --budget uses the same tier and impact order before calibration.
 """
 from __future__ import annotations
 
@@ -62,9 +61,10 @@ def records(root: Path = ROOT) -> list[dict]:
                                        NOISE_ORDER[r["noise"]], r["detection"]))
 
 
-def first_sentence(text: str, limit: int = 150) -> str:
+def first_sentence(text: str, limit: int = 220) -> str:
+    """The first sentence, whole when it fits; otherwise cut at a word boundary with an ellipsis. "--" is an en dash."""
     m = re.match(r"(.+?[.!?])(?=\s|$)", text.strip())
-    s = (m.group(1) if m else text).strip()
+    s = (m.group(1) if m else text).strip().replace(" -- ", " – ").replace("--", "–")
     if len(s) > limit:
         s = s[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
     return s
@@ -102,8 +102,8 @@ def render(root: Path = ROOT) -> tuple[str, str]:
     out.append("> **Generated file. Do not edit by hand.** Tier comes from testing on synthetic attack scenarios and noise "
                "testing. Impact comes from [`lakewatch/impact_classes.yaml`](lakewatch/impact_classes.yaml).\n")
     out.append("## How to read this\n")
-    out.append("- **Start with Tier A.** Each detection there passed the most thorough tests we run on synthetic attack "
-               "scenarios, and was quiet or only moderately noisy in noise testing.")
+    out.append("- **Start with Tier A.** Each detection there has Comprehensive validation: it detects all of its documented "
+               "synthetic attack scenarios, and it was quiet or only moderately noisy in noise testing.")
     out.append("- **Tier B** has been tested less thoroughly, or is noisier or misses a named scenario. Enable it after you "
                "have calibrated on your own data. **Tier C** has no tests yet. **Tier D** is noisy and is never enabled by default.")
     out.append("- Noise, scenarios, depth and speed are explained in the [legend](#legend).\n")
@@ -124,7 +124,8 @@ def render(root: Path = ROOT) -> tuple[str, str]:
         out.append("No detection is in Tier B.")
     out.append("")
     out.append(f"<details>\n<summary>Tier C: unverified ({len(tiers['C'])})</summary>\n")
-    out.append("No fixtures and no noise testing yet. It may be fine; nothing has shown it yet.\n")
+    out.append("No usable tests yet: no fixture with both a must-fire and a must-not-fire case, or no recorded passing "
+               "run. It may be fine; nothing has shown it yet.\n")
     if tiers["C"]:
         rows = [f"| {numbers[r['detection']]} | {link(r)} | {esc(impact_cell(r))} | {esc(r['first'])} | "
                 f"{esc(r['status']) or '—'} |" for r in tiers["C"]]
@@ -154,15 +155,15 @@ def render(root: Path = ROOT) -> tuple[str, str]:
     out.append("")
     out.append("## Legend\n")
     out.append("**Noise** (alerts per workspace-day in noise testing)\n")
-    out.append("- **Quiet**: under 0.1\n- **Low**: 0.1 to 0.25\n- **Moderate**: 0.25 to 0.5\n"
-               "- **Elevated**: 0.5 to 1\n- **Noisy**: over 1\n- **not yet tested**: no noise testing yet\n")
+    out.append("- **Quiet**: below 0.1\n- **Low**: 0.1 to below 0.25\n- **Moderate**: 0.25 to 0.5\n"
+               "- **Elevated**: above 0.5 to 1\n- **Noisy**: above 1\n- **not yet tested**: no noise testing yet\n")
     out.append("**Scenarios** (synthetic attack and evasion scenarios, replayed as fixtures)\n")
     out.append("- **all documented**: detects every documented scenario\n"
                "- **all but: a named scenario**: misses that scenario\n- **not yet tested**: no scenario testing yet\n")
     out.append("**Depth** (which kinds of test the detection has passed)\n")
     out.append("- **Basic**: a planted attack it must catch, and a near miss it must not\n"
-               "- **Extended**: Basic, plus several attack and evasion variants, and the Lakewatch, notebook and Genie "
-               "forms proven to give the same answer\n"
+               "- **Extended**: Basic, plus several attack and evasion variants, and the Lakewatch and Genie forms "
+               "come from one source\n"
                "- **Comprehensive**: Extended, plus extended noise testing and an independent review\n"
                "- **None**: no tests yet\n")
     out.append("**Speed** (by design, from the schedule and lookback; not measured)\n")
@@ -171,7 +172,7 @@ def render(root: Path = ROOT) -> tuple[str, str]:
     out.append("**Tier**\n")
     out.append("- **A**: Comprehensive depth, detects all documented scenarios, noise Moderate or quieter\n"
                "- **B**: Basic or Extended depth; or Comprehensive with Elevated noise or a named missed scenario\n"
-               "- **C**: no fixtures and no noise testing\n- **D**: Noisy\n")
+               "- **C**: no usable tests yet (see Depth: None)\n- **D**: Noisy\n")
     out.append("**Forms**: **LW** Lakewatch rule · **NB** detection notebook · **Genie** Genie Agent function\n")
     out.append("**Status**: \"full validation in progress\" means the detection is in the full test protocol now.\n")
     text = "\n".join(out).rstrip() + "\n"

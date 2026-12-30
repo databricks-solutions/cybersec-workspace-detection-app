@@ -167,11 +167,32 @@ def statement(rule: dict, fixture: dict, anchor: datetime) -> str:
     return f"WITH {cte}\nSELECT * FROM (\n{query}\n) AS rule_output"
 
 
-LABEL_KEYS = ("scenario", "evasion")
+LABEL_KEYS = ("scenario", "evasion")  # fixture metadata; compared only when the output really has such a column
+FIDELITY_LINE = re.compile(r"^fidelity: FIDELITY_[A-Z]+\n", re.M)
 
 
 def matches(row: dict, want: dict) -> bool:
-    return all(str(row.get(k)) == str(v) for k, v in want.items() if k not in LABEL_KEYS)
+    return all(str(row.get(k)) == str(v) for k, v in want.items() if not (k in LABEL_KEYS and k not in row))
+
+
+def content_hashes(rule_name: str) -> dict:
+    """Short hashes of the rule and its fixture, so a record is known to be for these exact files. The rule's
+    fidelity line is left out: it is derived from the tier, which the record feeds."""
+    import hashlib
+    rule = FIDELITY_LINE.sub("", (RULES / f"{rule_name}.yaml").read_text())
+    fixture = (FIXTURES / f"{rule_name}.yaml").read_text()
+    return {"rule_sha": hashlib.sha256(rule.encode()).hexdigest()[:12],
+            "fixture_sha": hashlib.sha256(fixture.encode()).hexdigest()[:12]}
+
+
+def merge_by_key(existing: dict, new: dict, replace: bool) -> dict:
+    """Merge new entries into existing ones by key. Never drops an entry unless replace is given."""
+    if not replace:
+        return {**existing, **new}
+    dropped = sorted(set(existing) - set(new))
+    if dropped:
+        print(f"replacing: dropping {len(dropped)} existing entries")
+    return dict(new)
 
 
 def main() -> int:
@@ -180,8 +201,9 @@ def main() -> int:
     ap.add_argument("--warehouse-id", required=True)
     ap.add_argument("--only", default="")
     ap.add_argument("--show-sql", action="store_true")
-    ap.add_argument("--record", type=Path, help="write a words-only pass record (fixture status and the names of the "
-                    "scenarios whose must-fire cases did not show up); no row data. build_evidence.py reads it.")
+    ap.add_argument("--record", type=Path, help="merge a words-only pass record into this file (status, names of the "
+                    "scenarios whose must-fire cases did not show up, and content hashes); no row data")
+    ap.add_argument("--replace", action="store_true", help="with --record: overwrite the file instead of merging")
     a = ap.parse_args()
     from databricks.sdk import WorkspaceClient
     from databricks.sdk.service.sql import StatementState
@@ -212,7 +234,8 @@ def main() -> int:
         ok = not missing and not unwanted
         failed += 0 if ok else 1
         record[path.stem] = {"status": "pass" if ok else "fail",
-                             "missing": sorted({h.get("scenario", "unlabelled") for h in missing})}
+                             "missing": sorted({h.get("scenario", "unlabelled") for h in missing}),
+                             **content_hashes(path.stem)}
         print(f"{'PASS ' if ok else 'FAIL '} {path.stem}: {len(out)} row(s)"
               + (f"; missing {missing}" if missing else "") + (f"; unwanted {unwanted}" if unwanted else ""))
         if not ok:
@@ -220,8 +243,10 @@ def main() -> int:
                 print("       ", json.dumps({k: r[k] for k in list(r)[:8]}))
     print(f"{len(paths) - failed}/{len(paths)} fixtures pass")
     if a.record:
-        a.record.write_text(yaml.safe_dump({"fixtures": record}, sort_keys=True))
-        print(f"wrote {a.record}")
+        existing = (yaml.safe_load(a.record.read_text()) or {}).get("fixtures", {}) if a.record.is_file() else {}
+        merged = merge_by_key(existing, record, a.replace)
+        a.record.write_text(yaml.safe_dump({"fixtures": merged}, sort_keys=True))
+        print(f"wrote {a.record} ({len(record)} updated, {len(merged)} total)")
     return 1 if failed else 0
 
 
