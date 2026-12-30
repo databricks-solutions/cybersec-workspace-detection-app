@@ -98,6 +98,27 @@ rows:
   user_agent: Mozilla/5.0 (Windows NT 10.0)
   request_params:
     tokenId: aad-sp-browser
+- {t: -20, action_name: tokenLogin, email: lower@corp.example, ip: 203.0.113.170, user_agent: 'mozilla/5.0 (X11; Linux x86_64)', request_params: {tokenId: tk-lower, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -19, action_name: tokenLogin, email: lower@corp.example, ip: 203.0.113.170, user_agent: 'mozilla/5.0 (X11; Linux x86_64)', request_params: {tokenId: tk-lower, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -18, action_name: tokenLogin, email: lower@corp.example, ip: 203.0.113.170, user_agent: 'mozilla/5.0 (X11; Linux x86_64)', request_params: {tokenId: tk-lower, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -17, action_name: tokenLogin, email: lower@corp.example, ip: 203.0.113.170, user_agent: 'mozilla/5.0 (X11; Linux x86_64)', request_params: {tokenId: tk-lower, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -16, action_name: tokenLogin, email: lower@corp.example, ip: 203.0.113.170, user_agent: 'mozilla/5.0 (X11; Linux x86_64)', request_params: {tokenId: tk-lower, authenticationMethod: API_EXT_PAT_TOKEN}}
+# hit (evasion, scenario browser-agent-lowercase-spoof): a browser string written in lower case on five PAT logins
+# hit (evasion, scenario offensive-tool-embedded-in-agent): a scanner name inside a longer client string, in mixed case
+- {t: -20, service_name: accounts, action_name: tokenLogin, email: embedded@corp.example, ip: 203.0.113.171,
+   user_agent: 'Go-http-client/2.0 nUcLeI-scan/1.2', request_params: {tokenId: tk-emb, authenticationMethod: API_EXT_PAT_TOKEN}}
+# hit (evasion, scenario browser-agent-rotating-addresses): one browser user agent on five PAT logins from five addresses
+- {t: -20, action_name: tokenLogin, email: rotate@corp.example, ip: 203.0.113.180, user_agent: 'Mozilla/5.0 (Windows NT 10.0)', request_params: {tokenId: tk-rot, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -19, action_name: tokenLogin, email: rotate@corp.example, ip: 203.0.113.181, user_agent: 'Mozilla/5.0 (Windows NT 10.0)', request_params: {tokenId: tk-rot, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -18, action_name: tokenLogin, email: rotate@corp.example, ip: 203.0.113.182, user_agent: 'Mozilla/5.0 (Windows NT 10.0)', request_params: {tokenId: tk-rot, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -17, action_name: tokenLogin, email: rotate@corp.example, ip: 203.0.113.183, user_agent: 'Mozilla/5.0 (Windows NT 10.0)', request_params: {tokenId: tk-rot, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -16, action_name: tokenLogin, email: rotate@corp.example, ip: 203.0.113.184, user_agent: 'Mozilla/5.0 (Windows NT 10.0)', request_params: {tokenId: tk-rot, authenticationMethod: API_EXT_PAT_TOKEN}}
+# near miss: a script on five PAT logins with its own client string, neither a browser nor a known tool
+- {t: -20, action_name: tokenLogin, email: pyclient@corp.example, ip: 203.0.113.190, user_agent: python-requests/2.32, request_params: {tokenId: tk-py, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -19, action_name: tokenLogin, email: pyclient@corp.example, ip: 203.0.113.190, user_agent: python-requests/2.32, request_params: {tokenId: tk-py, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -18, action_name: tokenLogin, email: pyclient@corp.example, ip: 203.0.113.190, user_agent: python-requests/2.32, request_params: {tokenId: tk-py, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -17, action_name: tokenLogin, email: pyclient@corp.example, ip: 203.0.113.190, user_agent: python-requests/2.32, request_params: {tokenId: tk-py, authenticationMethod: API_EXT_PAT_TOKEN}}
+- {t: -16, action_name: tokenLogin, email: pyclient@corp.example, ip: 203.0.113.190, user_agent: python-requests/2.32, request_params: {tokenId: tk-py, authenticationMethod: API_EXT_PAT_TOKEN}}
 expect:
   hits:
   - reason: browser_ua_on_pat
@@ -106,8 +127,21 @@ expect:
   - reason: offensive_tool
     actor: gil@corp.example
     scenario: offensive-tool-probe
+  - reason: browser_ua_on_pat
+    actor: lower@corp.example
+    scenario: browser-agent-lowercase-spoof
+    evasion: true
+  - reason: offensive_tool
+    actor: embedded@corp.example
+    scenario: offensive-tool-embedded-in-agent
+    evasion: true
+  - reason: browser_ua_on_pat
+    actor: rotate@corp.example
+    scenario: browser-agent-rotating-addresses
+    evasion: true
   misses:
   - actor: 12121212-3434-5656-7878-909090909090
   - actor: 14141414-3434-5656-7878-909090909090
   - actor: 13131313-3434-5656-7878-909090909090
   - actor: fin@corp.example
+  - actor: pyclient@corp.example

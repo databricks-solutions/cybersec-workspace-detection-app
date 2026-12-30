@@ -61,6 +61,37 @@ rows:
   email: dev@corp.example
   ip: 203.0.113.131
   user_agent: databricks-cli/0.230
+# hit (evasion, scenario staged-dbfs-put-and-run-now): files put through DBFS, a run started with runNow, the output read
+# and the workspace object deleted from a new address
+- {t: -30, service_name: dbfs, action_name: put, email: evader-staged@corp.example, ip: 203.0.113.140,
+   user_agent: python-requests/2.32}
+- {t: -30, service_name: jobs, action_name: runNow, email: evader-staged@corp.example, ip: 203.0.113.140,
+   user_agent: python-requests/2.32}
+- {t: -29, service_name: jobs, action_name: getRunOutput, email: evader-staged@corp.example, ip: 203.0.113.140,
+   user_agent: python-requests/2.32}
+- {t: -29, service_name: workspace, action_name: delete, email: evader-staged@corp.example, ip: 203.0.113.140,
+   user_agent: python-requests/2.32}
+# hit (scenario job-created-and-run): a job created, run and read from a new address, with no notebook import
+- {t: -30, service_name: jobs, action_name: create, email: jobcreator@corp.example, ip: 203.0.113.141,
+   user_agent: python-requests/2.32}
+- {t: -30, service_name: jobs, action_name: submitRun, email: jobcreator@corp.example, ip: 203.0.113.141,
+   user_agent: python-requests/2.32}
+- {t: -29, service_name: jobs, action_name: getRunOutput, email: jobcreator@corp.example, ip: 203.0.113.141,
+   user_agent: python-requests/2.32}
+# pinned by design (not reported): the same address submitted a run three days earlier, so the address is not new
+- {t: -4320, service_name: jobs, action_name: submitRun, email: warm-run@corp.example, ip: 203.0.113.142,
+   user_agent: python-requests/2.32}
+- {t: -30, service_name: notebook, action_name: importNotebook, email: warm-run@corp.example, ip: 203.0.113.142,
+   user_agent: python-requests/2.32}
+- {t: -30, service_name: jobs, action_name: submitRun, email: warm-run@corp.example, ip: 203.0.113.142,
+   user_agent: python-requests/2.32}
+- {t: -29, service_name: jobs, action_name: getRunOutput, email: warm-run@corp.example, ip: 203.0.113.142,
+   user_agent: python-requests/2.32}
+# near miss: a new address imports and runs a notebook but reads no output and deletes nothing
+- {t: -30, service_name: notebook, action_name: importNotebook, email: import-only@corp.example, ip: 203.0.113.143,
+   user_agent: Mozilla/5.0}
+- {t: -30, service_name: jobs, action_name: submitRun, email: import-only@corp.example, ip: 203.0.113.143,
+   user_agent: Mozilla/5.0}
 expect:
   hits:
   - actor: mallory@corp.example
@@ -68,6 +99,17 @@ expect:
     outputs: 1
     deletes: 1
     scenario: staged-one-time-run
+  - actor: evader-staged@corp.example
+    staged: 1
+    deletes: 1
+    scenario: staged-dbfs-put-and-run-now
+    evasion: true
+  - actor: jobcreator@corp.example
+    job_creates: 1
+    outputs: 1
+    scenario: job-created-and-run
   misses:
   - actor: ci@corp.example
   - actor: dev@corp.example
+  - actor: warm-run@corp.example
+  - actor: import-only@corp.example

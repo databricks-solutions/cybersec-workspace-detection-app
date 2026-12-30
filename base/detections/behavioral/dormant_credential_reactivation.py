@@ -33,7 +33,7 @@
 # MAGIC       quarterly jobs, re-enabled integrations.'
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1078.Valid_Accounts
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: see objective
 # MAGIC     severity: high

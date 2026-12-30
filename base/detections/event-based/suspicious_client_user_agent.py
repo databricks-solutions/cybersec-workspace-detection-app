@@ -35,7 +35,7 @@
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1550.Use_Alternate_Authentication_Material
 # MAGIC     - MITRE.T1595.Active_Scanning
-# MAGIC     fidelity: medium
+# MAGIC     fidelity: high
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: see objective
 # MAGIC     severity: high
@@ -77,22 +77,36 @@ def suspicious_client_user_agent(earliest: str = None, latest: str = None):
                            '(trufflehog|gitleaks|nuclei|sqlmap|kali|nmap|masscan|zgrab|\\brecon\\b|\\bprobe\\b)'
                         THEN 'offensive_tool'
                       WHEN a.action_name = 'tokenLogin' AND a.request_params['authenticationMethod'] = 'API_EXT_PAT_TOKEN'
-                           AND a.user_agent LIKE 'Mozilla/%' THEN 'browser_ua_on_pat' END AS reason
+                           AND lower(coalesce(a.user_agent, '')) LIKE 'mozilla/%' THEN 'browser_ua_on_pat' END AS reason
           FROM {audit} AS a
           WHERE (a.event_time >= CAST(:window_start AS TIMESTAMP) AND a.event_time < CAST(:window_end AS TIMESTAMP))
             AND a.service_name IN ('accounts', 'oauth2', 'workspace')
             AND (a.response.status_code = 200 OR lower(coalesce(a.user_agent, '')) RLIKE
                  '(trufflehog|gitleaks|nuclei|sqlmap|kali|nmap|masscan|zgrab|\\brecon\\b|\\bprobe\\b)')
         ),
-        findings AS (
-          SELECT max(event_time) AS event_time, actor,
-                 CASE WHEN actor RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
-                 src_ip, user_agent, reason, min(event_time) AS first_time, count(*) AS events,
-                 count(DISTINCT workspace_id) AS workspaces
+        -- One row per actor, address, client string and reason
+        per_ip AS (
+          SELECT actor, src_ip, user_agent, reason, max(event_time) AS event_time, min(event_time) AS first_time,
+                 count(*) AS events, count(DISTINCT workspace_id) AS workspaces
           FROM t
           WHERE reason IS NOT NULL
           GROUP BY actor, src_ip, user_agent, reason
-          HAVING reason <> 'browser_ua_on_pat' OR count(*) >= 5
+        ),
+        -- A browser client string counts its PAT logins across all addresses: rotating addresses do not split the five
+        browser_total AS (
+          SELECT actor, user_agent, sum(events) AS events_all
+          FROM per_ip
+          WHERE reason = 'browser_ua_on_pat'
+          GROUP BY actor, user_agent
+        ),
+        findings AS (
+          SELECT p.event_time, p.actor,
+                 CASE WHEN p.actor RLIKE '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+                 p.src_ip, p.user_agent, p.reason, p.first_time,
+                 CASE WHEN p.reason = 'browser_ua_on_pat' THEN b.events_all ELSE p.events END AS events, p.workspaces
+          FROM per_ip AS p
+          LEFT JOIN browser_total AS b ON b.actor = p.actor AND b.user_agent = p.user_agent
+          WHERE p.reason <> 'browser_ua_on_pat' OR b.events_all >= 5
         )
         SELECT * FROM findings
     """
