@@ -15,7 +15,7 @@ table directly.
 | `tools/check_family_equivalence.py` | Runs each `cwdf_*` rule and its generated Genie function side by side, on the fixture and on real windows, and fails on any row only one returns (read-only) |
 | `tests/` | Rule checks (up to date with the detections, `IN_TIMERANGE` window, placeholders, MITRE, context keys) and `fixtures/`: synthetic audit rows with planted attacks and near misses for every family rule |
 | `tools/try_fixtures.py`, `tools/backtest.py` | Run a rule on its fixture (true positives), or over its last N runs on your real audit table (noise), read-only |
-| `tools/calibrate.py` | Measure each rule's alerts per week on your audit table over the last 14 days (one window per day, read-only). Writes `cwd_rule_scorecard` and proposes allow-list rows; see *Calibrate before you enable* |
+| `tools/calibrate.py` | Replay every scheduled run of each rule over your audit table (read-only), and measure its alerts per week. Writes `cwd_rule_scorecard` and proposes allow-list rows; see *Calibrate before you enable* |
 | [`demo/`](demo/README.md) | A self-contained demo on a synthetic audit table with a planted credential attack: stage and correlation rules, hunts, a dashboard and a Genie Agent (by Alex Ott) |
 
 ## Quick start
@@ -34,13 +34,12 @@ enable the ones your alert budget allows.
 
 ## Calibrate before you enable
 
-Noise depends on the environment, so measure it on yours. `calibrate.py` runs every rule over the last 14 UTC days of
-your audit table, one window per day, read-only (SELECT only), and writes one row per rule to
-`<catalog>.<schema>.cwd_rule_scorecard`:
+Noise depends on the environment, so measure it on yours. `calibrate.py` replays every rule over your audit table,
+read-only (SELECT only), and writes one row per rule to `<catalog>.<schema>.cwd_rule_scorecard`:
 
 ```bash
 uv run lakewatch/tools/calibrate.py --profile <ws-profile> --warehouse-id <warehouse-id> \
-  --catalog <lakewatch_catalog> --schema detection --dry-run          # print the SQL only
+  --catalog <lakewatch_catalog> --schema detection --dry-run          # print the DDL and SQL, connect to nothing
 uv run lakewatch/tools/calibrate.py --profile <ws-profile> --warehouse-id <warehouse-id> \
   --catalog <lakewatch_catalog> --schema detection --write            # run, and write the scorecard
 uv run lakewatch/deploy.py --profile <ws-profile> --catalog <lakewatch_catalog> --schema detection \
@@ -48,17 +47,30 @@ uv run lakewatch/deploy.py --profile <ws-profile> --catalog <lakewatch_catalog> 
 uv run lakewatch/deploy.py ... --enable --budget 24                   # enable only what fits 24 alerts a week
 ```
 
-- Alerts are counted as Lakewatch surfaces them: distinct rendered summaries per day (24-hour deduplication).
-- A window that fails or times out is **unknown**, never zero. It lowers the coverage, and a rule below 0.8 coverage is
-  skipped by `--budget` until a fresh calibration completes it.
-- `--budget N` enables rules in order: tier (once tiers are published), then impact High, Medium, Low, then the fewest
-  expected alerts, until the next rule would exceed N alerts a week.
-- When one principal or IP makes at least half of a rule's alerts, calibration **proposes** an allow-list row (90-day
-  expiry) into `cwd_allowlist_proposals`, and prints it. Nothing is added to the allow-list automatically: a person
-  reviews the proposal and copies it in.
-- `deploy.py --enable` warns about any rule without a calibration row.
+- **Replay, not a sample.** Every scheduled run in the period is replayed with Lakewatch's own window
+  (`schedule + extend_lookback`, 30 minutes in these rules), anchored at its run time. Anti-joins over earlier history
+  see what the run sees. Default period: 7 days for rules that run hourly (168 runs), 14 days for the rest. `--days`
+  overrides it. The statement count is printed first; above 200 statements the run needs `--yes`. `--concurrency`
+  (default 4) bounds the parallel statements.
+- **Alerts as Lakewatch counts them.** A rendered `output.summary` alerts once, then not again for
+  `deduplication_time_window` (24 hours, rolling). Alerts are grouped by UTC day of their run.
+- **Unknown is not zero.** A run that fails, times out, or returns no result is unknown. It lowers `coverage`, and a
+  day with an unknown run is left out of the statistics.
+- **Numbers.** The budget uses the median alerts per day times seven (`alerts_per_week`). The 90th percentile
+  (`alerts_per_week_p90`) is shown so a busy week is visible. The top source is the single noisiest principal or IP over
+  the whole period. Comma-joined principal or IP values are split first.
+- **Scorecard rows** record `run_at`, `method` (`exact`), days and runs planned and completed. The latest `run_at` per rule
+  is the current row.
+- **Allow-list proposals.** When one principal or IP makes at least half of a rule's alerts, calibration proposes an
+  allow-list row (90-day expiry) into `cwd_allowlist_proposals`, and prints it. Nothing is added to the allow-list
+  automatically: a person reviews the proposal and copies it in.
+- **Budget.** `--budget N` counts the rules already enabled in Lakewatch first, then enables rules in order (tier once
+  published, then impact, then fewest expected alerts) until the next would exceed N. Rules with coverage below 0.8 or
+  no scorecard row are skipped. A rule you disabled in Lakewatch stays disabled unless you add `--force-enable`.
+  `--budget` without `--enable` only prints the plan. `--enable` warns about every rule without a calibration row.
+- Requires Python 3.11 or later (`datetime.UTC`), like the rest of the tooling.
 
-**The limit:** calibration measures noise. It cannot prove the environment is clean. An attacker active during the 14
+**The limit:** calibration measures noise. It cannot prove the environment is clean. An attacker active during the measured
 days looks like normal traffic, so a quiet scorecard is not evidence of safety and nothing is suppressed by it.
 
 ## How the rules relate to the rest of the repository

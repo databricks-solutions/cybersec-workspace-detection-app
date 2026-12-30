@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # dependencies = ["databricks-sdk>=0.40", "pyyaml>=6"]
 # ///
 """Deploy the Lakewatch rules in lakewatch/rules/*.yaml to a Lakewatch environment.
@@ -8,7 +8,7 @@
         --schema detection --warehouse-id <id> [--run-as <sp-application-id>] \\
         [--enable | --disable] [--only NAME,...] [--prune | --prune-delete] [--dry-run] [--force] \\
         [--name-prefix test_] [--allowlist-table <catalog.schema.table>] \\
-        [--report] [--budget N] [--scorecard-table <catalog.schema.table>]
+        [--report] [--budget N [--force-enable]] [--scorecard-table <catalog.schema.table>]
 
 Each rule file is rendered ({{catalog}}, {{schema}}, {{warehouse_id}}, {{audit_table}}, {{allowlist_table}},
 {{runner_principal}}), checked with
@@ -37,11 +37,12 @@ the scorecard that --report and --budget read; see SETUP.md).
 
 - --report prints the calibration scorecard joined to the rules (severity, alerts per week, top source, coverage,
   measured_on). It only reads: no rule is created, updated or enabled, and the Lakewatch API is not called.
-- --budget N (alerts per week) chooses which rules --enable turns on: tier first (tier_of, once tiers ship),
-  then impact High > Medium > Low, then fewest expected alerts. Rules are taken in that order until the next one
-  would go over N. Rules with incomplete coverage (below 0.8) or no scorecard row are skipped, never enabled.
-  Rules outside the plan are left in their current state, so an analyst's own enablement is never reverted.
-  Without --enable, --budget only prints the plan.
+- --budget N (alerts per week, the median of each rule) chooses which rules --enable turns on. Rules already
+  enabled in Lakewatch count first, at their scorecard medians. Then rules are taken by tier (tier_of, once tiers
+  ship), impact High > Medium > Low, and fewest expected alerts, until the next would exceed N. Rules with incomplete
+  coverage (below 0.8) or no scorecard row are skipped, never enabled. A rule deployed and disabled in Lakewatch stays
+  disabled unless --force-enable. Rules outside the plan keep their current state, so an analyst's enablement is never
+  reverted. Without --enable, --budget only prints the plan: it makes no write.
 - --enable warns about every rule it turns on that has no calibration row.
 """
 from __future__ import annotations
@@ -51,6 +52,7 @@ import hashlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -137,14 +139,16 @@ def edited_outside(found: dict) -> bool:
 
 def run_sql(w, warehouse_id: str, statement: str) -> str | None:
     """Run one statement on the warehouse; return an error message, or None on success."""
-    from databricks.sdk.service.sql import StatementState
-
     res = w.statement_execution.execute_statement(statement=statement, warehouse_id=warehouse_id, wait_timeout="50s")
-    while res.status.state in (StatementState.PENDING, StatementState.RUNNING):
+    deadline = time.monotonic() + SELECT_TIMEOUT_S
+    while _state_name(res.status.state) in ("PENDING", "RUNNING"):
+        if time.monotonic() > deadline:
+            return f"timed out after {int(SELECT_TIMEOUT_S)} s"
+        time.sleep(POLL_S)
         res = w.statement_execution.get_statement(res.statement_id)
-    if res.status.state == StatementState.SUCCEEDED:
+    if _state_name(res.status.state) == "SUCCEEDED":
         return None
-    return res.status.error.message if res.status.error else str(res.status.state)
+    return res.status.error.message if res.status.error else _state_name(res.status.state)
 
 
 SCORECARD = "cwd_rule_scorecard"
@@ -153,6 +157,9 @@ TIER_RANK = {"A": 0, "B": 1, "C": 2, "D": 3}
 IMPACT_RANK = {"High": 0, "Medium": 1, "Low": 2}
 NUMERIC = {"coverage", "median_daily_alerts", "p90_daily_alerts", "alerts_per_week", "alerts_per_week_p90",
            "median_daily_raw_rows", "top_source_share"}
+INTS = {"days_planned", "days_completed", "runs_planned", "runs_completed"}
+SELECT_TIMEOUT_S = 300.0
+POLL_S = 2.0  # seconds between statement status checks (tests set this to 0)
 
 
 def tier_of(rule: dict) -> str | None:
@@ -169,56 +176,104 @@ def scorecard_from_rows(columns: list[str], rows: list[list]) -> dict[str, dict]
         for c in NUMERIC:
             if c in rec and rec[c] is not None:
                 rec[c] = float(rec[c])
-        if rec.get("days_completed") is not None:
-            rec["days_completed"] = int(rec["days_completed"])
+        for c in INTS:
+            if rec.get(c) is not None:
+                rec[c] = int(rec[c])
         out[rec["rule_name"]] = rec
     return out
 
 
 class Plan:
-    """What --budget would enable, skip and leave over. A plain class: the tests load this file by path."""
+    """What --budget would enable. A plain class: the tests load this file by path.
 
-    def __init__(self, enable: list[str], skipped: list[tuple[str, str]], over: list[str], used: float,
-                 budget: float):
+    live_load is the expected alerts per week of the rules already enabled in Lakewatch (their scorecard medians);
+    used is live_load plus the rules the plan would enable."""
+
+    def __init__(self, enable, skipped, over, used, budget, live_load=0.0, already=None, unknown_live=None,
+                 kept_disabled=None):
         self.enable, self.skipped, self.over, self.used, self.budget = enable, skipped, over, used, budget
+        self.live_load = live_load
+        self.already = already or []
+        self.unknown_live = unknown_live or []
+        self.kept_disabled = kept_disabled or []
 
 
-def plan_budget(rules: dict[str, dict], scorecard: dict[str, dict], budget: float, tier=tier_of) -> Plan:
-    """Choose the rules to enable within `budget` alerts per week. `rules` maps rule name to its YAML."""
-    skipped, cands = [], []
+def plan_budget(rules: dict[str, dict], scorecard: dict[str, dict], budget: float, tier=tier_of,
+                deployed: dict[str, bool] | None = None, force_enable: bool = False) -> Plan:
+    """Choose the rules to enable within `budget` alerts per week. `rules` maps rule name to its YAML.
+
+    `deployed` maps each rule already in Lakewatch to its enabled state. Rules already enabled count toward the
+    budget first (their scorecard median). A rule that is deployed and disabled stays disabled unless force_enable:
+    the analyst may have turned it off on purpose."""
+    deployed = deployed or {}
+    already = sorted(n for n, on in deployed.items() if on and n in rules)
+    live_load, unknown_live = 0.0, []
+    for n in already:
+        sc = scorecard.get(n) or {}
+        if sc.get("alerts_per_week") is None:
+            unknown_live.append(n)
+        else:
+            live_load += sc["alerts_per_week"]
+    skipped, cands, kept_disabled = [], [], []
     for name in sorted(rules):
         sc = scorecard.get(name)
+        if name in already:
+            continue
+        if name in deployed and not deployed[name] and not force_enable:
+            kept_disabled.append(name)
+            continue
         if sc is None:
             skipped.append((name, "no scorecard row (run calibrate.py)"))
         elif sc.get("coverage") is None or sc["coverage"] < MIN_COVERAGE:
             cov = sc.get("coverage")
             skipped.append((name, f"incomplete coverage ({'unknown' if cov is None else f'{cov:.0%}'})"))
         elif sc.get("alerts_per_week") is None:
-            skipped.append((name, "no completed windows"))
+            skipped.append((name, "no completed runs"))
         else:
             t = tier(rules[name])
             cands.append((TIER_RANK.get(t, len(TIER_RANK)),
                           IMPACT_RANK.get(rules[name].get("severity"), len(IMPACT_RANK)),
                           sc["alerts_per_week"], name))
     cands.sort()
-    enable, over, used = [], [], 0.0
+    enable, over, used = [], [], live_load
     for i, (_, _, per_week, name) in enumerate(cands):
         if used + per_week > budget:
             over = [c[3] for c in cands[i:]]
             break
         enable.append(name)
         used += per_week
-    return Plan(enable=enable, skipped=skipped, over=over, used=used, budget=budget)
+    return Plan(enable=enable, skipped=skipped, over=over, used=used, budget=budget, live_load=live_load,
+                already=already, unknown_live=unknown_live, kept_disabled=kept_disabled)
 
 
 def plan_lines(plan: Plan) -> list[str]:
-    lines = [f"Budget {plan.budget:g} alerts/week: {len(plan.enable)} rule(s) enabled, {plan.used:.1f} expected."]
+    lines = [f"Budget {plan.budget:g} alerts/week (median per rule). Already enabled: {len(plan.already)} rule(s), "
+             f"live load {plan.live_load:.1f}/week."]
+    if plan.unknown_live:
+        lines.append(f"  live    {len(plan.unknown_live)} enabled rule(s) have no calibration, so their load is "
+                     f"not counted: {', '.join(plan.unknown_live)}")
     lines += [f"  enable  {n}" for n in plan.enable]
+    lines.append(f"Total expected after enabling {len(plan.enable)} rule(s): {plan.used:.1f}/week.")
     lines += [f"  skip    {n}: {why}" for n, why in plan.skipped]
+    lines += [f"  kept    {n}: disabled in Lakewatch; left disabled (--force-enable re-enables it)"
+              for n in plan.kept_disabled]
     if plan.over:
         lines.append(f"  over    {len(plan.over)} rule(s) would exceed the budget; the first of them stops the plan: "
                      f"{plan.over[0]}")
     return lines
+
+
+def deployed_states(rules_list: list[dict], schema: str, prefix: str) -> dict[str, bool]:
+    """Enabled state of each rule of this repository already deployed, keyed by file name (prefix removed)."""
+    out = {}
+    for r in rules_list:
+        name = r.get("rule_name") or ""
+        if r.get("schema_name") != schema or not name.startswith(prefix):
+            continue
+        if (r.get("annotations") or {}).get("managed_by") not in (None, MANAGED_BY):
+            continue
+        out[name[len(prefix):]] = bool((r.get("schedule") or {}).get("enabled"))
+    return out
 
 
 def unscored(names: list[str], scorecard: dict[str, dict]) -> list[str]:
@@ -229,7 +284,8 @@ def report_lines(rules: dict[str, dict], scorecard: dict[str, dict]) -> list[str
     def fmt(x, spec=".1f"):
         return "—" if x is None else format(x, spec)
 
-    head = f"{'rule':52} {'impact':9} {'alerts/wk':>9} {'p90/wk':>8} {'top source':>14} {'coverage':>8}  measured_on"
+    head = (f"{'rule':52} {'impact':9} {'alerts/wk':>9} {'p90/wk':>8} {'top source':>14} {'coverage':>8}  "
+            f"measured_on  method")
     lines = [head]
     for name in sorted(rules):
         sc = scorecard.get(name)
@@ -242,30 +298,41 @@ def report_lines(rules: dict[str, dict], scorecard: dict[str, dict]) -> list[str
         cov = sc.get("coverage")
         lines.append(f"{name:52} {impact:9} {fmt(sc.get('alerts_per_week')):>9} "
                      f"{fmt(sc.get('alerts_per_week_p90')):>8} {top:>14} "
-                     f"{'—' if cov is None else f'{cov:.0%}':>8}  {sc.get('measured_on') or '—'}")
+                     f"{'—' if cov is None else f'{cov:.0%}':>8}  {sc.get('measured_on') or '—'}  "
+                     f"{sc.get('method') or '—'}")
     lines.append("Limit: calibration measures noise on this environment's own audit log. It cannot prove the "
                  "environment is clean, and nothing is suppressed by it.")
     return lines
 
 
-def select_rows(w, warehouse_id: str, statement: str) -> tuple[list[str], list[list]]:
-    """Run a read-only SELECT. Raises RuntimeError when the statement fails."""
-    from databricks.sdk.service.sql import StatementState
+def _state_name(state) -> str:
+    return str(getattr(state, "value", state))
 
+
+def select_rows(w, warehouse_id: str, statement: str) -> tuple[list[str], list[list]]:
+    """Run a read-only SELECT. Raises RuntimeError when it fails or does not finish within SELECT_TIMEOUT_S."""
     res = w.statement_execution.execute_statement(statement=statement, warehouse_id=warehouse_id, wait_timeout="50s")
-    while res.status.state in (StatementState.PENDING, StatementState.RUNNING):
+    deadline = time.monotonic() + SELECT_TIMEOUT_S
+    while _state_name(res.status.state) in ("PENDING", "RUNNING"):
+        if time.monotonic() > deadline:
+            try:
+                w.statement_execution.cancel_execution(res.statement_id)
+            except Exception:  # best effort
+                pass
+            raise RuntimeError(f"timed out after {int(SELECT_TIMEOUT_S)} s")
+        time.sleep(POLL_S)
         res = w.statement_execution.get_statement(res.statement_id)
-    if res.status.state != StatementState.SUCCEEDED:
-        raise RuntimeError(res.status.error.message if res.status.error else str(res.status.state))
+    if _state_name(res.status.state) != "SUCCEEDED":
+        raise RuntimeError(res.status.error.message if res.status.error else _state_name(res.status.state))
     cols = [c.name for c in res.manifest.schema.columns] if res.manifest and res.manifest.schema else []
     return cols, list(res.result.data_array or []) if res.result else []
 
 
 def load_scorecard(w, warehouse_id: str, table: str) -> dict[str, dict] | None:
-    """Latest calibration row per rule, or None when the scorecard table does not exist."""
+    """Latest calibration row per rule (by run_at), or None when the scorecard table does not exist."""
     if not w.tables.exists(table).table_exists:
         return None
-    sql = (f"SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY rule_name ORDER BY measured_on DESC) AS _rn "
+    sql = (f"SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY rule_name ORDER BY run_at DESC) AS _rn "
            f"FROM {quote_table(table)}) WHERE _rn = 1")
     cols, rows = select_rows(w, warehouse_id, sql)
     return scorecard_from_rows(cols, rows)
@@ -303,9 +370,13 @@ def main() -> int:
                     help="alerts per week the team can triage; with --enable, enable only the rules that fit")
     ap.add_argument("--scorecard-table", default="",
                     help="calibration scorecard (default <catalog>.<schema>.cwd_rule_scorecard)")
+    ap.add_argument("--force-enable", action="store_true",
+                    help="with --budget --enable, also enable rules that are deployed and disabled in Lakewatch")
     a = ap.parse_args()
     if a.budget is not None and (a.budget < 0 or a.disable):
         ap.error("--budget takes a number >= 0 and cannot be combined with --disable")
+    if a.force_enable and a.budget is None:
+        ap.error("--force-enable needs --budget")
 
     from databricks.sdk import WorkspaceClient
 
@@ -319,8 +390,14 @@ def main() -> int:
         print(f"unknown rule(s): {sorted(only - {p.stem for p in files})}", file=sys.stderr)
         return 2
     scorecard = None
-    if a.report or a.budget is not None or a.enable:
+    if a.report or a.budget is not None:
         scorecard = load_scorecard(w, a.warehouse_id, scorecard_name)
+    elif a.enable:
+        try:
+            scorecard = load_scorecard(w, a.warehouse_id, scorecard_name)
+        except Exception as ex:  # enabling still works without calibration; say so
+            print(f"warning   could not read the calibration scorecard ({str(ex)[:200]}); enabling without it",
+                  file=sys.stderr)
     if a.report:
         rules = {p.stem: yaml.safe_load(p.read_text()) for p in files}
         if scorecard is None:
@@ -329,12 +406,19 @@ def main() -> int:
             return 1
         print("\n".join(report_lines(rules, scorecard)))
         if a.budget is not None:
-            print("\n".join(plan_lines(plan_budget(rules, scorecard, a.budget, tier_of))))
+            deployed = deployed_states(list_rules(api, a.catalog), a.schema, a.name_prefix)  # read only
+            print("\n".join(plan_lines(plan_budget(rules, scorecard, a.budget, tier_of, deployed, a.force_enable))))
         return 0
+    existing_list = list_rules(api, a.catalog)
+    existing = {(r.get("schema_name"), r.get("rule_name")): r for r in existing_list}
     plan = None
     if a.budget is not None:
-        plan = plan_budget({p.stem: yaml.safe_load(p.read_text()) for p in files}, scorecard or {}, a.budget, tier_of)
+        rules = {p.stem: yaml.safe_load(p.read_text()) for p in files}
+        deployed = deployed_states(existing_list, a.schema, a.name_prefix)  # read only
+        plan = plan_budget(rules, scorecard or {}, a.budget, tier_of, deployed, a.force_enable)
         print("\n".join(plan_lines(plan)))
+        if not a.enable:
+            return 0  # the plan is all --budget does without --enable: nothing is created, updated or enabled
     if a.enable and plan is None:
         if scorecard is None:
             print(f"warning   no calibration scorecard at {scorecard_name}: enabling without calibration. "
@@ -342,7 +426,6 @@ def main() -> int:
         else:
             for name in unscored([p.stem for p in files], scorecard):
                 print(f"warning   {name}: no calibration row; enabling without calibration", file=sys.stderr)
-    existing = {(r.get("schema_name"), r.get("rule_name")): r for r in list_rules(api, a.catalog)}
     set_enabled = a.enable or a.disable
 
     def target_state(stem: str) -> bool | None:

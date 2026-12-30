@@ -5,7 +5,8 @@
 -- catalog (<catalog>.<schema>.cwd_rule_scorecard). It is not a detection: it answers
 -- "which detections should I enable first?" and "how noisy is X on our data?".
 --
--- Returns the latest calibration row per rule. Calibration measures noise only; it
+-- Returns the latest calibration row per rule (latest run_at).
+-- ${CATALOG} and ${SCHEMA} are filled in by genie-agent/deploy/install.py (--catalog/--schema) when the space is built. Calibration measures noise only; it
 -- cannot show that the environment is clean, and nothing here suppresses an alert.
 -- =============================================================================
 
@@ -30,8 +31,8 @@ RETURN
   SELECT rule_name, measured_on, days_completed, days_planned, coverage,
          alerts_per_week, alerts_per_week_p90, top_source_kind, top_source, top_source_share
   FROM (
-    SELECT s.*, row_number() OVER (PARTITION BY s.rule_name ORDER BY s.measured_on DESC) AS latest
-    FROM ${catalog}.${schema}.cwd_rule_scorecard AS s
+    SELECT s.*, row_number() OVER (PARTITION BY s.rule_name ORDER BY s.run_at DESC) AS latest
+    FROM ${CATALOG}.${SCHEMA}.cwd_rule_scorecard AS s
   ) AS ranked
   WHERE latest = 1
   ORDER BY alerts_per_week ASC NULLS LAST, rule_name
