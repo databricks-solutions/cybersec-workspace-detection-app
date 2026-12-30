@@ -284,8 +284,10 @@ fixes, and two (bulk notebook export, workspace downloads) add thresholds the pa
    uv run lakewatch/deploy.py --profile <ws-profile> --catalog <lakewatch_catalog> --schema detection \
      --warehouse-id <warehouse-id> --report
    ```
-   Calibration replays every scheduled run with Lakewatch's own window, read-only. It prints the statement count first
-   and asks for `--yes` above 200 statements. It measures noise: it cannot show the environment is clean, and it never
+   Calibration replays every scheduled run with Lakewatch's own window, read-only. Most rules run as one statement per
+   UTC day (`multirun`); seven stay per run (`exact`), and `--dry-run` shows which and why. It prints the statement
+   count first and asks for `--yes` above 200 statements (the default plan is about 1,300). Before a full run you can
+   check the method with `--verify` (one day, sampled runs; evidence, not proof). `--per-run` forces the per-run method. It measures noise: it cannot show the environment is clean, and it never
    suppresses anything. Proposed allow-list rows appear in `cwd_allowlist_proposals`; copy one into the allow-list only
    after a person has confirmed the activity is expected.
 5. Enable the rules you reviewed, in the UI (**Detection rules** → rule → *Rule active*), with

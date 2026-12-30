@@ -323,7 +323,7 @@ def test_empty_results_are_unknown_in_the_scorecard_write(fake_sdk):
     assert rc == 0
     inserts = [s for s in fake_sdk["client"].statement_execution.sql if s.startswith("INSERT INTO")]
     assert len(inserts) == 1 and "'cwda_access_token_deleted'" in inserts[0]
-    assert "'exact'" in inserts[0]
+    assert "'multirun'" in inserts[0]  # the default method for a rule the rewrite covers
 
 
 def test_write_skips_proposals_already_stored(fake_sdk, monkeypatch):
