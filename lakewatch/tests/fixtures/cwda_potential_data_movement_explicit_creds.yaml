@@ -1,0 +1,38 @@
+# Control-plane steps that attach an external destination with explicit credentials. Attack variants: a DBFS mount by an
+# admin; a storage credential created by an automation service principal; an external location repointed at another
+# bucket (update); a foreign catalog via a connection; a refused attempt (403, kept as a signal). Near misses: a
+# managed catalog with no connection; a table created in a governed schema; a read of an external location; an
+# allow-listed infrastructure-as-code principal mounting storage.
+rows:
+- {t: -30, service_name: dbfs, action_name: mount, email: admin@corp.example, ip: 192.0.2.10,
+   request_params: {mount_point: /mnt/exfil, encryption_type: none}}
+- {t: -40, service_name: accounts, action_name: createStorageCredential, email: aaaaaaaa-0000-4000-8000-000000000001,
+   ip: 203.0.113.40, user_agent: python-requests/2.32, request_params: {credential_name: sc-new, aws_iam_role: arn:aws:iam::000000000000:role/example}}
+- {t: -50, service_name: unityCatalog, action_name: updateExternalLocation, email: eng@corp.example, ip: 192.0.2.11,
+   request_params: {external_location_name: landing, url: 's3://example-bucket-2/landing'}}
+- {t: -60, service_name: unityCatalog, action_name: createCatalog, email: mallory@corp.example, ip: 203.0.113.41,
+   request_params: {name: partner_cat, connection_name: partner_conn}}
+- {t: -70, service_name: unityCatalog, action_name: createStorageCredential, email: mallory@corp.example, ip: 203.0.113.41,
+   status: 403, request_params: {credential_name: sc-probe}}
+- {t: -80, service_name: unityCatalog, action_name: createCatalog, email: data@corp.example, ip: 192.0.2.12,
+   request_params: {name: managed_cat}}
+- {t: -90, service_name: unityCatalog, action_name: createTable, email: data@corp.example, ip: 192.0.2.12,
+   request_params: {full_name: sales.gold.orders}}
+- {t: -100, service_name: unityCatalog, action_name: listExternalLocations, email: analyst@corp.example, ip: 192.0.2.14,
+   request_params: {}}
+- {t: -110, service_name: dbfs, action_name: mount, email: iac@corp.example, ip: 10.0.0.7,
+   request_params: {mount_point: /mnt/landing}}
+allowlist:
+- {rule: cwda_potential_data_movement_explicit_creds, principal: iac@corp.example}
+expect:
+  hits:
+  - {actor: admin@corp.example, action: mount}
+  - {actor: aaaaaaaa-0000-4000-8000-000000000001, action: createStorageCredential, status_code: '200'}
+  - {actor: eng@corp.example, action: updateExternalLocation}
+  - {actor: mallory@corp.example, action: createCatalog, status_code: '200'}
+  - {actor: mallory@corp.example, action: createStorageCredential, status_code: '403'}
+  misses:
+  - {actor: data@corp.example, action: createCatalog}
+  - {action: createTable}
+  - {action: listExternalLocations}
+  - {actor: iac@corp.example}

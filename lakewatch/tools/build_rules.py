@@ -104,6 +104,15 @@ SPECS: dict[str, dict] = {
     "configuration_changes_account_level": dict(
         nb="event-based/configuration_changes_account_level", fn="detect_config_changes_account_level",
         kind="event", summary="{action} {setting_type} by {actor} ({severity})"),
+    # ---- shortlisted detections with a Genie function (sso: already in the agent template; metastore: an admin-grant
+    # function alongside the account and workspace ones)
+    "sso_config_changed": dict(nb="event-based/sso_config_changed", fn="detect_sso_config_changed", kind="event",
+                               summary="SSO configuration {action} by {actor}"),
+    "metastore_admin_privilege_granted": dict(
+        nb="event-based/metastore_admin_privilege_granted", fn="detect_metastore_admin_granted", kind="event",
+        summary="Metastore admin privilege granted by {actor} ({grant_path})"),
+    "trufflehog_scan_detected": dict(nb="event-based/trufflehog_scan_detected", fn="detect_trufflehog_scan_detected",
+                                     kind="event", summary="TruffleHog scan run by {actor}"),
     # ---- volume functions with a rule threshold
     "bulk_notebook_export": dict(nb="behavioral/bulk_notebook_export", fn="detect_bulk_notebook_export",
                                  kind="agg", summary="Workspace downloads above baseline by {actor}"),

@@ -77,6 +77,7 @@ to turn off); two add thresholds.
 | `cwda_configuration_changes_high_priority` | High | 1h | T1484 | `base/detections/event-based/configuration_changes_high_priority.py` |
 | `cwda_encoded_command_execution` | High | 1h | T1027, T1059 | `base/detections/behavioral/encoded_command_execution.py` |
 | `cwda_group_created_or_member_added` | Medium | 1h | — | `base/detections/behavioral/principal_added_to_group.py` |
+| `cwda_metastore_admin_privilege_granted` | High | 1h | T1098 | `base/detections/event-based/metastore_admin_privilege_granted.py` |
 | `cwda_ingress_control_weakened` | High | 1h | T1562, T1098 | `base/detections/event-based/ingress_control_weakened.py` |
 | `cwda_non_sso_login_detected` | High | 1h | — | `base/detections/behavioral/non_sso_login_detected.py` |
 | `cwda_potential_data_movement_explicit_creds` | High | 1h | T1537 | `base/detections/behavioral/potential_data_movement_explicit_creds.py` |
@@ -87,7 +88,9 @@ to turn off); two add thresholds.
 | `cwda_session_hijacking_multi_device` | High | 24h | — | `base/detections/behavioral/session_hijacking_multi_device.py` |
 | `cwda_session_hijacking_session_count` | High | 24h | — | `base/detections/behavioral/session_hijacking_session_count.py` |
 | `cwda_spike_in_table_admin_activity` | High | 24h | — | `base/detections/behavioral/spike_in_table_admin_activity.py` |
+| `cwda_sso_config_changed` | High | 1h | — | `base/detections/event-based/sso_config_changed.py` |
 | `cwda_token_scanning_activity` | High | 24h | — | `base/detections/behavioral/token_scanning_activity.py` |
+| `cwda_trufflehog_scan_detected` | High | 1h | T1526 | `base/detections/event-based/trufflehog_scan_detected.py` |
 | `cwda_user_account_created` | Medium | 1h | T1078, T1098 | `base/detections/behavioral/user_account_created.py` |
 | `cwda_user_password_changed` | Medium | 1h | — | `base/detections/behavioral/user_password_changed.py` |
 | `cwda_verbose_audit_logging_disabled` | High | 1h | — | `base/detections/event-based/verbose_audit_logging_disabled.py` |

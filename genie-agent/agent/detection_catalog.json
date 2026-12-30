@@ -1008,8 +1008,8 @@
       "sql_function_name": "detect_metastore_admin_privilege_granted",
       "source_notebook": "base/detections/event-based/metastore_admin_privilege_granted.py",
       "category": "event-based",
-      "description": "Detects when metastore ownership is changed or when users/SPNs are added to designated metastore admin groups.",
-      "objective": "Identify metastore admin privilege grants through metastore ownership changes (updateMetastore with owner field) or by adding specific users/SPNs/nested groups to monitored metastore admin groups. Uses a configurable widget to specify known metastore admin group names (comma-separated). Metastore admin is a high-level Unity Catalog privilege that grants complete control over managing catalogs, schemas, tables, views, and all data access permissions. Unauthorized grants could indicate privilege escalation attempts, insider threats, or compromised accounts attempting to establish persistence and gain unauthorized data access.",
+      "description": "Detects when metastore ownership is changed (updateMetastore with an owner set).",
+      "objective": "Identify metastore ownership changes (updateMetastore with an owner set), which hand complete Unity Catalog control of the metastore to a new owner. The rule reports direct ownership changes only: no metastore admin group names are configured in the rule, so group membership adds are not reported. To also catch them, set the admin group list in the notebook (metastore_admin_groups) and in the agent. Unauthorized ownership changes can indicate privilege escalation or persistence.",
       "severity": "high",
       "consequence": "privilege_grant",
       "impact": "High",
@@ -1121,8 +1121,8 @@
       "sql_function_name": "detect_trufflehog_scan_detected",
       "source_notebook": "base/detections/event-based/trufflehog_scan_detected.py",
       "category": "event-based",
-      "description": "Detects when TruffleHog scanning tool is used, indicating potential credential scanning activity and likely credential leakage.",
-      "objective": "Identify when TruffleHog scanning tool is used in the environment, which typically indicates an attacker is scanning for hardcoded credentials, API keys, or other secrets. This is a high-fidelity indicator of credential scanning activity and potential credential compromise.",
+      "description": "Detects when the TruffleHog scanning tool is used, indicating credential scanning activity.",
+      "objective": "Identify when the TruffleHog scanner runs, which means someone is searching for hardcoded credentials, API keys or other secrets. The user agent is set by the client, so any client can send it. Treat a hit as a signal to confirm who ran the scan and whether it was sanctioned, not as proof of an attack.",
       "severity": "high",
       "consequence": "credential_exposure",
       "impact": "High",
@@ -1131,7 +1131,7 @@
         "MITRE.TA0007.Discovery",
         "MITRE.T1526.Cloud_Service_Discovery"
       ],
-      "false_positives": "Low -- TruffleHog is a specific security scanning tool with a distinctive user agent string. False positives are unlikely unless there are legitimate security testing activities.",
+      "false_positives": "Sanctioned scans by an internal security team, and developers who run TruffleHog on their own repositories. Allow-list the sanctioned scanner principal.",
       "source_tables": [
         "system.access.audit"
       ],

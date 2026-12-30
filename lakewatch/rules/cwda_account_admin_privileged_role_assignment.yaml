@@ -41,6 +41,7 @@ batch:
             a.user_identity.email AS actor,
             COALESCE(a.request_params['targetUserName'],
                      a.request_params['target_user_name'],
+                     a.request_params['principal'],
                      a.request_params['principals']) AS target,
             COALESCE(a.request_params['targetGroupName'], a.request_params['target_group_name']) AS target_group,
             a.source_ip_address AS source_ip,
@@ -53,14 +54,14 @@ batch:
               a.action_name IN ('setAccountAdmin', 'changeAccountOwner')
               OR (
                 a.action_name IN ('addPrincipalToGroup', 'addPrincipalsToGroup')
-                AND '' IS NOT NULL AND trim('') <> ''
+                AND 'admins' IS NOT NULL AND trim('admins') <> ''
                 -- array_contains over a split, NOT `IN (SELECT explode(...))`. The
                 -- subquery form creates fine on a SQL warehouse but FAILS inside a UDF
                 -- body on DBR (notebook/spark.sql), so the notebook installer could not
                 -- create these three functions while the CLI installer could. Verified
                 -- live 2026-08-27. Keep this form -- it works on both.
                 AND array_contains(
-                      transform(split('', ','), x -> trim(x)),
+                      transform(split('admins', ','), x -> trim(x)),
                       COALESCE(a.request_params['targetGroupName'],
                                a.request_params['target_group_name']))
               )

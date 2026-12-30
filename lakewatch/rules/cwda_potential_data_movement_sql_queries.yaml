@@ -39,8 +39,15 @@ batch:
             q.statement_text AS statement_text
           FROM system.query.history AS q
           WHERE IN_TIMERANGE(q.start_time)
-            AND upper(q.statement_text) LIKE '%COPY INTO%'
-            AND upper(q.statement_text) LIKE '%CREDENTIALS%'
+            -- Whitespace is collapsed first, so a statement split across lines or padded with spaces still matches.
+            -- Inline key material only: WITH (CREDENTIAL (temporary_credential_options)) or ENCRYPTION (MASTER_KEY = ...).
+            -- A governed Unity Catalog credential (WITH (CREDENTIAL my_uc_cred)) has no parenthesised options and is not matched.
+            AND upper(regexp_replace(q.statement_text, '\\s+', ' ')) LIKE '%COPY INTO%'
+            AND (upper(regexp_replace(q.statement_text, '\\s+', ' ')) RLIKE 'CREDENTIAL\\s*\\('
+                 OR upper(regexp_replace(q.statement_text, '\\s+', ' ')) RLIKE 'ENCRYPTION\\s*\\(')
+            -- The rule runs its own SQL (its text contains the marker) as the runner, so that run is excluded. A marker from
+            -- any other identity does not hide a statement: '{{runner_principal}}' is the analyst, or the notebook runner.
+            AND NOT (q.executed_by = '{{runner_principal}}' AND lower(q.statement_text) LIKE '%copy_into_self_check%')
       )
       -- Allow-list: drop findings that match a row in the allow-list table (tune there, not here)
       SELECT f.* FROM findings AS f

@@ -102,6 +102,9 @@ RETURN
 -- The indirect path needs the customer's own admin group names, which this
 -- function cannot know, so `admin_groups` is a PARAMETER -- a comma-separated
 -- list. Empty (the default use) returns direct grants only.
+-- The Lakewatch rule and the agent pass 'admins'. Membership adds match that exact name, which is intentionally narrower
+-- than the notebook's unconfigured (?i)admin fallback. An IdP or SCIM sync that adds users to 'admins' fires on every
+-- sync, so allow-list the sync principal in the allow-list table.
 --
 -- Verified live: setAccountAdmin occurs (5 events), addPrincipalsToGroup occurs
 -- (1). Both paths have real data in the reference account.
@@ -134,6 +137,7 @@ RETURN
     a.user_identity.email,
     COALESCE(a.request_params['targetUserName'],
              a.request_params['target_user_name'],
+             a.request_params['principal'],
              a.request_params['principals']),
     COALESCE(a.request_params['targetGroupName'], a.request_params['target_group_name']),
     a.source_ip_address,
@@ -219,7 +223,10 @@ RETURN
 
 -- --------------------------------------------------------------------------
 -- Workspace admin granted. Port of
--- event-based/workspace_admin_privileged_role_assignment.py.
+-- The Lakewatch rule and the agent pass 'admins' (the system group). Membership adds match that exact name: narrower than
+-- the (?i)admin fallback, by intent. An IdP or SCIM sync adding to 'admins' fires on every sync: allow-list that principal.
+-- event-based/workspace_admin_privileged_role_assignment.py. Direct grants are setAdmin and addAdmin, as in the notebook:
+-- removeAdmin is a revocation, not a grant, and is not returned.
 -- --------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_workspace_admin_granted(
   start_time   TIMESTAMP COMMENT 'Start of the search window (inclusive)',
@@ -243,11 +250,12 @@ COMMENT 'Workspace administrator privilege granted, directly (setAdmin) or by ad
 RETURN
   SELECT
     a.event_time,
-    CASE WHEN a.action_name IN ('setAdmin','removeAdmin') THEN 'DIRECT' ELSE 'VIA_GROUP' END,
+    CASE WHEN a.action_name IN ('setAdmin','addAdmin') THEN 'DIRECT' ELSE 'VIA_GROUP' END,
     a.action_name,
     CASE WHEN a.response.status_code = 200 THEN 'Success' ELSE 'Failure' END,
     a.user_identity.email,
-    COALESCE(a.request_params['targetUserName'], a.request_params['target_user_name']),
+    COALESCE(a.request_params['targetUserName'], a.request_params['target_user_name'],
+             a.request_params['principal']),
     COALESCE(a.request_params['targetGroupName'], a.request_params['target_group_name']),
     CAST(a.workspace_id AS STRING),
     a.source_ip_address,
@@ -256,7 +264,7 @@ RETURN
   FROM system.access.audit AS a
   WHERE a.event_time BETWEEN start_time AND end_time
     AND (
-      a.action_name IN ('setAdmin', 'removeAdmin')
+      a.action_name IN ('setAdmin', 'addAdmin')
       OR (
         a.service_name = 'accounts'
         AND a.action_name IN ('addPrincipalToGroup', 'addPrincipalsToGroup')
@@ -654,6 +662,9 @@ RETURN
       lower(a.action_name) LIKE '%sso%'
       OR lower(a.action_name) LIKE '%samlconfig%'
       OR lower(a.action_name) LIKE '%identityprovider%'
+      -- The notebook keys on the ssoConfigBackend service; the action names there are not all 'sso'-like
+      -- (update, delete), so match the service too. Reads (get, list) are not changes and stay out.
+      OR (a.service_name = 'ssoConfigBackend' AND a.action_name IN ('create', 'update', 'delete'))
       OR (a.action_name = 'workspaceConfEdit'
           AND lower(COALESCE(a.request_params['workspaceConfKeys'], '')) LIKE '%sso%')
     );
