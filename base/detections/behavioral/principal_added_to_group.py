@@ -20,7 +20,8 @@
 # MAGIC       escalation or role provisioning, which may signal insider misuse or preparatory
 # MAGIC       steps in a broader attack.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

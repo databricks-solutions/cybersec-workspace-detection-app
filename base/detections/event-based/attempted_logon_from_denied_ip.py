@@ -21,7 +21,8 @@
 # MAGIC       service agents and telemetry paths, which may indicate unauthorized scanning
 # MAGIC       activity, policy testing, or brute-force attempts from untrusted networks.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: access_attempt
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

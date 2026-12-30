@@ -240,3 +240,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/event-based/ingress_control_weakened.py
   source_function: detect_ingress_control_weakened
+  consequence: control_weakened

@@ -107,7 +107,11 @@ Detections live in `base/detections/{event-based,behavioral}/` as notebooks with
 
 Fill in honestly:
 
-- `severity` / `fidelity` — a triage hint, not a verdict
+- `consequence` — what an attacker gains if a hit is real: one class from
+  `lakewatch/impact_classes.yaml`. `severity` must equal that class's impact
+  (`lakewatch/tests/test_impact.py` checks it); to change how severe a kind of
+  activity is, change the class's impact in that table, in its own PR
+- `fidelity` — a triage hint, not a verdict
 - `taxonomy` — MITRE technique(s)
 - `false_positives` — what will legitimately fire this. Every detection has some;
   naming them is what makes it usable

@@ -5,7 +5,7 @@ schema_name: '{{schema}}'
 rule_name: cwda_potential_data_movement_workspace_downloads
 description: Detects downloads from the workspace including exports, large query results, file downloads, and model
   artifacts that could indicate data exfiltration attempts.
-severity: Medium
+severity: High
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify potentially suspicious download activities that could indicate data exfiltration attempts. This
@@ -172,3 +172,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/potential_data_movement_workspace_downloads.py
   source_function: detect_data_movement_downloads
+  consequence: data_exfiltration

@@ -36,6 +36,7 @@
 # MAGIC       developer testing of encoding functions, or hex literals in data migration scripts.
 # MAGIC       Review STATEMENT_TEXT for context before escalating.
 # MAGIC     severity: high
+# MAGIC     consequence: code_execution
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

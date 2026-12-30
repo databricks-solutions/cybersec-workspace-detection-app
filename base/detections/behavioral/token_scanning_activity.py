@@ -24,7 +24,8 @@
 # MAGIC       attempt, whereas a genuine connection (auth'd) will have potentially 100's of
 # MAGIC       entries)
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: credential_use
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

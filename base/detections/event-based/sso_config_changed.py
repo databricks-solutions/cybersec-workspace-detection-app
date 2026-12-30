@@ -21,7 +21,8 @@
 # MAGIC       provider tampering, which could allow attackers to redirect authentication flows
 # MAGIC       or weaken enterprise access controls.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: control_weakened
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

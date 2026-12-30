@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_group_created_or_member_added
 description: Detects the addition of a user or service principal to a group.
-severity: Low
+severity: Medium
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Monitor group membership assignments to detect unauthorized privilege escalation or role provisioning,
@@ -77,3 +77,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/principal_added_to_group.py
   source_function: detect_group_changes
+  consequence: identity_change

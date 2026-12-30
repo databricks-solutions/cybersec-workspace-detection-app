@@ -43,3 +43,4 @@ output:
 annotations:
   source: cybersec-workspace-detection-app
   family: external_sql_result_download
+  consequence: data_exfiltration

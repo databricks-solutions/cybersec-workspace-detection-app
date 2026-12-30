@@ -32,6 +32,7 @@
 # MAGIC     false_positives: Legitimate administrative actions by authorized workspace admins
 # MAGIC       during normal user provisioning, role changes, or organizational restructuring.
 # MAGIC     severity: high
+# MAGIC     consequence: privilege_grant
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

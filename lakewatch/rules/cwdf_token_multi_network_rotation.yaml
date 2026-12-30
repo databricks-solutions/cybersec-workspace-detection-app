@@ -3,7 +3,7 @@ schema_name: '{{schema}}'
 rule_name: cwdf_token_multi_network_rotation
 description: One PAT or service principal credential authenticates from many networks in one run -- at least 10
   public networks (IPv4 /24s or IPv6 /64s), or at least 3 networks new for that credential.
-severity: Medium
+severity: High
 category: Behavioral
 fidelity: FIDELITY_MEDIUM
 objective: >-
@@ -136,3 +136,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: token_multi_network_rotation
+  consequence: credential_use

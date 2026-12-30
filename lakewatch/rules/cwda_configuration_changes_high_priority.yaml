@@ -5,7 +5,7 @@ schema_name: '{{schema}}'
 rule_name: cwda_configuration_changes_high_priority
 description: Detects high-priority configuration changes including verbose audit logging modifications, IP access
   list changes, and customer-approved workspace login configuration updates that could impact security posture.
-severity: Medium
+severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Monitor critical configuration changes that could weaken security controls, modify access policies, or
@@ -102,3 +102,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/event-based/configuration_changes_high_priority.py
   source_function: detect_config_changes_high_priority
+  consequence: control_weakened

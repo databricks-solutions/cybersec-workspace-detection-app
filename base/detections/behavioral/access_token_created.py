@@ -27,6 +27,7 @@
 # MAGIC       access attempts.'
 # MAGIC     false_positives: unknown
 # MAGIC     severity: high
+# MAGIC     consequence: credential_exposure
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

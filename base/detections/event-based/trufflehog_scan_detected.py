@@ -25,6 +25,7 @@
 # MAGIC       a distinctive user agent string. False positives are unlikely unless there
 # MAGIC       are legitimate security testing activities.
 # MAGIC     severity: high
+# MAGIC     consequence: credential_exposure
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.TA0007.Discovery
 # MAGIC     - MITRE.T1526.Cloud_Service_Discovery

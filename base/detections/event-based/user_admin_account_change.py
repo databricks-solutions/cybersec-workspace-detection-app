@@ -28,7 +28,8 @@
 # MAGIC     fidelity: low
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: normal admin activity that should generally be reviewed.
-# MAGIC     severity: medium
+# MAGIC     severity: high
+# MAGIC     consequence: privilege_grant
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

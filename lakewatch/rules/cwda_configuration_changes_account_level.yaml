@@ -5,7 +5,7 @@ schema_name: '{{schema}}'
 rule_name: cwda_configuration_changes_account_level
 description: Detects when users modify account-level settings, which could indicate privilege escalation attempts
   or unauthorized administrative changes to tenant-wide configurations.
-severity: Low
+severity: Medium
 category: Static Signature
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify potentially suspicious account-level configuration changes that could affect the entire Databricks
@@ -77,3 +77,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/event-based/configuration_changes_account_level.py
   source_function: detect_config_changes_account_level
+  consequence: configuration_change

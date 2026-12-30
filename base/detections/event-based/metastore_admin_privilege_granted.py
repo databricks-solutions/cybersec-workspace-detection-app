@@ -32,6 +32,7 @@
 # MAGIC       metastore admins during normal user provisioning, role changes, or data
 # MAGIC       governance restructuring.
 # MAGIC     severity: high
+# MAGIC     consequence: privilege_grant
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

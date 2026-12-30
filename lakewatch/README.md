@@ -45,6 +45,25 @@ the rule's query without the allow-list step, over `window_start` / `window_end`
 `window_start`, so a window as long as one run returns the rule's own rows (`tools/check_family_equivalence.py`
 checks this). The test fails until the generated files match the rules.
 
+### Severity
+
+No rule or notebook sets its own rule severity (a few rules also emit a per-row severity column, a triage hint
+within one rule's results). Each declares a **consequence class**, what an attacker gains if a
+hit is real (`annotations.consequence` in a `cwdf_*` rule, `consequence` in a notebook's `dscc` header), and
+the severity is that class's impact in [`impact_classes.yaml`](impact_classes.yaml):
+
+| Class | Impact | | Class | Impact |
+|-------|--------|-|-------|--------|
+| `code_execution` | High | | `identity_change` | Medium |
+| `credential_use` | High | | `configuration_change` | Medium |
+| `credential_exposure` | High | | `access_attempt` | Medium |
+| `privilege_grant` | High | | `reconnaissance` | Medium |
+| `data_exfiltration` | High | | `hygiene` | Low |
+| `control_weakened` | High | | | |
+
+To change how severe a kind of activity is, change its impact in the table; every detection in the class
+follows. `tests/test_impact.py` fails when a rule or notebook carries any other severity.
+
 The rules complement the Lakewatch Content library's *Databricks Audit Intelligence* pack. Sixteen cover detections
 the pack does not have; four replace pack rules that share a bug fixed here (SETUP.md step 9 lists which pack rules
 to turn off); two add thresholds.
@@ -54,24 +73,24 @@ to turn off); two add thresholds.
 | `cwda_access_token_deleted` | Low | 1h | — | `base/detections/behavioral/access_token_deleted.py` |
 | `cwda_account_admin_privileged_role_assignment` | High | 1h | T1098 | `base/detections/event-based/account_admin_privileged_role_assignment.py` |
 | `cwda_bulk_notebook_export` | High | 24h | T1567 | `base/detections/behavioral/bulk_notebook_export.py` |
-| `cwda_configuration_changes_account_level` | Low | 1h | T1484 | `base/detections/event-based/configuration_changes_account_level.py` |
-| `cwda_configuration_changes_high_priority` | Medium | 1h | T1484 | `base/detections/event-based/configuration_changes_high_priority.py` |
+| `cwda_configuration_changes_account_level` | Medium | 1h | T1484 | `base/detections/event-based/configuration_changes_account_level.py` |
+| `cwda_configuration_changes_high_priority` | High | 1h | T1484 | `base/detections/event-based/configuration_changes_high_priority.py` |
 | `cwda_encoded_command_execution` | High | 1h | T1027, T1059 | `base/detections/behavioral/encoded_command_execution.py` |
-| `cwda_group_created_or_member_added` | Low | 1h | — | `base/detections/behavioral/principal_added_to_group.py` |
+| `cwda_group_created_or_member_added` | Medium | 1h | — | `base/detections/behavioral/principal_added_to_group.py` |
 | `cwda_ingress_control_weakened` | High | 1h | T1562, T1098 | `base/detections/event-based/ingress_control_weakened.py` |
-| `cwda_non_sso_login_detected` | Low | 1h | — | `base/detections/behavioral/non_sso_login_detected.py` |
+| `cwda_non_sso_login_detected` | High | 1h | — | `base/detections/behavioral/non_sso_login_detected.py` |
 | `cwda_potential_data_movement_explicit_creds` | High | 1h | T1537 | `base/detections/behavioral/potential_data_movement_explicit_creds.py` |
 | `cwda_potential_data_movement_sql_queries` | High | 1h | T1537 | `base/detections/behavioral/potential_data_movement_sql_queries.py` |
-| `cwda_potential_data_movement_workspace_downloads` | Medium | 24h | T1567 | `base/detections/behavioral/potential_data_movement_workspace_downloads.py` |
+| `cwda_potential_data_movement_workspace_downloads` | High | 24h | T1567 | `base/detections/behavioral/potential_data_movement_workspace_downloads.py` |
 | `cwda_secret_scanning_activity` | High | 24h | T1526 | `base/detections/behavioral/secret_scanning_activity.py` |
-| `cwda_session_hijacking_frequent_logins` | Low | 24h | — | `base/detections/behavioral/session_hijacking_frequent_logins.py` |
-| `cwda_session_hijacking_multi_device` | Low | 24h | — | `base/detections/behavioral/session_hijacking_multi_device.py` |
-| `cwda_session_hijacking_session_count` | Low | 24h | — | `base/detections/behavioral/session_hijacking_session_count.py` |
-| `cwda_spike_in_table_admin_activity` | Low | 24h | — | `base/detections/behavioral/spike_in_table_admin_activity.py` |
-| `cwda_token_scanning_activity` | Low | 24h | — | `base/detections/behavioral/token_scanning_activity.py` |
-| `cwda_user_account_created` | High | 1h | T1078, T1098 | `base/detections/behavioral/user_account_created.py` |
-| `cwda_user_password_changed` | Low | 1h | — | `base/detections/behavioral/user_password_changed.py` |
-| `cwda_verbose_audit_logging_disabled` | Low | 1h | — | `base/detections/event-based/verbose_audit_logging_disabled.py` |
+| `cwda_session_hijacking_frequent_logins` | High | 24h | — | `base/detections/behavioral/session_hijacking_frequent_logins.py` |
+| `cwda_session_hijacking_multi_device` | High | 24h | — | `base/detections/behavioral/session_hijacking_multi_device.py` |
+| `cwda_session_hijacking_session_count` | High | 24h | — | `base/detections/behavioral/session_hijacking_session_count.py` |
+| `cwda_spike_in_table_admin_activity` | High | 24h | — | `base/detections/behavioral/spike_in_table_admin_activity.py` |
+| `cwda_token_scanning_activity` | High | 24h | — | `base/detections/behavioral/token_scanning_activity.py` |
+| `cwda_user_account_created` | Medium | 1h | T1078, T1098 | `base/detections/behavioral/user_account_created.py` |
+| `cwda_user_password_changed` | Medium | 1h | — | `base/detections/behavioral/user_password_changed.py` |
+| `cwda_verbose_audit_logging_disabled` | High | 1h | — | `base/detections/event-based/verbose_audit_logging_disabled.py` |
 | `cwda_workspace_admin_privileged_role_assignment` | High | 1h | T1098 | `base/detections/event-based/workspace_admin_privileged_role_assignment.py` |
 
 ## Attack-family rules (`cwdf_*`)
@@ -93,16 +112,16 @@ and `uv run lakewatch/tools/backtest.py` to see what they would return on your d
 | `cwdf_credential_pivot_same_source` | High | 1h | T1550, T1552 | A credential is first used from the IP that just harvested secrets or credential files, or the IP that used a revoked token switches to another credential (or the revoked token still works). |
 | `cwdf_denied_privileged_action_burst` | Medium | 1h | T1069, T1098 | A burst of refused privileged or data actions by one principal. |
 | `cwdf_discovery_breadth_or_novel_actions` | Medium | 1h | T1526, T1619 | One principal suddenly surveys many surfaces. |
-| `cwdf_dormant_credential_reactivation` | Medium | 24h | T1078 | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
-| `cwdf_identity_provisioning_anomaly` | High | 1h | T1098, T1136 | An identity is provisioned or elevated outside the normal path. |
+| `cwdf_dormant_credential_reactivation` | High | 24h | T1078 | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
+| `cwdf_identity_provisioning_anomaly` | Medium | 1h | T1098, T1136 | An identity is provisioned or elevated outside the normal path. |
 | `cwdf_offensive_code_in_commands` | High | 1h | T1059, T1552 | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
 | `cwdf_one_new_ip_many_principals` | High | 1h | T1078, T1110 | A public /24 with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. |
-| `cwdf_refused_auth_spray` | High | 1h | T1078, T1110 | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
+| `cwdf_refused_auth_spray` | Medium | 1h | T1078, T1110 | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
 | `cwdf_secret_bulk_read_burst` | High | 1h | T1552, T1555 | A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute. |
 | `cwdf_secret_scope_enumeration` | Medium | 1h | T1526, T1555 | Secret scope enumeration. |
 | `cwdf_staged_code_one_time_run` | High | 1h | T1070, T1651 | Code staged and run once from a new source. |
-| `cwdf_suspicious_client_user_agent` | Medium | 1h | T1550, T1595 | A client user agent that does not belong on the credential. |
-| `cwdf_token_multi_network_rotation` | Medium | 1h | T1090, T1550 | One PAT or service principal credential authenticates from many networks in one run. |
+| `cwdf_suspicious_client_user_agent` | High | 1h | T1550, T1595 | A client user agent that does not belong on the credential. |
+| `cwdf_token_multi_network_rotation` | High | 1h | T1090, T1550 | One PAT or service principal credential authenticates from many networks in one run. |
 | `cwdf_workspace_export_burst` | High | 1h | T1213, T1552, T1567 | Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported. |
 
 Family 22 (SQL result files downloaded from root storage by an unknown IP) needs your cloud storage access

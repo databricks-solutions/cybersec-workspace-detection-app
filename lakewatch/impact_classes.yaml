@@ -1,0 +1,77 @@
+# Consequence classes: what an attacker gains when a detection's finding is a true positive.
+#
+# Each detection declares one class (a Lakewatch rule in annotations.consequence, a notebook in its dscc
+# header as detection.consequence). Its severity is read from this table and is never set per detection:
+# lakewatch/tests/test_impact.py fails when a rule or notebook carries a severity that differs from its
+# class. To change how severe a kind of activity is, change the impact here; every detection in the class
+# follows on the next build.
+#
+# The four descriptive fields say why a class has its impact. They are documentation, read by people and by
+# the Genie Agent; only `impact` feeds the build.
+classes:
+  code_execution:
+    stage: Execution
+    reaches: compute, and the cloud role or instance profile behind it
+    privilege: the user's, up to the compute's cloud role
+    blast_radius: account and the attached cloud resources
+    impact: High
+  credential_use:
+    stage: Initial access
+    reaches: whatever a stolen or replayed credential can do
+    privilege: the credential's own
+    blast_radius: workspace or account
+    impact: High
+  credential_exposure:
+    stage: Credential access
+    reaches: secrets, tokens and keys that open other systems
+    privilege: whatever the exposed secret unlocks
+    blast_radius: workspace and beyond
+    impact: High
+  privilege_grant:
+    stage: Privilege escalation
+    reaches: admin rights, data permissions
+    privilege: admin
+    blast_radius: workspace, metastore or account
+    impact: High
+  data_exfiltration:
+    stage: Collection and exfiltration
+    reaches: notebooks, tables, files and query results
+    privilege: the user's
+    blast_radius: the data the principal can read
+    impact: High
+  control_weakened:
+    stage: Defense evasion
+    reaches: network, audit and authentication controls
+    privilege: admin
+    blast_radius: workspace or account
+    impact: High
+  identity_change:
+    stage: Persistence
+    reaches: users, groups, service principals and their authentication factors
+    privilege: admin
+    blast_radius: account
+    impact: Medium
+  configuration_change:
+    stage: Defense evasion (possible)
+    reaches: security-relevant settings, change direction not known
+    privilege: admin
+    blast_radius: workspace or account
+    impact: Medium
+  access_attempt:
+    stage: Initial access or privilege escalation (attempted)
+    reaches: nothing yet; the attempts were refused
+    privilege: none gained
+    blast_radius: none until an attempt succeeds
+    impact: Medium
+  reconnaissance:
+    stage: Discovery
+    reaches: metadata and listings
+    privilege: the user's
+    blast_radius: workspace
+    impact: Medium
+  hygiene:
+    stage: none (posture)
+    reaches: configuration drift, routine lifecycle events
+    privilege: n/a
+    blast_radius: n/a
+    impact: Low

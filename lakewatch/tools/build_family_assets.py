@@ -269,6 +269,7 @@ def notebook(rule: dict) -> str:
                 "category": "DETECTION",
                 "false_positives": "see objective",
                 "severity": rule["severity"].lower(),
+                "consequence": rule["annotations"]["consequence"],
                 "platform": ["databricks"],
             },
         },

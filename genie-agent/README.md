@@ -349,6 +349,8 @@ settings are the exception — those carry `settingValueForAudit`, the new value
 
 ### Severity is a hint, not a verdict
 
+A detection's severity is the impact of its consequence class
+(`lakewatch/impact_classes.yaml`): what an attacker would gain if the hit is real.
 `HIGH` means "look at this first," not "this was an attack." Administrators
 legitimately change IP access lists and settings all the time. Every detection
 has expected false positives.

@@ -37,6 +37,7 @@
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: see objective
 # MAGIC     severity: high
+# MAGIC     consequence: code_execution
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

@@ -3,7 +3,7 @@ schema_name: '{{schema}}'
 rule_name: cwdf_refused_auth_spray
 description: Refused token logins or IP access list denials across workspaces from one source, with a success from the
   same source in the same run window.
-severity: High
+severity: Medium
 category: Behavioral
 fidelity: FIDELITY_HIGH
 objective: >-
@@ -104,3 +104,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: refused_or_blocked_auth_spray
+  consequence: access_attempt

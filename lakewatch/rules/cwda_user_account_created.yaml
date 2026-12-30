@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_user_account_created
 description: Detects new user accounts created via the admin console.
-severity: High
+severity: Medium
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: Identify user account creation events through the admin console to detect unauthorized provisioning activity,
@@ -74,3 +74,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/user_account_created.py
   source_function: detect_user_account_created
+  consequence: identity_change

@@ -47,6 +47,7 @@
 # MAGIC     false_positives: planned network changes and infrastructure-as-code rollouts (allow-list
 # MAGIC       the deploying principal), a network that was denied and has just been added on purpose.
 # MAGIC     severity: high
+# MAGIC     consequence: control_weakened
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

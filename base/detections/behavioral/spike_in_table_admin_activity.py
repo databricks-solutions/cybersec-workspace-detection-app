@@ -21,7 +21,8 @@
 # MAGIC       from a user average query volume, helping detect potential misuse of privileges,
 # MAGIC       compromised accounts, or scripted attacks.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: privilege_grant
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

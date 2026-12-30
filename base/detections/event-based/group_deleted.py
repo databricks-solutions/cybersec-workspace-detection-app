@@ -21,7 +21,8 @@
 # MAGIC       control structures, which could indicate privilege abuse, insider threats, or
 # MAGIC       attempts to erase evidence of prior access.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

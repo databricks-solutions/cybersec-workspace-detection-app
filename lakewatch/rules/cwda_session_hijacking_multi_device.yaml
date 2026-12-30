@@ -4,7 +4,7 @@ catalog_name: '{{catalog}}'
 schema_name: '{{schema}}'
 rule_name: cwda_session_hijacking_multi_device
 description: Detects rapid user session reuse across different IP addresses or user agents
-severity: Low
+severity: High
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
 objective: Identify potential session hijacking by flagging a login that comes from a different IP or device within
@@ -133,3 +133,4 @@ annotations:
   source: cybersec-workspace-detection-app
   source_notebook: base/detections/behavioral/session_hijacking_multi_device.py
   source_function: detect_session_multi_device
+  consequence: credential_use

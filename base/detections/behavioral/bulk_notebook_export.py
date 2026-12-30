@@ -34,6 +34,7 @@
 # MAGIC       for your environment. The per-user baseline and self-export exclusion remove the
 # MAGIC       most common sources of noise.
 # MAGIC     severity: high
+# MAGIC     consequence: data_exfiltration
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

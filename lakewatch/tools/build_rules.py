@@ -34,6 +34,9 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import impact  # noqa: E402  lakewatch/tools/impact.py
+
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ROOT / "lakewatch" / "rules"
 PREFIX = "cwda_"
@@ -117,8 +120,6 @@ TECH_TACTIC = {"T1098": "Persistence", "T1078": "Initial Access", "T1537": "Exfi
                "T1059": "Execution", "T1027": "Defense Evasion", "T1550": "Defense Evasion", "T1562": "Defense Evasion",
                "T1185": "Collection", "T1110": "Credential Access", "T1552": "Credential Access",
                "T1136": "Persistence", "T1531": "Impact", "T1484": "Defense Evasion", "T1526": "Discovery"}
-SEVERITY = {"low": "Low", "medium": "Medium", "high": "High", "critical": "Critical",
-            "info": "Informational", "informational": "Informational"}
 FIDELITY = {"low": "FIDELITY_INVESTIGATIVE", "medium": "FIDELITY_MEDIUM", "high": "FIDELITY_HIGH"}
 ACTOR_COLS = ("actor", "executed_as", "actors")
 IP_COLS = ("source_ip", "source_ips")
@@ -345,7 +346,8 @@ def build(root: Path = ROOT) -> dict[str, str]:
             "schema_name": "{{schema}}",
             "rule_name": PREFIX + key,
             "description": str(det.get("description") or det.get("name") or key).strip(),
-            "severity": SEVERITY.get(str(det.get("severity", "medium")).lower(), "Medium"),
+            # severity is the impact of the notebook's consequence class (lakewatch/impact_classes.yaml)
+            "severity": impact.impact_of(det.get("consequence"), f"base/detections/{spec['nb']}.py"),
             "category": "Behavioral" if spec["kind"] == "agg" else "Static Signature",
             "fidelity": FIDELITY.get(str(det.get("fidelity", "low")).lower(), "FIDELITY_INVESTIGATIVE"),
             "objective": str(det.get("objective") or "").strip(),
@@ -363,7 +365,8 @@ def build(root: Path = ROOT) -> dict[str, str]:
                        "context": context, "default_context": False},
             "annotations": {"source": "cybersec-workspace-detection-app",
                             "source_notebook": f"base/detections/{spec['nb']}.py",
-                            "source_function": spec["fn"]},
+                            "source_function": spec["fn"],
+                            "consequence": det["consequence"]},
         })
         text = HEADER.format(fn=spec["fn"], source=f"base/detections/{spec['nb']}.py") + yaml.safe_dump(
             rule, sort_keys=False, width=110, allow_unicode=True)

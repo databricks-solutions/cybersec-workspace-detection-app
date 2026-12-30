@@ -139,3 +139,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: discovery_breadth_or_novel_actions
+  consequence: reconnaissance

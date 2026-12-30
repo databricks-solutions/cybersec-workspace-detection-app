@@ -206,3 +206,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: workspace_export_burst_new_source_or_cross_user
+  consequence: data_exfiltration

@@ -28,6 +28,7 @@
 # MAGIC     category: DETECTION
 # MAGIC     false_positives: Adjust scopes_threshold and secrets_threshold to manage false positives for your environment. Real world testing shows this behavior is rare.
 # MAGIC     severity: high
+# MAGIC     consequence: credential_exposure
 # MAGIC     platform:
 # MAGIC     - databricks
 # MAGIC dscc-tests:

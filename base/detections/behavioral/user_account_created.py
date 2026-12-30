@@ -22,7 +22,8 @@
 # MAGIC     false_positives: If the account is created by a user whose role requires creating 
 # MAGIC       user accounts, then this is likely a false positive. But account creation is also 
 # MAGIC       a key way to maintain persistence.
-# MAGIC     severity: high
+# MAGIC     severity: medium
+# MAGIC     consequence: identity_change
 # MAGIC     taxonomy:
 # MAGIC     - MITRE.T1098.Account_Manipulation
 # MAGIC     - MITRE.T1098.001.Account_Manipulation.Create_Account

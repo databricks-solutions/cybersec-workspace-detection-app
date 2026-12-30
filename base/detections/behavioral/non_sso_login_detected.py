@@ -21,7 +21,8 @@
 # MAGIC       SAML SSO method, which may signal use of service credentials, misconfigured
 # MAGIC       identity settings, or potential account compromise.
 # MAGIC     false_positives: unknown
-# MAGIC     severity: low
+# MAGIC     severity: high
+# MAGIC     consequence: credential_use
 # MAGIC     taxonomy:
 # MAGIC     - none
 # MAGIC     platform:

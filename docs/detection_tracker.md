@@ -12,19 +12,19 @@ High-confidence security events requiring immediate attention with 24-hour defau
 |---------------|-----------|---------------|----------|-------------|
 | SSO Config Changed | `/base/detections/event-based/sso_config_changed.py` | account_takeover, databricks_compromise | High | Detects changes to SSO configuration settings |
 | TruffleHog Scan Detected | `/base/detections/event-based/trufflehog_scan_detected.py` | data_exfiltration, supply_chain | High | Detects TruffleHog scanning tool usage indicating credential scanning |
-| Configuration Changes (Account Level) | `/base/detections/event-based/configuration_changes_account_level.py` | insider_threat, databricks_compromise, ransomware | High | Monitors account-level configuration changes |
+| Configuration Changes (Account Level) | `/base/detections/event-based/configuration_changes_account_level.py` | insider_threat, databricks_compromise, ransomware | Medium | Monitors account-level configuration changes |
 | Configuration Changes (High Priority) | `/base/detections/event-based/configuration_changes_high_priority.py` | insider_threat, ransomware | High | Detects high-priority configuration modifications |
-| Configuration Changes (Workspace Level) | `/base/detections/event-based/configuration_changes_workspace_level.py` | insider_threat, ransomware | High | Monitors workspace-level configuration changes |
+| Configuration Changes (Workspace Level) | `/base/detections/event-based/configuration_changes_workspace_level.py` | insider_threat, ransomware | Medium | Monitors workspace-level configuration changes |
 | Verbose Audit Logging Disabled | `/base/detections/event-based/verbose_audit_logging_disabled.py` | insider_threat, ransomware | High | Detects when audit logging is disabled (audit evasion) |
 | User Admin Account Change | `/base/detections/event-based/user_admin_account_change.py` | account_takeover, insider_threat, databricks_compromise | High | Monitors changes to admin user accounts |
 | Attempted Logon from Denied IP | `/base/detections/event-based/attempted_logon_from_denied_ip.py` | account_takeover | Medium | Detects login attempts from IP addresses on deny lists |
 | Ingress Control Weakened | `/base/detections/event-based/ingress_control_weakened.py` | - | High | Detects a context-based ingress policy or IP access list removed, switched off or changed unusually, or a denied source getting in right after a change |
 | Offensive Code In Commands | `/base/detections/event-based/offensive_code_in_commands.py` | account_takeover, data_exfiltration | High | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
-| Suspicious Client User Agent | `/base/detections/event-based/suspicious_client_user_agent.py` | account_takeover | Medium | A client user agent that does not belong on the credential -- a browser on a PAT or service principal token login, a browser or curl on an OAuth client-credentials mint, or a known offensive tool. |
-| Databricks Employee Logon | `/base/detections/event-based/databricks_employee_logon.py` | databricks_compromise | Medium | Monitors Databricks employee access to customer workspaces |
+| Suspicious Client User Agent | `/base/detections/event-based/suspicious_client_user_agent.py` | account_takeover | High | A client user agent that does not belong on the credential -- a browser on a PAT or service principal token login, a browser or curl on an OAuth client-credentials mint, or a known offensive tool. |
+| Databricks Employee Logon | `/base/detections/event-based/databricks_employee_logon.py` | databricks_compromise | Low | Monitors Databricks employee access to customer workspaces |
 | User Account Deleted | `/base/detections/event-based/user_account_deleted.py` | insider_threat, ransomware | Medium | Detects user account deletions |
 | Group Deleted | `/base/detections/event-based/group_deleted.py` | insider_threat, ransomware | Medium | Detects group deletions |
-| User Role Modified | `/base/detections/event-based/user_role_modified.py` | account_takeover, ransomware | Medium | Monitors user role modifications |
+| User Role Modified | `/base/detections/event-based/user_role_modified.py` | account_takeover, ransomware | High | Monitors user role modifications |
 | Principal Removed from Group | `/base/detections/event-based/principal_removed_from_group.py` | insider_threat, ransomware | Medium | Detects when principals are removed from groups |
 | Account Admin Privileged Role Assignment | `/base/detections/event-based/account_admin_privileged_role_assignment.py` | account_takeover, insider_threat, databricks_compromise | High | Detects direct account admin privilege grants or additions to account admin groups |
 | Metastore Admin Privilege Granted | `/base/detections/event-based/metastore_admin_privilege_granted.py` | account_takeover, insider_threat | High | Detects metastore ownership changes or additions to metastore admin groups |
@@ -36,24 +36,24 @@ Pattern analysis over 30-day default time windows for threat hunting and investi
 
 | Detection Name | File Path | Threat Models | Window | Severity | Description |
 |---------------|-----------|---------------|--------|----------|-------------|
-| Access Token Created | `/base/detections/behavioral/access_token_created.py` | account_takeover, data_exfiltration, insider_threat, resource_abuse | 30 days | Medium | Monitors access token creation patterns |
+| Access Token Created | `/base/detections/behavioral/access_token_created.py` | account_takeover, data_exfiltration, insider_threat, resource_abuse | 30 days | High | Monitors access token creation patterns |
 | Access Token Deleted | `/base/detections/behavioral/access_token_deleted.py` | account_takeover | 30 days | Low | Monitors access token deletion patterns |
 | Potential Data Movement (Explicit Creds) | `/base/detections/behavioral/potential_data_movement_explicit_creds.py` | data_exfiltration, insider_threat | 30 days | High | Detects data movement using explicit credentials |
 | Potential Data Movement (SQL Queries) | `/base/detections/behavioral/potential_data_movement_sql_queries.py` | data_exfiltration, insider_threat | 30 days | High | Detects potential data exfiltration via SQL queries |
 | Potential Data Movement (Workspace Downloads) | `/base/detections/behavioral/potential_data_movement_workspace_downloads.py` | data_exfiltration, insider_threat | 30 days | High | Detects data movement via workspace file downloads |
-| Secret Scanning Activity | `/base/detections/behavioral/secret_scanning_activity.py` | data_exfiltration, insider_threat, supply_chain | 30 days | Medium | Detects secret enumeration and scanning activity |
-| Token Scanning Activity | `/base/detections/behavioral/token_scanning_activity.py` | data_exfiltration, supply_chain | 30 days | Medium | Detects token scanning patterns |
+| Secret Scanning Activity | `/base/detections/behavioral/secret_scanning_activity.py` | data_exfiltration, insider_threat, supply_chain | 30 days | High | Detects secret enumeration and scanning activity |
+| Token Scanning Activity | `/base/detections/behavioral/token_scanning_activity.py` | data_exfiltration, supply_chain | 30 days | High | Detects token scanning patterns |
 | Session Hijacking (Multi-Device) | `/base/detections/behavioral/session_hijacking_multi_device.py` | account_takeover | 30 days | High | Detects sessions used across multiple devices |
-| Session Hijacking (Frequent Logins) | `/base/detections/behavioral/session_hijacking_frequent_logins.py` | account_takeover | 30 days | Medium | Detects abnormally high login frequency |
-| Session Hijacking (Session Count) | `/base/detections/behavioral/session_hijacking_session_count.py` | account_takeover | 30 days | Medium | Detects unusual session reuse patterns |
-| Non-SSO Login Detected | `/base/detections/behavioral/non_sso_login_detected.py` | account_takeover | 30 days | Medium | Detects authentication not using SSO |
-| Spike in Table Admin Activity | `/base/detections/behavioral/spike_in_table_admin_activity.py` | data_exfiltration, insider_threat, ransomware, resource_abuse | 30 days | Medium | Detects anomalous administrative activity spikes |
-| User Account Created | `/base/detections/behavioral/user_account_created.py` | account_takeover, resource_abuse | 30 days | Low | Monitors user account creation patterns |
-| User Password Changed | `/base/detections/behavioral/user_password_changed.py` | account_takeover | 30 days | Low | Monitors password change patterns |
-| MFA Key Added | `/base/detections/behavioral/mfa_key_added.py` | account_takeover | 30 days | Low | Monitors MFA enrollment patterns |
+| Session Hijacking (Frequent Logins) | `/base/detections/behavioral/session_hijacking_frequent_logins.py` | account_takeover | 30 days | High | Detects abnormally high login frequency |
+| Session Hijacking (Session Count) | `/base/detections/behavioral/session_hijacking_session_count.py` | account_takeover | 30 days | High | Detects unusual session reuse patterns |
+| Non-SSO Login Detected | `/base/detections/behavioral/non_sso_login_detected.py` | account_takeover | 30 days | High | Detects authentication not using SSO |
+| Spike in Table Admin Activity | `/base/detections/behavioral/spike_in_table_admin_activity.py` | data_exfiltration, insider_threat, ransomware, resource_abuse | 30 days | High | Detects anomalous administrative activity spikes |
+| User Account Created | `/base/detections/behavioral/user_account_created.py` | account_takeover, resource_abuse | 30 days | Medium | Monitors user account creation patterns |
+| User Password Changed | `/base/detections/behavioral/user_password_changed.py` | account_takeover | 30 days | Medium | Monitors password change patterns |
+| MFA Key Added | `/base/detections/behavioral/mfa_key_added.py` | account_takeover | 30 days | Medium | Monitors MFA enrollment patterns |
 | MFA Key Deleted | `/base/detections/behavioral/mfa_key_deleted.py` | account_takeover | 30 days | Medium | Detects MFA removal (potential bypass) |
-| Group Created | `/base/detections/behavioral/group_created.py` | - | 30 days | Low | Monitors group creation patterns |
-| Principal Added to Group | `/base/detections/behavioral/principal_added_to_group.py` | account_takeover | 30 days | Low | Monitors group membership additions |
+| Group Created | `/base/detections/behavioral/group_created.py` | - | 30 days | Medium | Monitors group creation patterns |
+| Principal Added to Group | `/base/detections/behavioral/principal_added_to_group.py` | account_takeover | 30 days | Medium | Monitors group membership additions |
 | Bulk Notebook Export | `/base/detections/behavioral/bulk_notebook_export.py` | data_exfiltration, insider_threat | 30 days | High | Detects a principal exporting an anomalously high number of notebooks |
 | Encoded Command Execution | `/base/detections/behavioral/encoded_command_execution.py` | data_exfiltration, insider_threat | 30 days | High | Detects SQL statements or notebook commands that use encoding or decoding to hide what they run |
 | Anomalous Credential Minting | `/base/detections/behavioral/anomalous_credential_minting.py` | account_takeover | 24 hours | High | A credential is minted anomalously -- a PAT or service principal secret from a creator IP new for the creator, a service principal minting its own PAT from a script, a token with no or very long expiry, or a PAT first used from a different IP new to the account within 72 hours of being minted. |
@@ -63,14 +63,14 @@ Pattern analysis over 30-day default time windows for threat hunting and investi
 | Credential Pivot Same Source | `/base/detections/behavioral/credential_pivot_same_source.py` | account_takeover | 24 hours | High | A credential is first used from the IP that just harvested secrets or credential files, or the IP that used a revoked token switches to another credential (or the revoked token still works). |
 | Denied Privileged Action Burst | `/base/detections/behavioral/denied_privileged_action_burst.py` | account_takeover, insider_threat | 24 hours | Medium | A burst of refused privileged or data actions by one principal -- many distinct refused action types, a self-grant attempt, or failed creates across several workspaces. |
 | Discovery Breadth Or Novel Actions | `/base/detections/behavioral/discovery_breadth_or_novel_actions.py` | insider_threat | 24 hours | Medium | One principal suddenly surveys many surfaces -- several discovery families from a new source IP, or several discovery actions it has never performed. |
-| Dormant Credential Reactivation | `/base/detections/behavioral/dormant_credential_reactivation.py` | account_takeover | 7 days | Medium | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
-| Identity Provisioning Anomaly | `/base/detections/behavioral/identity_provisioning_anomaly.py` | account_takeover | 24 hours | High | An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. |
+| Dormant Credential Reactivation | `/base/detections/behavioral/dormant_credential_reactivation.py` | account_takeover | 7 days | High | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
+| Identity Provisioning Anomaly | `/base/detections/behavioral/identity_provisioning_anomaly.py` | account_takeover | 24 hours | Medium | An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. |
 | One New IP Many Principals | `/base/detections/behavioral/one_new_ip_many_principals.py` | account_takeover | 24 hours | High | A public /24 with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. |
-| Refused Auth Spray | `/base/detections/behavioral/refused_auth_spray.py` | account_takeover | 24 hours | High | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
+| Refused Auth Spray | `/base/detections/behavioral/refused_auth_spray.py` | account_takeover | 24 hours | Medium | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
 | Secret Bulk Read Burst | `/base/detections/behavioral/secret_bulk_read_burst.py` | data_exfiltration | 24 hours | High | A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute. |
 | Secret Scope Enumeration | `/base/detections/behavioral/secret_scope_enumeration.py` | insider_threat | 24 hours | Medium | Secret scope enumeration -- keys listed across many scopes, refusals across scopes, scopes listed in several workspaces, or a principal enumerating secrets for the first time from a public IP. |
 | Staged Code One Time Run | `/base/detections/behavioral/staged_code_one_time_run.py` | account_takeover | 24 hours | High | Code staged and run once from a new source -- import or upload, a one-time run or a create-and-run job, then the run output fetched or the code deleted, by one principal and IP with no run history from that IP. |
-| Token Multi Network Rotation | `/base/detections/behavioral/token_multi_network_rotation.py` | account_takeover | 24 hours | Medium | One PAT or service principal credential authenticates from many networks in one run -- at least 10 public /24s, or at least 3 /24s new for that credential. |
+| Token Multi Network Rotation | `/base/detections/behavioral/token_multi_network_rotation.py` | account_takeover | 24 hours | High | One PAT or service principal credential authenticates from many networks in one run -- at least 10 public /24s, or at least 3 /24s new for that credential. |
 | Workspace Export Burst | `/base/detections/behavioral/workspace_export_burst.py` | data_exfiltration, insider_threat | 24 hours | High | Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported. |
 
 ---
@@ -94,16 +94,16 @@ Setup: [lakewatch/SETUP.md](../lakewatch/SETUP.md).
 | `cwdf_credential_pivot_same_source` | High | 1h | A credential is first used from the IP that just harvested secrets or credential files, or the IP that used a revoked token switches to another credential (or the revoked token still works). |
 | `cwdf_denied_privileged_action_burst` | Medium | 1h | A burst of refused privileged or data actions by one principal -- many distinct refused action types, a self-grant attempt, or failed creates across several workspaces. |
 | `cwdf_discovery_breadth_or_novel_actions` | Medium | 1h | One principal suddenly surveys many surfaces -- several discovery families from a new source IP, or several discovery actions it has never performed. |
-| `cwdf_dormant_credential_reactivation` | Medium | 24h | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
-| `cwdf_identity_provisioning_anomaly` | High | 1h | An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. |
+| `cwdf_dormant_credential_reactivation` | High | 24h | A PAT idle for at least 30 days, or a service principal idle for at least 90 days, authenticates again from a public IP. |
+| `cwdf_identity_provisioning_anomaly` | Medium | 1h | An identity is provisioned or elevated outside the normal path -- auto-provisioned on a refused login, as an application, or from an IP new to the account, or added, re-enabled or made admin by an API client. |
 | `cwdf_offensive_code_in_commands` | High | 1h | A submitted command or Python UDF definition steals cloud instance-metadata credentials, spawns a shell or socket, or encodes secrets to get past output redaction. |
 | `cwdf_one_new_ip_many_principals` | High | 1h | A public /24 with no sign-in history in the account presents the credentials of several principals, or reaches several workspaces, within 24 hours of its first sign-in. |
-| `cwdf_refused_auth_spray` | High | 1h | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
+| `cwdf_refused_auth_spray` | Medium | 1h | Refused token logins or IP access list denials across workspaces from one source, with any later success from the same source. |
 | `cwdf_secret_bulk_read_burst` | High | 1h | A principal reads far more distinct secrets in one run than its own busiest hour of the last 30 days, after enumerating scopes, or from outside Databricks compute. |
 | `cwdf_secret_scope_enumeration` | Medium | 1h | Secret scope enumeration -- keys listed across many scopes, refusals across scopes, scopes listed in several workspaces, or a principal enumerating secrets for the first time from a public IP. |
 | `cwdf_staged_code_one_time_run` | High | 1h | Code staged and run once from a new source -- import or upload, a one-time run or a create-and-run job, then the run output fetched or the code deleted, by one principal and IP with no run history from that IP. |
-| `cwdf_suspicious_client_user_agent` | Medium | 1h | A client user agent that does not belong on the credential -- a browser on a PAT or service principal token login, a browser or curl on an OAuth client-credentials mint, or a known offensive tool. |
-| `cwdf_token_multi_network_rotation` | Medium | 1h | One PAT or service principal credential authenticates from many networks in one run -- at least 10 public /24s, or at least 3 /24s new for that credential. |
+| `cwdf_suspicious_client_user_agent` | High | 1h | A client user agent that does not belong on the credential -- a browser on a PAT or service principal token login, a browser or curl on an OAuth client-credentials mint, or a known offensive tool. |
+| `cwdf_token_multi_network_rotation` | High | 1h | One PAT or service principal credential authenticates from many networks in one run -- at least 10 public /24s, or at least 3 /24s new for that credential. |
 | `cwdf_workspace_export_burst` | High | 1h | Workspace exports across other users' home folders, of credential-shaped files, or in bulk from a source that never exported. |
 
 One more family rule, `cwdf_external_sql_result_download`, is a template (`lakewatch/templates/`): it needs cloud storage access
@@ -187,10 +187,11 @@ These detections are planned for future implementation based on security require
   - Event-based: 6
   - Behavioral: 14
 
-- **Severity Distribution (Existing)**:
-  - High: 29 detections
-  - Medium: 20 detections
-  - Low: 6 detections
+- **Severity Distribution (Existing)**: severity is the impact of each detection's consequence class
+  (`lakewatch/impact_classes.yaml`)
+  - High: 36 detections
+  - Medium: 17 detections
+  - Low: 2 detections
 
 - **Most Covered Threat Models**:
   1. Account Takeover: 32 detections

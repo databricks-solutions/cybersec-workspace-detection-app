@@ -3,7 +3,7 @@ schema_name: '{{schema}}'
 rule_name: cwdf_suspicious_client_user_agent
 description: A client user agent that does not belong on the credential -- a browser on a PAT login, or a known
   offensive tool.
-severity: Medium
+severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
 objective: >-
@@ -78,3 +78,4 @@ runbook: |
 annotations:
   source: cybersec-workspace-detection-app
   family: suspicious_client_user_agent
+  consequence: credential_use

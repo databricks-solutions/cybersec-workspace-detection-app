@@ -14,7 +14,8 @@ MITRE tag. Re-running this script is the whole update path.
     python genie-agent/tools/extract_detection_metadata.py \
         --repo-root . --out genie-agent/agent/detection_catalog.json
 
-Stdlib + PyYAML only (PyYAML ships in Databricks Runtime).
+Stdlib + PyYAML (PyYAML ships in Databricks Runtime), plus lakewatch/tools/impact.py from this
+checkout. Impact is read from the --repo-root checkout's lakewatch/impact_classes.yaml.
 
 NOT a transpiler. This extracts METADATA, not query logic. The PySpark bodies
 are ported to SQL by hand under ``genie-agent/functions/`` because the
@@ -36,6 +37,9 @@ try:
     import yaml
 except ImportError:  # pragma: no cover
     sys.exit("PyYAML required: pip install pyyaml")
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lakewatch" / "tools"))
+import impact  # noqa: E402  lakewatch/tools/impact.py: consequence class -> impact
 
 #: The notebooks embed their YAML inside a ``%md`` cell, so every line carries a
 #: ``# MAGIC `` prefix. Captured non-greedily between the fenced markers.
@@ -110,6 +114,13 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         print(f"  WARN no detection.name: {path.name}", file=sys.stderr)
         return None
 
+    try:
+        impact_value = impact.impact_of(det.get("consequence"), path.name,
+                                        repo_root / "lakewatch" / "impact_classes.yaml")
+    except ValueError as exc:
+        print(f"  WARN {exc}", file=sys.stderr)
+        return None
+
     fn_match = _DETECT_FN.search(text)
     tables = sorted(set(_SPARK_TABLE.findall(text)))
 
@@ -125,6 +136,8 @@ def _parse_notebook(path: Path, repo_root: Path) -> Optional[Dict[str, Any]]:
         "description": _clean_prose(det.get("description")),
         "objective": _clean_prose(det.get("objective")),
         "severity": det.get("severity", "unknown"),
+        "consequence": det.get("consequence", ""),
+        "impact": impact_value,
         "fidelity": det.get("fidelity", "unknown"),
         "taxonomy": det.get("taxonomy") or [],
         "false_positives": _clean_prose(det.get("false_positives")),
