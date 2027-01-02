@@ -4,11 +4,10 @@ Per the Genie Agents docs, Example SQL Queries are "SQL queries that serve as
 reference answers for common questions." Add these so the agent learns the
 mapping from analyst phrasing to the right trusted function.
 
-These are drawn from a **real customer incident** — a compromise where the
-attacker modified the IP allow list and the customer asked for "a detailed
-changelog (including actual change diff) of configuration in the Databricks
-panel/service itself." Phrase examples the way analysts actually ask under
-pressure, not the way a schema is documented.
+Phrase examples the way analysts actually ask under pressure, not the way a
+schema is documented. For example, after an unexpected IP allow list change an
+analyst asks for "a changelog of workspace configuration, with the before and
+after values."
 
 Replace `<catalog>` with your catalog name.
 
