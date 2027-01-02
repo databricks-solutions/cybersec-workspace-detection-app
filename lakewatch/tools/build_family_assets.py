@@ -82,11 +82,15 @@ USE_FOR = {
     "offensive_code_in_commands": "instance metadata credential theft, reverse shell in a notebook, socket in a command, secret redaction bypass, offensive code, malicious notebook command",
     "one_new_ip_many_principals": "one IP used by many users, shared attacker IP, password spray success, new IP reaching many workspaces",
     "refused_auth_spray": "failed logins across workspaces, token spray, IP access list denials from one source, brute force then success",
+    "run_output_and_query_history_harvest": "query history harvesting, job run output read in bulk, reading other users queries, run output scraping",
     "secret_bulk_read_burst": "bulk secret reads, secrets read in one hour, secret exfiltration, secrets read from outside Databricks",
     "secret_scope_enumeration": "secret scope enumeration, listing secrets across scopes, secret ACL listing, first time listing secrets",
     "staged_code_one_time_run": "code uploaded and run once, one-time job run, create and run job then delete, staged payload, run output fetched",
     "suspicious_client_user_agent": "browser on a PAT login, curl minting OAuth tokens, offensive tool user agent, unusual client for a credential",
+    "temp_credential_vending_new_source": "temporary credentials vended, presigned download URLs, credential vending to a new IP, bulk temporary credential requests",
     "token_multi_network_rotation": "token used from many networks, rotating proxies, PAT from many IPs, credential used across many /24s",
+    "uc_metadata_enumeration_burst": "Unity Catalog enumeration, listing tables and schemas in bulk, metadata discovery spike, storage credential listing",
+    "uc_privilege_or_exposure_change": "ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser",
     "workspace_export_burst": "workspace export burst, exporting other users notebooks, exporting credential files, bulk notebook download",
 }
 

@@ -1118,6 +1118,49 @@ RETURN
   SELECT * FROM findings;
 
 -- -----------------------------------------------------------------------------
+-- detect_run_output_and_query_history_harvest: generated from lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml
+-- Bulk harvest of other principals' SQL query history or job run output by one
+-- principal from a public IP.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_run_output_and_query_history_harvest(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  src_ip                       STRING     COMMENT 'src_ip (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  action                       STRING     COMMENT 'action (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  events                       BIGINT     COMMENT 'events (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  distinct_runs                BIGINT     COMMENT 'distinct_runs (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  fail_ratio                   DOUBLE     COMMENT 'fail_ratio (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)',
+  first_time                   TIMESTAMP  COMMENT 'first_time (see lakewatch/rules/cwdf_run_output_and_query_history_harvest.yaml output)'
+)
+COMMENT 'Bulk harvest of other principals'' SQL query history or job run output by one principal from a public IP. MITRE T1213, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_run_output_and_query_history_harvest. Use for: query history harvesting, job run output read in bulk, reading other users queries, run output scraping.'
+RETURN
+  WITH findings AS (
+    SELECT max(a.event_time) AS event_time, a.user_identity.email AS actor,
+           CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           a.source_ip_address AS src_ip,
+           CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END AS action,
+           count(*) AS events,
+           count(DISTINCT a.request_params['run_id']) AS distinct_runs,
+           round(avg(CASE WHEN a.response.status_code = 200 THEN 0 ELSE 1 END), 2) AS fail_ratio,
+           min(a.event_time) AS first_time
+    FROM system.access.audit AS a
+    WHERE (a.event_time >= window_start AND a.event_time < window_end)
+      AND a.action_name IN ('listHistoryQueries', 'getHistoryQuery', 'getRunOutput')
+      AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
+    -- listHistoryQueries and getHistoryQuery count together: 150 of each is 300 query-history calls
+    GROUP BY a.user_identity.email, a.source_ip_address,
+             CASE WHEN a.action_name = 'getRunOutput' THEN 'getRunOutput' ELSE 'query_history' END
+    HAVING (max(a.action_name) <> 'getRunOutput' AND count(*) >= 200)
+        OR (max(a.action_name) = 'getRunOutput' AND count(DISTINCT a.request_params['run_id']) >= 100)
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
 -- detect_secret_bulk_read_burst: generated from lakewatch/rules/cwdf_secret_bulk_read_burst.yaml
 -- A principal reads far more distinct secrets in one run than its own busiest
 -- hour of the last 30 days, after enumerating scopes, or from outside
@@ -1555,6 +1598,57 @@ RETURN
   SELECT * FROM findings;
 
 -- -----------------------------------------------------------------------------
+-- detect_temp_credential_vending_new_source: generated from lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml
+-- Temporary data-access credentials or download URLs issued in bulk, refused,
+-- or to a public IP and client new for the principal's credential vending.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_temp_credential_vending_new_source(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  src_ip                       STRING     COMMENT 'src_ip (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  ua_family                    STRING     COMMENT 'ua_family (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  issued                       BIGINT     COMMENT 'issued (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  targets                      BIGINT     COMMENT 'targets (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  refused                      BIGINT     COMMENT 'refused (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  actions                      STRING     COMMENT 'actions (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)',
+  first_time                   TIMESTAMP  COMMENT 'first_time (see lakewatch/rules/cwdf_temp_credential_vending_new_source.yaml output)'
+)
+COMMENT 'Temporary data-access credentials or download URLs issued in bulk, refused, or to a public IP and client new for the principal''s credential vending. MITRE T1530, T1567. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_temp_credential_vending_new_source. Use for: temporary credentials vended, presigned download URLs, credential vending to a new IP, bulk temporary credential requests.'
+RETURN
+  WITH ev AS (
+    SELECT a.user_identity.email AS actor, a.source_ip_address AS src_ip, a.action_name, a.event_time,
+           lower(regexp_extract(coalesce(a.user_agent, ''), '^([^/ ]+)', 1)) AS ua_family,
+           a.response.status_code AS status,
+           coalesce(a.request_params['table_id'], a.request_params['table_full_name'], a.request_params['volume_id'],
+                    a.request_params['full_name_arg'], a.request_params['url'], a.request_params['path']) AS target
+    FROM system.access.audit AS a
+    WHERE a.action_name IN ('generateTemporaryTableCredential', 'generateTemporaryPathCredential',
+                            'generateTemporaryVolumeCredential', 'getSessionCredentials', 'createDownloadUrl')
+      AND a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
+      AND a.source_ip_address IS NOT NULL AND NOT a.source_ip_address RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$'
+  ),
+  seen AS (SELECT DISTINCT actor, src_ip, ua_family FROM ev WHERE event_time < (window_start - INTERVAL 30 MINUTES)),
+  findings AS (
+    SELECT max(e.event_time) AS event_time, e.actor AS actor,
+           CASE WHEN e.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           e.src_ip AS src_ip, e.ua_family AS ua_family,
+           count(*) AS issued, count(DISTINCT e.target) AS targets, count_if(e.status <> 200) AS refused,
+           concat_ws(', ', array_sort(collect_set(e.action_name))) AS actions,
+           min(e.event_time) AS first_time
+    FROM ev AS e
+    LEFT ANTI JOIN seen AS s ON s.actor = e.actor AND s.src_ip = e.src_ip AND s.ua_family = e.ua_family
+    WHERE (e.event_time >= window_start AND e.event_time < window_end)
+    GROUP BY e.actor, e.src_ip, e.ua_family
+    HAVING count(*) >= 10 OR count_if(e.status <> 200) > 0
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
 -- detect_token_multi_network_rotation: generated from lakewatch/rules/cwdf_token_multi_network_rotation.yaml
 -- One PAT or service principal credential authenticates from many networks in
 -- one run -- at least 10 public networks (IPv4 /24s or IPv6 /64s), or at least
@@ -1656,6 +1750,167 @@ RETURN
     WHERE (w.event_time >= window_start AND w.event_time < window_end)
     GROUP BY w.credential
     HAVING count(DISTINCT w.net24) >= 10 OR count(DISTINCT CASE WHEN h.net24 IS NULL THEN w.net24 END) >= 3
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
+-- detect_uc_metadata_enumeration_burst: generated from lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml
+-- Unity Catalog metadata enumeration far above the principal's own baseline --
+-- list and get calls, schema breadth, or credential listings across
+-- workspaces.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_uc_metadata_enumeration_burst(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  src_ip                       STRING     COMMENT 'src_ip (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  bucket                       TIMESTAMP  COMMENT 'bucket (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  calls                        BIGINT     COMMENT 'calls (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  schemas                      BIGINT     COMMENT 'schemas (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  workspaces                   BIGINT     COMMENT 'workspaces (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  cred_listings                BIGINT     COMMENT 'cred_listings (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  baseline_p99_calls           DOUBLE     COMMENT 'baseline_p99_calls (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)',
+  baseline_max_schemas         BIGINT     COMMENT 'baseline_max_schemas (see lakewatch/rules/cwdf_uc_metadata_enumeration_burst.yaml output)'
+)
+COMMENT 'Unity Catalog metadata enumeration far above the principal''s own baseline -- list and get calls, schema breadth, or credential listings across workspaces. MITRE T1526, T1619. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_metadata_enumeration_burst. Use for: Unity Catalog enumeration, listing tables and schemas in bulk, metadata discovery spike, storage credential listing.'
+RETURN
+  WITH uc AS (
+    -- Account-level rows carry workspace_id '0'; the real workspace is in request_params. getTable has no
+    -- catalog_name / schema_name: its table is in full_name_arg (catalog.schema.table). Databricks-internal
+    -- temporary-table catalogs (__databricks...) are not customer schemas and do not count toward breadth.
+    -- listSchemas carries catalog_name only: it is a listing of catalogs' schemas, so it has no schema_key and
+    -- does not count toward schema breadth (its calls still count toward volume).
+    SELECT a.user_identity.email AS actor, a.event_time, a.action_name,
+           coalesce(nullif(CAST(a.request_params['workspace_id'] AS STRING), '0'),
+                    nullif(CAST(a.workspace_id AS STRING), '0')) AS ws,
+           a.source_ip_address,
+           CASE WHEN a.action_name = 'listSchemas'
+                  OR startswith(coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0], ''), '__databricks')
+                THEN NULL
+                ELSE nullif(concat_ws('.',
+                                      coalesce(a.request_params['catalog_name'], split(a.request_params['full_name_arg'], '[.]')[0]),
+                                      coalesce(a.request_params['schema_name'], split(a.request_params['full_name_arg'], '[.]')[1])), '')
+           END AS schema_key
+    FROM system.access.audit AS a
+    WHERE a.service_name = 'unityCatalog'
+      AND a.action_name IN ('listCatalogs', 'listSchemas', 'listTables', 'listTableSummaries', 'getTable',
+                            'getInformationSchema', 'listStorageCredentials', 'listExternalLocations')
+      AND a.user_identity.email IS NOT NULL AND a.user_identity.email <> 'System-User'
+      AND a.event_time >= (window_start - INTERVAL 45990 MINUTES) AND a.event_time < window_end
+  ),
+  buckets AS (
+    SELECT actor, window(event_time, '15 minutes').start AS bucket,
+           count(*) AS calls,
+           count(DISTINCT schema_key) AS schemas,
+           count(DISTINCT ws) AS workspaces,
+           count_if(action_name IN ('listStorageCredentials', 'listExternalLocations')) AS cred_listings,
+           count(DISTINCT CASE WHEN action_name IN ('listStorageCredentials', 'listExternalLocations')
+                               THEN ws END) AS cred_workspaces,
+           concat_ws(', ', slice(array_sort(collect_set(source_ip_address)), 1, 5)) AS source_ips,
+           max(event_time) AS last_time
+    FROM uc GROUP BY actor, window(event_time, '15 minutes').start
+  ),
+  base AS (
+    SELECT actor, percentile(calls, 0.99) AS p99_calls, max(schemas) AS max_schemas,
+           min(bucket) < (window_start - INTERVAL 9990 MINUTES) AS has_history
+    FROM buckets WHERE bucket < (window_start - INTERVAL 30 MINUTES) GROUP BY actor
+  ),
+  findings AS (
+    SELECT b.last_time AS event_time, b.actor AS actor,
+           CASE WHEN b.actor RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           b.source_ips AS src_ip,
+           b.bucket AS bucket, b.calls AS calls, b.schemas AS schemas, b.workspaces AS workspaces,
+           b.cred_listings AS cred_listings,
+           round(coalesce(x.p99_calls, 0), 1) AS baseline_p99_calls,
+           coalesce(x.max_schemas, 0) AS baseline_max_schemas
+    FROM buckets AS b LEFT JOIN base AS x ON x.actor = b.actor
+    WHERE (b.last_time >= window_start AND b.last_time < window_end)
+      AND ((coalesce(x.has_history, false) AND b.calls > greatest(200, 10 * x.p99_calls))
+           OR (coalesce(x.has_history, false) AND b.schemas >= 100 AND x.max_schemas < 20)
+           OR b.cred_workspaces >= 3)
+  )
+  SELECT * FROM findings;
+
+-- -----------------------------------------------------------------------------
+-- detect_uc_privilege_or_exposure_change: generated from lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml
+-- A change that opens data beyond its boundary -- metastore external access
+-- toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all
+-- account users, a Delta Sharing share or recipient created, or a Lakebase
+-- superuser role. The cost of the tuning is that a service principal's ALL
+-- PRIVILEGES or MANAGE grant is not reported (routine automation) unless the
+-- grant is to account users, so SP-initiated ALL PRIVILEGES grants to other
+-- principals are not seen here. A user's ALL PRIVILEGES or MANAGE grant, an
+-- SP's or user's EXTERNAL_USE grant, and any grant to account users still
+-- report.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION ${CATALOG}.${SCHEMA}.detect_uc_privilege_or_exposure_change(
+  window_start TIMESTAMP COMMENT 'Start of the search window (inclusive)',
+  window_end   TIMESTAMP COMMENT 'End of the search window (exclusive)'
+)
+RETURNS TABLE (
+  event_time                   TIMESTAMP  COMMENT 'event_time (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  actor                        STRING     COMMENT 'actor (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  actor_kind                   STRING     COMMENT 'actor_kind (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  src_ip                       STRING     COMMENT 'src_ip (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  user_agent                   STRING     COMMENT 'user_agent (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  workspace_id                 STRING     COMMENT 'workspace_id (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  action                       STRING     COMMENT 'action (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  status                       INT        COMMENT 'status (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  change_kind                  STRING     COMMENT 'change_kind (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)',
+  securable                    STRING     COMMENT 'securable (see lakewatch/rules/cwdf_uc_privilege_or_exposure_change.yaml output)'
+)
+COMMENT 'A change that opens data beyond its boundary -- metastore external access toggled, EXTERNAL_USE, ALL PRIVILEGES or MANAGE granted, a grant to all account users, a Delta Sharing share or recipient created, or a Lakebase superuser role. The cost of the tuning is that a service principal''s ALL PRIVILEGES or MANAGE grant is not reported (routine automation) unless the grant is to account users, so SP-initiated ALL PRIVILEGES grants to other principals are not seen here. A user''s ALL PRIVILEGES or MANAGE grant, an SP''s or user''s EXTERNAL_USE grant, and any grant to account users still report. MITRE T1098, T1537. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_uc_privilege_or_exposure_change. Use for: ALL PRIVILEGES granted, MANAGE granted, grant to all account users, external access enabled, Delta Sharing recipient created, Lakebase superuser.'
+RETURN
+  WITH changes AS (
+    SELECT a.event_time AS event_time, a.user_identity.email AS actor,
+           CASE WHEN a.user_identity.email RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN 'sp' ELSE 'user' END AS actor_kind,
+           a.source_ip_address AS src_ip, a.user_agent AS user_agent, CAST(a.workspace_id AS STRING) AS workspace_id,
+           a.action_name AS action, a.response.status_code AS status,
+           CASE WHEN a.action_name = 'updateMetastore' THEN 'external_access_toggled'
+                WHEN a.action_name IN ('createShare', 'createRecipient') THEN 'delta_sharing_object'
+                WHEN a.service_name = 'postgres' THEN 'lakebase_privileged_role'
+                WHEN exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE')) THEN 'external_use_grant'
+                -- account users is classified before ALL_PRIVILEGES/MANAGE, so an SP's ALL_PRIVILEGES to account users is kept
+                WHEN exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0) THEN 'account_users_grant'
+                WHEN exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE')) THEN 'all_privileges_grant'
+                ELSE 'account_users_grant' END AS change_kind,
+           coalesce(a.request_params['securable_full_name'], a.request_params['name'], a.request_params['full_name_arg']) AS securable
+    -- changes is parsed once: grants is [{principal, add, remove}]; privs is every privilege in an add list.
+    -- Privileges are matched as whole array elements, so a principal's name is never read as a privilege.
+    FROM (
+      SELECT y.*, flatten(transform(y.grants, g -> g.add)) AS privs
+      FROM (
+        SELECT x.*, from_json(x.request_params['changes'], 'ARRAY<STRUCT<principal: STRING, add: ARRAY<STRING>>>') AS grants
+        FROM system.access.audit AS x
+      ) AS y
+    ) AS a
+    WHERE (a.event_time >= window_start AND a.event_time < window_end)
+      -- Databricks-internal control-plane services (they manage default grants on their own objects). The user
+      -- agent is set by the caller, so it excludes a row only when the actor is a service principal (an application
+      -- ID) AND the source is private. A user who sets the control-plane user agent from inside a cluster is not excluded.
+      AND NOT (coalesce(a.user_agent, '') RLIKE 'Databricks-Service/driver|DBHttpClient/controlPlaneClient'
+               AND coalesce(a.user_identity.email, '') RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+               AND coalesce(a.source_ip_address, '') RLIKE '^(::ffff:)?(10[.]|192[.]168[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|127[.])|^[fF][cCdD][0-9a-fA-F]*:|^[fF][eE][89abAB][0-9a-fA-F]*:|^::1$')
+      -- grants on the Databricks-managed system catalog
+      AND NOT coalesce(a.request_params['securable_full_name'], a.request_params['full_name_arg'], '') RLIKE '^system([.]|$)'
+      AND ((a.service_name = 'unityCatalog' AND a.action_name = 'updateMetastore'
+            AND a.request_params['external_access_enabled'] IS NOT NULL)
+           OR (a.service_name = 'unityCatalog' AND a.action_name IN ('createShare', 'createRecipient'))
+           OR (a.service_name = 'unityCatalog' AND a.action_name = 'updatePermissions'
+               AND (exists(a.privs, p -> startswith(upper(p), 'EXTERNAL_USE'))
+                    OR exists(a.privs, p -> upper(replace(p, ' ', '_')) IN ('ALL_PRIVILEGES', 'MANAGE'))
+                    OR exists(a.grants, g -> lower(g.principal) = 'account users' AND coalesce(size(g.add), 0) > 0)))
+           OR (a.service_name = 'postgres' AND a.action_name IN ('createRole', 'updateRole')
+               AND (to_json(a.request_params) RLIKE 'DATABRICKS_SUPERUSER|bypassrls[^,}]{0,6}true'
+                    OR a.response.status_code <> 200)))
+  ),
+  -- a service principal granting ALL PRIVILEGES or MANAGE (other than to account users) is routine automation
+  findings AS (
+    SELECT * FROM changes WHERE NOT (change_kind = 'all_privileges_grant' AND actor_kind = 'sp')
   )
   SELECT * FROM findings;
 
