@@ -1731,7 +1731,7 @@
           }
         ],
         "usage_guidance": [
-          "After a token is revoked, the IP that used it authenticates again -- with the revoked token itself, or with another credential it had not used from that IP before the revocation. The harvest arm (a credential first used from the IP that just read a secret or exported a credential file) is held back and not reported; see the objective. MITRE T1550.001, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_credential_pivot_same_source. Use for: credential pivot, token used from the IP that read secrets, revoked token still used, attacker switched credentials, harvested credentials used."
+          "A credential is first used from the IP that just harvested secrets or credential files, or the IP that used a revoked token switches to another credential (or the revoked token still works). MITRE T1550.001, T1552. History windows end before window_start, so any window length compares its events with what came before it; a window of 90 minutes matches one run of the Lakewatch rule cwdf_credential_pivot_same_source. Use for: credential pivot, token used from the IP that read secrets, revoked token still used, attacker switched credentials, harvested credentials used."
         ]
       },
       {
